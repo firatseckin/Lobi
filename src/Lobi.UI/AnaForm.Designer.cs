@@ -30,6 +30,7 @@ partial class AnaForm
     {
         components = new System.ComponentModel.Container();
         ribbon = new DevExpress.XtraBars.Ribbon.RibbonControl();
+        bbiAnaSayfa = new DevExpress.XtraBars.BarButtonItem();
         bbiOyunlar = new DevExpress.XtraBars.BarButtonItem();
         bbiTakimlar = new DevExpress.XtraBars.BarButtonItem();
         bbiOyuncular = new DevExpress.XtraBars.BarButtonItem();
@@ -43,6 +44,7 @@ partial class AnaForm
         bsiDurum = new DevExpress.XtraBars.BarStaticItem();
         bsiTarih = new DevExpress.XtraBars.BarStaticItem();
         rpYonetim = new DevExpress.XtraBars.Ribbon.RibbonPage();
+        rpgGenel = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
         rpgKayitlar = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
         rpgTurnuva = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
         rpgYapayZeka = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
@@ -58,9 +60,9 @@ partial class AnaForm
         // ribbon
         // 
         ribbon.ExpandCollapseItem.Id = 0;
-        ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, bbiOyunlar, bbiTakimlar, bbiOyuncular, bbiTurnuvalar, bbiMaclar, bbiPuanTablosu, bbiAiSpiker, bbiRaporlar, skinDropDownButtonItem, skinPaletteDropDownButtonItem, bsiDurum, bsiTarih });
+        ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, bbiAnaSayfa, bbiOyunlar, bbiTakimlar, bbiOyuncular, bbiTurnuvalar, bbiMaclar, bbiPuanTablosu, bbiAiSpiker, bbiRaporlar, skinDropDownButtonItem, skinPaletteDropDownButtonItem, bsiDurum, bsiTarih });
         ribbon.Location = new Point(0, 0);
-        ribbon.MaxItemId = 13;
+        ribbon.MaxItemId = 14;
         ribbon.Name = "ribbon";
         ribbon.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] { rpYonetim, rpGorunum });
         ribbon.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonControlStyle.Office2019;
@@ -68,6 +70,14 @@ partial class AnaForm
         ribbon.Size = new Size(1280, 158);
         ribbon.StatusBar = ribbonStatusBar;
         ribbon.ToolbarLocation = DevExpress.XtraBars.Ribbon.RibbonQuickAccessToolbarLocation.Hidden;
+        // 
+        // bbiAnaSayfa
+        // 
+        bbiAnaSayfa.Caption = "Ana Sayfa";
+        bbiAnaSayfa.Id = 13;
+        bbiAnaSayfa.Name = "bbiAnaSayfa";
+        bbiAnaSayfa.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+        bbiAnaSayfa.ItemClick += bbiAnaSayfa_ItemClick;
         // 
         // bbiOyunlar
         // 
@@ -157,9 +167,15 @@ partial class AnaForm
         // 
         // rpYonetim
         // 
-        rpYonetim.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] { rpgKayitlar, rpgTurnuva, rpgYapayZeka, rpgRaporlar });
+        rpYonetim.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] { rpgGenel, rpgKayitlar, rpgTurnuva, rpgYapayZeka, rpgRaporlar });
         rpYonetim.Name = "rpYonetim";
         rpYonetim.Text = "Yönetim";
+        // 
+        // rpgGenel
+        // 
+        rpgGenel.ItemLinks.Add(bbiAnaSayfa);
+        rpgGenel.Name = "rpgGenel";
+        rpgGenel.Text = "Genel";
         // 
         // rpgKayitlar
         // 
@@ -239,12 +255,14 @@ partial class AnaForm
     private DevExpress.XtraBars.Ribbon.RibbonControl ribbon;
     private DevExpress.XtraBars.Ribbon.RibbonStatusBar ribbonStatusBar;
     private DevExpress.XtraBars.Ribbon.RibbonPage rpYonetim;
+    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgGenel;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgKayitlar;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgTurnuva;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgYapayZeka;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgRaporlar;
     private DevExpress.XtraBars.Ribbon.RibbonPage rpGorunum;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgTema;
+    private DevExpress.XtraBars.BarButtonItem bbiAnaSayfa;
     private DevExpress.XtraBars.BarButtonItem bbiOyunlar;
     private DevExpress.XtraBars.BarButtonItem bbiTakimlar;
     private DevExpress.XtraBars.BarButtonItem bbiOyuncular;

@@ -1,3 +1,5 @@
+<p align="center"><img src="src/Lobi.UI/Kaynaklar/lobi_256.png" width="110" alt="Lobi logosu"></p>
+
 # Lobi – E-Spor Turnuva Yönetim Sistemi
 
 Nesne Tabanlı Programlama dersi dönem projesi. E-spor turnuvalarının lig ve eleme formatında oluşturulup yönetildiği, maç sonuçlarının girildiği ve yapay zekâ ile maç özetleri üretilen bir masaüstü uygulaması.
@@ -69,6 +71,8 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 
 ## Ekranlar
 
+- **Açılış ve ana sayfa:** Uygulama Lobi logolu bir açılış ekranıyla başlar, ardından ana sayfa gelir: devam eden turnuva, oynanan maç, takım ve oyuncu sayılarını gösteren kartlar; oyunlara göre takımlar, en çok kazanan takımlar ve turnuva ilerlemesi grafikleri (DevExpress ChartControl); yaklaşan maçlar, son sonuçlar ve son şampiyonlar listeleri. Kartlara tıklayınca ilgili ekran, listedeki bir maça çift tıklayınca o turnuvanın fikstürü açılır. Başka bir ekranda veri değişince ana sayfa kendini günceller.
+
 - **Oyunlar, Takımlar, Oyuncular:** Ribbon menüden sekme olarak açılır. DevExpress tablosunda arama paneli, oyun ve takıma göre gruplama, çift tıklayarak düzenleme ve Delete tuşuyla silme var.
 - **Takım rozetleri:** Logosu yüklenmemiş takımlar için kısaltma ve rozet renginden otomatik yuvarlak rozet çizilir. İsteyen takım düzenleme penceresinden kendi logosunu yükleyebilir.
 - **Turnuvalar:** Yeni turnuva penceresinde oyun, format (lig, rövanşlı lig ya da 4/8/16 takımlı eleme), başlangıç tarihi, ödül havuzu ve katılacak takımlar seçilir. Takımların sırası tohum sırasıdır; istenirse eşleşmeler kurayla belirlenir. Kaydedince fikstür otomatik üretilir: ligde herkes herkesle (çember yöntemi), elemede güçlüler ancak ileri turlarda karşılaşacak şekilde (1-8, 4-5, 2-7, 3-6). Her tur bir gün, maçlar 18:00'de.
@@ -87,7 +91,8 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - [x] Turnuva oluşturma ve fikstür
 - [x] Maç sonuçları ve puan tablosu
 - [x] AI Spiker
-- [ ] Grafikler ve PDF rapor
+- [x] Ana sayfa paneli ve grafikler
+- [ ] PDF rapor
 
 ## Yapay Zekâ Araçlarının Kullanımı
 

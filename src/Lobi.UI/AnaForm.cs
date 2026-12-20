@@ -18,6 +18,10 @@ public partial class AnaForm : RibbonForm
         InitializeComponent();
         bsiTarih.Caption = DateTime.Now.ToString("dd MMMM yyyy, dddd");
         SimgeleriYukle();
+        IconOptions.Icon = Gorseller.UygulamaSimgesi;
+
+        // Açılışta ana sayfa gelir; kapatılırsa Ribbon'daki "Ana Sayfa" ile yeniden açılır.
+        Load += (_, _) => EkranAc<AnaSayfaFormu>();
 
         VeriOlaylari.Degisti += VeriDegisti;
         FormClosed += (_, _) => VeriOlaylari.Degisti -= VeriDegisti;
@@ -39,6 +43,7 @@ public partial class AnaForm : RibbonForm
     /// </summary>
     private void SimgeleriYukle()
     {
+        SimgeAta(bbiAnaSayfa, "icon builder/actions_home.svg");
         SimgeAta(bbiOyunlar, "icon builder/electronics_desktopwindows.svg");
         SimgeAta(bbiTakimlar, "outlook inspired/customers.svg");
         SimgeAta(bbiOyuncular, "business objects/bo_employee.svg");
@@ -51,22 +56,24 @@ public partial class AnaForm : RibbonForm
 
     private static void SimgeAta(BarItem item, string yol) => item.ImageOptions.SvgImage = Simgeler.Getir(yol);
 
-    private void bbiOyunlar_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<OyunlarFormu>();
+    private void bbiAnaSayfa_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<AnaSayfaFormu>();
 
-    private void bbiTakimlar_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<TakimlarFormu>();
+    private void bbiOyunlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<OyunlarFormu>();
 
-    private void bbiOyuncular_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<OyuncularFormu>();
+    private void bbiTakimlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<TakimlarFormu>();
 
-    private void bbiTurnuvalar_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<TurnuvalarFormu>();
+    private void bbiOyuncular_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<OyuncularFormu>();
 
-    private void bbiMaclar_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<MaclarFormu>();
+    private void bbiTurnuvalar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<TurnuvalarFormu>();
 
-    private void bbiPuanTablosu_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<PuanTablosuFormu>();
+    private void bbiMaclar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<MaclarFormu>();
 
-    private void bbiAiSpiker_ItemClick(object sender, ItemClickEventArgs e) => FormuAc<AiSpikerFormu>();
+    private void bbiPuanTablosu_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<PuanTablosuFormu>();
+
+    private void bbiAiSpiker_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<AiSpikerFormu>();
 
     /// <summary>Bir ekranı sekme olarak açar; zaten açıksa ona geçer.</summary>
-    private void FormuAc<TForm>() where TForm : Form, new()
+    public void EkranAc<TForm>() where TForm : Form, new()
     {
         var acik = MdiChildren.OfType<TForm>().FirstOrDefault();
         if (acik is not null)

@@ -1,0 +1,144 @@
+using Lobi.DataAccess;
+using Lobi.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lobi.Business.Servisler;
+
+/// <summary>Grafiklerde kullanılan etiket-değer çifti.</summary>
+public record EtiketDeger(string Etiket, int Deger);
+
+/// <summary>Bir takımın galibiyet sayısı (en çok kazananlar grafiği).</summary>
+public record TakimGalibiyeti(Takim Takim, int Galibiyet, int Oynanan)
+{
+    public string TakimAdi => Takim.Ad;
+}
+
+/// <summary>Devam eden bir turnuvanın ilerlemesi.</summary>
+public record TurnuvaIlerlemesi(int TurnuvaId, string TurnuvaAdi, string OyunAdi, int Oynanan, int Toplam)
+{
+    public int Kalan => Toplam - Oynanan;
+}
+
+/// <summary>Ana sayfadaki maç listeleri için bir satır.</summary>
+public record PanoMaci(int MacId, int TurnuvaId, string TurnuvaAdi, string TurAdi, string OyunKisaltma,
+    DateTime? Tarih, Takim Takim1, Takim Takim2, int? Skor1, int? Skor2);
+
+/// <summary>Biten bir turnuva ve şampiyonu.</summary>
+public record PanoSampiyonu(int TurnuvaId, string TurnuvaAdi, string OyunAdi, Takim Takim, DateTime? Tarih);
+
+/// <summary>Ana sayfanın tüm verisi; tek seferde hesaplanır.</summary>
+public record PanoVerisi(
+    int OyunSayisi,
+    int TakimSayisi,
+    int OyuncuSayisi,
+    int AktifTurnuva,
+    int TamamlananTurnuva,
+    int OynananMac,
+    int BekleyenMac,
+    IReadOnlyList<EtiketDeger> OyunlaraGoreTakimlar,
+    IReadOnlyList<TakimGalibiyeti> EnCokKazananlar,
+    IReadOnlyList<TurnuvaIlerlemesi> AktifTurnuvalar,
+    IReadOnlyList<PanoMaci> YaklasanMaclar,
+    IReadOnlyList<PanoMaci> SonSonuclar,
+    IReadOnlyList<PanoSampiyonu> SonSampiyonlar);
+
+/// <summary>Ana sayfa (pano) için özet bilgileri ve listeleri hazırlar.</summary>
+public class PanoServisi
+{
+    public PanoVerisi Getir(int listeUzunlugu = 6)
+    {
+        using var db = new LobiContext();
+
+        var oyunlar = db.Oyunlar
+            .OrderBy(o => o.Ad)
+            .Select(o => new EtiketDeger(o.Ad, o.Takimlar.Count))
+            .ToList();
+
+        var turnuvalar = db.Turnuvalar
+            .Include(t => t.Oyun)
+            .Include(t => t.Katilimcilar).ThenInclude(k => k.Takim)
+            .Include(t => t.Maclar)
+            .AsSplitQuery()
+            .AsNoTrackingWithIdentityResolution()
+            .ToList();
+
+        // Takımlar katılımcılardan yüklendi; maçların takım bağlantıları kimliğe göre kurulur.
+        var takimlar = turnuvalar.SelectMany(t => t.Katilimcilar).Select(k => k.Takim)
+            .DistinctBy(t => t.Id).ToDictionary(t => t.Id);
+        var maclar = turnuvalar.SelectMany(t => t.Maclar.Select(m => (Turnuva: t, Mac: m))).ToList();
+        var oynanan = maclar.Where(x => x.Mac.Durum == MacDurumu.Oynandi).ToList();
+
+        var enCokKazananlar = oynanan
+            .SelectMany(x => new[] { x.Mac.Takim1Id, x.Mac.Takim2Id }.Select(id => (Id: id, Kazandi: KazananId(x.Mac) == id)))
+            .GroupBy(x => x.Id)
+            .Select(g => new TakimGalibiyeti(takimlar[g.Key], g.Count(x => x.Kazandi), g.Count()))
+            .Where(t => t.Galibiyet > 0)
+            .OrderByDescending(t => t.Galibiyet).ThenBy(t => t.Oynanan).ThenBy(t => t.TakimAdi)
+            .Take(listeUzunlugu)
+            .ToList();
+
+        var aktifler = turnuvalar
+            .Where(t => t.Durum != TurnuvaDurumu.Tamamlandi && t.Maclar.Count > 0)
+            .OrderByDescending(t => t.BaslangicTarihi).ThenBy(t => t.Ad)
+            .Take(5)
+            .Select(t => new TurnuvaIlerlemesi(t.Id, t.Ad, t.Oyun.Ad,
+                t.Maclar.Count(m => m.Durum == MacDurumu.Oynandi), t.Maclar.Count))
+            .ToList();
+
+        var yaklasan = maclar
+            .Where(x => x.Mac.Durum == MacDurumu.Planlandi && x.Turnuva.Durum != TurnuvaDurumu.Tamamlandi)
+            .OrderBy(x => x.Mac.Tarih ?? DateTime.MaxValue).ThenBy(x => x.Mac.Tur).ThenBy(x => x.Mac.EslesmeNo)
+            .Take(listeUzunlugu)
+            .Select(x => PanoMaciOlustur(x.Turnuva, x.Mac, takimlar))
+            .ToList();
+
+        var sonSonuclar = oynanan
+            .OrderByDescending(x => x.Mac.Tarih ?? DateTime.MinValue).ThenByDescending(x => x.Mac.Id)
+            .Take(listeUzunlugu)
+            .Select(x => PanoMaciOlustur(x.Turnuva, x.Mac, takimlar))
+            .ToList();
+
+        var sampiyonlar = turnuvalar
+            .Where(t => t.Durum == TurnuvaDurumu.Tamamlandi)
+            .Select(t => (Turnuva: t, Sampiyon: SampiyonuBul(t, takimlar), Tarih: t.Maclar.Max(m => m.Tarih)))
+            .Where(x => x.Sampiyon is not null)
+            .OrderByDescending(x => x.Tarih ?? DateTime.MinValue)
+            .Take(listeUzunlugu)
+            .Select(x => new PanoSampiyonu(x.Turnuva.Id, x.Turnuva.Ad, x.Turnuva.Oyun.Ad, x.Sampiyon!, x.Tarih))
+            .ToList();
+
+        return new PanoVerisi(
+            oyunlar.Count,
+            db.Takimlar.Count(),
+            db.Oyuncular.Count(),
+            turnuvalar.Count(t => t.Durum != TurnuvaDurumu.Tamamlandi),
+            turnuvalar.Count(t => t.Durum == TurnuvaDurumu.Tamamlandi),
+            oynanan.Count,
+            maclar.Count - oynanan.Count,
+            oyunlar,
+            enCokKazananlar,
+            aktifler,
+            yaklasan,
+            sonSonuclar,
+            sampiyonlar);
+    }
+
+    private static int? KazananId(Mac mac) =>
+        mac.Skor1 > mac.Skor2 ? mac.Takim1Id : mac.Skor2 > mac.Skor1 ? mac.Takim2Id : null;
+
+    private static PanoMaci PanoMaciOlustur(Turnuva turnuva, Mac mac, IReadOnlyDictionary<int, Takim> takimlar) =>
+        new(mac.Id, turnuva.Id, turnuva.Ad, turnuva.TurAdi(mac.Tur), turnuva.Oyun.Kisaltma, mac.Tarih,
+            takimlar[mac.Takim1Id], takimlar[mac.Takim2Id], mac.Skor1, mac.Skor2);
+
+    private static Takim? SampiyonuBul(Turnuva turnuva, IReadOnlyDictionary<int, Takim> takimlar)
+    {
+        // Sampiyon hesabı maçların takım bağlantılarına bakar; kimlikten bağlanmamış olabileceği için önce bağlanır.
+        foreach (var mac in turnuva.Maclar)
+        {
+            mac.Takim1 ??= takimlar[mac.Takim1Id];
+            mac.Takim2 ??= takimlar[mac.Takim2Id];
+        }
+
+        return MacServisi.Sampiyon(turnuva) is { } s ? takimlar[s.Id] : null;
+    }
+}
