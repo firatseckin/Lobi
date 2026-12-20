@@ -1,0 +1,30 @@
+using DevExpress.Images;
+using DevExpress.Utils.Svg;
+
+namespace Lobi.UI.Yardimcilar;
+
+/// <summary>DevExpress'in hazır SVG simge kütüphanesinden simge getirir.</summary>
+internal static class Simgeler
+{
+    public const string Ekle = "icon builder/actions_add.svg";
+    public const string Duzenle = "icon builder/actions_edit.svg";
+    public const string Sil = "icon builder/actions_trash.svg";
+    public const string Yenile = "icon builder/actions_refresh.svg";
+    public const string Onayla = "icon builder/actions_check.svg";
+    public const string Takvim = "icon builder/actions_calendar.svg";
+    public const string Mikrofon = "icon builder/electronics_microphone.svg";
+
+    /// <summary>Simgeyi getirir; bulunamazsa null döner (buton simgesiz görünür).</summary>
+    public static SvgImage? Getir(string yol)
+    {
+        try
+        {
+            return ImageResourceCache.Default.GetSvgImage("svgimages/" + yol)
+                ?? ImageResourceCache.Default.GetSvgImage("svgimages/" + yol.Replace(" ", "%20"));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+}

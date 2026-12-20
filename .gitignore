@@ -481,7 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# ArenaHub — gizli ayarlar (API anahtarı vb.) ve yerel veritabanı repoya yüklenmez
+# Lobi — gizli ayarlar (API anahtarı vb.) ve yerel veritabanı repoya yüklenmez
 appsettings.json
 appsettings.*.json
 !appsettings.example.json

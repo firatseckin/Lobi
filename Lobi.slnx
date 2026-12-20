@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lobi.Business/Lobi.Business.csproj" />
+    <Project Path="src/Lobi.DataAccess/Lobi.DataAccess.csproj" />
+    <Project Path="src/Lobi.Entities/Lobi.Entities.csproj" />
+    <Project Path="src/Lobi.UI/Lobi.UI.csproj" />
+  </Folder>
+</Solution>

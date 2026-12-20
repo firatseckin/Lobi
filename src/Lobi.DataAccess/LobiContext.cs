@@ -1,0 +1,45 @@
+using Lobi.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lobi.DataAccess;
+
+/// <summary>
+/// Uygulamanın SQLite veritabanıyla konuşan EF Core bağlamı.
+/// Tablo ayarları Yapilandirmalar klasöründeki sınıflardan (Fluent API) okunur.
+/// </summary>
+public class LobiContext : DbContext
+{
+    private readonly string _veritabaniYolu;
+
+    public LobiContext() : this(VeritabaniYolu.Varsayilan)
+    {
+    }
+
+    public LobiContext(string veritabaniYolu)
+    {
+        _veritabaniYolu = veritabaniYolu;
+    }
+
+    public DbSet<Oyun> Oyunlar => Set<Oyun>();
+
+    public DbSet<Takim> Takimlar => Set<Takim>();
+
+    public DbSet<Oyuncu> Oyuncular => Set<Oyuncu>();
+
+    public DbSet<Turnuva> Turnuvalar => Set<Turnuva>();
+
+    public DbSet<TurnuvaTakim> TurnuvaTakimlari => Set<TurnuvaTakim>();
+
+    public DbSet<Mac> Maclar => Set<Mac>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        if (!optionsBuilder.IsConfigured)
+            optionsBuilder.UseSqlite($"Data Source={_veritabaniYolu}");
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(LobiContext).Assembly);
+    }
+}

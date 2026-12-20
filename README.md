@@ -1,4 +1,4 @@
-# ArenaHub – E-Spor Turnuva Yönetim Sistemi
+# Lobi – E-Spor Turnuva Yönetim Sistemi
 
 Nesne Tabanlı Programlama dersi dönem projesi. E-spor turnuvalarının lig ve eleme formatında oluşturulup yönetildiği, maç sonuçlarının girildiği ve yapay zekâ ile maç özetleri üretilen bir masaüstü uygulaması.
 
@@ -29,10 +29,10 @@ Proje katmanlı mimari ile geliştirilmektedir:
 
 ```
 src/
-├── ArenaHub.Entities     → Varlık sınıfları (Oyun, Takım, Oyuncu, Turnuva, Maç…)
-├── ArenaHub.DataAccess   → EF Core DbContext ve generic repository
-├── ArenaHub.Business     → İş kuralları, fikstür üretimi, AI servisi
-└── ArenaHub.UI           → DevExpress arayüzü (Windows Forms)
+├── Lobi.Entities     → Varlık sınıfları (Oyun, Takım, Oyuncu, Turnuva, Maç…)
+├── Lobi.DataAccess   → EF Core DbContext ve generic repository
+├── Lobi.Business     → İş kuralları, fikstür üretimi, AI servisi
+└── Lobi.UI           → DevExpress arayüzü (Windows Forms)
 ```
 
 Bağımlılık yönü: `UI → Business → DataAccess → Entities`
@@ -43,17 +43,17 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 2. DevExpress WinForms bileşenleri kurulu olmalıdır (30 günlük deneme: https://www.devexpress.com/products/try/).
 3. Repoyu klonlayın:
    ```
-   git clone https://github.com/firatseckin/ArenaHub.git
+   git clone https://github.com/firatseckin/Lobi.git
    ```
-4. `ArenaHub.slnx` dosyasını Visual Studio ile açın, `ArenaHub.UI` projesini başlangıç projesi yapıp çalıştırın.
+4. `Lobi.slnx` dosyasını Visual Studio ile açın, `Lobi.UI` projesini başlangıç projesi yapıp çalıştırın.
 
 ## Veritabanı
 
-- SQLite veritabanı (`arenahub.db`) ilk çalıştırmada uygulama klasöründe otomatik oluşturulur ve örnek veriyle doldurulur: 3 oyun, 24 takım, 120 oyuncu. Ayrı bir kurulum gerekmez.
-- Şema EF Core migration'larıyla yönetilir (`src/ArenaHub.DataAccess/Migrations`). Yeni migration eklemek için:
+- SQLite veritabanı (`lobi.db`) ilk çalıştırmada uygulama klasöründe otomatik oluşturulur ve örnek veriyle doldurulur: 3 oyun, 24 takım, 120 oyuncu. Ayrı bir kurulum gerekmez.
+- Şema EF Core migration'larıyla yönetilir (`src/Lobi.DataAccess/Migrations`). Yeni migration eklemek için:
   ```
   dotnet tool restore
-  dotnet tool run dotnet-ef migrations add <Ad> --project src/ArenaHub.DataAccess --startup-project src/ArenaHub.DataAccess --output-dir Migrations
+  dotnet tool run dotnet-ef migrations add <Ad> --project src/Lobi.DataAccess --startup-project src/Lobi.DataAccess --output-dir Migrations
   ```
 - Tablolar: Oyunlar, Takimlar, Oyuncular, Turnuvalar (Lig ve Eleme tek tabloda), TurnuvaTakimlari (çoka-çok), Maclar.
 
@@ -63,7 +63,7 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 
 1. https://aistudio.google.com/apikey adresinden ücretsiz bir Gemini API anahtarı alın.
 2. Uygulamada **AI Spiker → Ayarlar** penceresine anahtarı yapıştırın ve bir model seçin (varsayılan `gemini-3.6-flash`; kota hatası alırsanız `gemini-3.5-flash-lite` deneyin).
-3. Anahtar yalnızca o bilgisayarda `%APPDATA%\ArenaHub\ayarlar.json` dosyasında saklanır. Proje klasöründe olmadığı için repoya hiçbir zaman girmez.
+3. Anahtar yalnızca o bilgisayarda `%APPDATA%\Lobi\ayarlar.json` dosyasında saklanır. Proje klasöründe olmadığı için repoya hiçbir zaman girmez.
 
 İstek `HttpClient` ile Gemini REST API'sine (`generateContent`) atılır; anahtar adres satırında değil `x-goog-api-key` başlığında gider. Yapay zekâ servisi `IYapayZekaServisi` arayüzünün arkasındadır, bu sayede başka bir sağlayıcı ya da testlerde sahte bir servis kullanılabilir.
 

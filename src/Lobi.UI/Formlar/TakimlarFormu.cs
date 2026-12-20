@@ -1,0 +1,97 @@
+using Lobi.Business.Servisler;
+using Lobi.Entities;
+using Lobi.UI.Yardimcilar;
+using DevExpress.Utils;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraEditors.Repository;
+using DevExpress.XtraLayout;
+using DevExpress.XtraLayout.Utils;
+
+namespace Lobi.UI.Formlar;
+
+/// <summary>Takımların oyuna göre gruplanıp rozetleriyle listelendiği ekran.</summary>
+public class TakimlarFormu : ListeFormu
+{
+    private const string RozetAlani = "Rozet";
+    private const string OyuncuSayisiAlani = "OyuncuSayisi";
+    private readonly TakimServisi _servis = new();
+
+    public TakimlarFormu()
+    {
+        Text = "Takımlar";
+        Gorunum.RowHeight = 40;
+
+        var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Zoom, ShowMenu = false };
+        Izgara.RepositoryItems.Add(resim);
+
+        var rozet = Gorunum.Columns.AddVisible(RozetAlani, " ");
+        rozet.UnboundDataType = typeof(Image);
+        rozet.ColumnEdit = resim;
+        rozet.Width = 52;
+        rozet.OptionsColumn.FixedWidth = true;
+        rozet.OptionsColumn.AllowSort = DefaultBoolean.False;
+        rozet.OptionsFilter.AllowFilter = false;
+
+        Gorunum.Columns.AddVisible(nameof(Takim.Ad), "Takım");
+        Gorunum.Columns.AddVisible(nameof(Takim.Kisaltma), "Kısaltma");
+
+        var oyun = Gorunum.Columns.AddVisible("Oyun.Ad", "Oyun");
+        oyun.GroupIndex = 0;
+
+        var oyuncuSayisi = Gorunum.Columns.AddVisible(OyuncuSayisiAlani, "Oyuncu sayısı");
+        oyuncuSayisi.UnboundDataType = typeof(int);
+        oyuncuSayisi.AppearanceCell.TextOptions.HAlignment = HorzAlignment.Center;
+
+        Gorunum.CustomUnboundColumnData += (_, e) =>
+        {
+            if (!e.IsGetData || e.Row is not Takim takim)
+                return;
+            if (e.Column.FieldName == RozetAlani)
+                e.Value = RozetCizici.TakimLogosu(takim);
+            else if (e.Column.FieldName == OyuncuSayisiAlani)
+                e.Value = takim.Oyuncular.Count;
+        };
+    }
+
+    protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+
+    protected override void YeniKayit()
+    {
+        using var form = new TakimDuzenleFormu(null);
+        if (form.ShowDialog(this) == DialogResult.OK)
+            Degisti();
+    }
+
+    protected override void SeciliyiDuzenle()
+    {
+        if (SeciliKayit<Takim>() is not { } secili)
+            return;
+
+        using var form = new TakimDuzenleFormu(_servis.Getir(secili.Id));
+        if (form.ShowDialog(this) == DialogResult.OK)
+            Degisti();
+    }
+
+    protected override void SeciliyiSil()
+    {
+        if (SeciliKayit<Takim>() is not { } secili)
+            return;
+
+        int oyuncu = secili.Oyuncular.Count;
+        string mesaj = oyuncu > 0
+            ? $"{secili.Ad} takımı ve {oyuncu} oyuncusu silinecek. Emin misiniz?"
+            : $"{secili.Ad} takımı silinsin mi?";
+        if (!Onayla(mesaj))
+            return;
+
+        _servis.Sil(secili.Id);
+        Degisti();
+    }
+
+    private void Degisti()
+    {
+        VerileriYenile();
+        VeriDegistiBildir();
+    }
+}
