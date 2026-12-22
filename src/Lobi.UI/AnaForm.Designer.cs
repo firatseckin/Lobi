@@ -141,7 +141,7 @@ partial class AnaForm
         bbiRaporlar.Id = 8;
         bbiRaporlar.Name = "bbiRaporlar";
         bbiRaporlar.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiRaporlar.ItemClick += HenuzHazirDegil;
+        bbiRaporlar.ItemClick += bbiRaporlar_ItemClick;
         // 
         // skinDropDownButtonItem
         // 

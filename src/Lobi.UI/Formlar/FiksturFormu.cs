@@ -9,6 +9,7 @@ using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraTab;
 
 namespace Lobi.UI.Formlar;
 
@@ -31,7 +32,12 @@ public class FiksturFormu : XtraForm, IYenilenebilir
     private readonly GridControl _izgaraTakimlar = new() { Dock = DockStyle.Fill };
     private readonly GridView _gvTakimlar;
     private readonly PuanTablosuIzgarasi _puanTablosu = new(RozetBoyutu) { Dock = DockStyle.Fill };
+    private readonly XtraTabControl _sekmeler = new() { Dock = DockStyle.Fill };
+    private readonly XtraTabPage _sekmeListe = new() { Text = "Maç listesi" };
+    private readonly XtraTabPage _sekmeAgac = new() { Text = "Eleme ağacı" };
+    private readonly ElemeAgaciPaneli _agac = new() { Dock = DockStyle.Fill };
     private Turnuva? _turnuva;
+    private bool _ilkYukleme = true;
 
     private FiksturFormu(int turnuvaId)
     {
@@ -57,19 +63,33 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         var btnSonuc = Buton(macButonlari, "Sonuç gir", Simgeler.Onayla, 6);
         var btnSil = Buton(macButonlari, "Sonucu sil", Simgeler.Sil, btnSonuc.Right + 8);
         var btnSpiker = Buton(macButonlari, "AI Spiker", Simgeler.Mikrofon, btnSil.Right + 8);
+        var btnRapor = Buton(macButonlari, "PDF rapor", Simgeler.Pdf, btnSpiker.Right + 8);
+        btnRapor.Click += (_, _) => RaporlarFormu.Ac(MdiParent, _turnuvaId);
         btnSonuc.Click += (_, _) => Islem.Guvenli(this, SeciliMacaSonucGir);
         btnSil.Click += (_, _) => Islem.Guvenli(this, SeciliMacinSonucunuSil);
         btnSpiker.Click += (_, _) => Islem.Guvenli(this, SeciliMaciSpikerdaAc);
 
-        var maclarGrubu = new GroupControl { Text = "Maçlar  (sonuç girmek için maça çift tıklayın)", Dock = DockStyle.Fill };
-        maclarGrubu.Controls.Add(_izgaraMaclar);
-        maclarGrubu.Controls.Add(macButonlari);
+        // Sol taraf: maç listesi ve (eleme turnuvasında) eleme ağacı sekmeleri.
+        _sekmeListe.Controls.Add(_izgaraMaclar);
+        _sekmeListe.Controls.Add(macButonlari);
+        var agacIpucu = new LabelControl
+        {
+            Text = "Sonuç girmek ya da düzeltmek için maç kutusuna çift tıklayın.",
+            Dock = DockStyle.Top,
+            Padding = new Padding(10, 8, 0, 4),
+            AutoSizeMode = LabelAutoSizeMode.Vertical
+        };
+        agacIpucu.Appearance.ForeColor = Color.Gray;
+        _sekmeAgac.Controls.Add(_agac);
+        _sekmeAgac.Controls.Add(agacIpucu);
+        _sekmeler.TabPages.AddRange(new[] { _sekmeListe, _sekmeAgac });
+        _agac.MacCiftTiklandi += (_, macId) => Islem.Guvenli(this, () => SonucIslemleri.SonucGir(this, macId, VerileriYenile));
 
         _sagGrup.Controls.Add(_puanTablosu);
         _sagGrup.Controls.Add(_izgaraTakimlar);
 
         var bolme = new SplitContainerControl { Dock = DockStyle.Fill, FixedPanel = SplitFixedPanel.Panel2 };
-        bolme.Panel1.Controls.Add(maclarGrubu);
+        bolme.Panel1.Controls.Add(_sekmeler);
         bolme.Panel2.Controls.Add(_sagGrup);
 
         Controls.Add(bolme);
@@ -146,6 +166,23 @@ public class FiksturFormu : XtraForm, IYenilenebilir
 
         // Lig için puan durumu, eleme için tohum sırasıyla katılımcılar.
         bool ligMi = puanDurumu is not null;
+
+        // Eleme ağacı sekmesi yalnızca eleme turnuvasında görünür; ilk açılışta o sekme seçili gelir.
+        if (t is ElemeTurnuvasi eleme)
+        {
+            _agac.Goster(eleme);
+            _sekmeAgac.PageVisible = true;
+            _sekmeler.ShowTabHeader = DefaultBoolean.True;
+            if (_ilkYukleme)
+                _sekmeler.SelectedTabPage = _sekmeAgac;
+        }
+        else
+        {
+            _sekmeAgac.PageVisible = false;
+            _sekmeler.ShowTabHeader = DefaultBoolean.False;
+        }
+        _ilkYukleme = false;
+
         _puanTablosu.Visible = ligMi;
         _izgaraTakimlar.Visible = !ligMi;
         _sagGrup.Text = ligMi ? "Puan durumu" : "Katılımcılar (tohum sırası)";

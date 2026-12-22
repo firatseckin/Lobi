@@ -13,7 +13,9 @@ Nesne Tabanlı Programlama dersi dönem projesi. E-spor turnuvalarının lig ve 
 - Otomatik fikstür üretimi
 - Maç sonucu girişi, otomatik puan tablosu ve eleme turu ilerletme
 - **AI Spiker:** girilen maç sonucundan yapay zekâ ile Türkçe maç özeti
-- Takım istatistik grafikleri, puan tablosunu PDF olarak dışa aktarma
+- Eleme turnuvaları için görsel eleme ağacı
+- Ana sayfada özet kartları ve grafikler
+- Turnuva raporu ve takım kadroları raporunu PDF olarak kaydetme ya da yazdırma
 
 ## Kullanılan Teknolojiler
 
@@ -76,11 +78,13 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - **Oyunlar, Takımlar, Oyuncular:** Ribbon menüden sekme olarak açılır. DevExpress tablosunda arama paneli, oyun ve takıma göre gruplama, çift tıklayarak düzenleme ve Delete tuşuyla silme var.
 - **Takım rozetleri:** Logosu yüklenmemiş takımlar için kısaltma ve rozet renginden otomatik yuvarlak rozet çizilir. İsteyen takım düzenleme penceresinden kendi logosunu yükleyebilir.
 - **Turnuvalar:** Yeni turnuva penceresinde oyun, format (lig, rövanşlı lig ya da 4/8/16 takımlı eleme), başlangıç tarihi, ödül havuzu ve katılacak takımlar seçilir. Takımların sırası tohum sırasıdır; istenirse eşleşmeler kurayla belirlenir. Kaydedince fikstür otomatik üretilir: ligde herkes herkesle (çember yöntemi), elemede güçlüler ancak ileri turlarda karşılaşacak şekilde (1-8, 4-5, 2-7, 3-6). Her tur bir gün, maçlar 18:00'de.
-- **Fikstür:** Turnuvaya çift tıklayınca kendi sekmesinde açılır. Maçlar hafta ya da tur adına göre gruplanır (3. Hafta, Çeyrek Final, Final…), yanda tohum sırasıyla katılımcılar görünür. Başlangıç tarihi değiştirilirse oynanmamış maçlar da kayar.
+- **Fikstür:** Turnuvaya çift tıklayınca kendi sekmesinde açılır. Maçlar hafta ya da tur adına göre gruplanır (3. Hafta, Çeyrek Final, Final…), yanda tohum sırasıyla katılımcılar görünür. Başlangıç tarihi değiştirilirse oynanmamış maçlar da kayar. "PDF rapor" düğmesi turnuvanın raporunu açar.
+- **Eleme ağacı:** Eleme turnuvalarında fikstürün ikinci sekmesi. Turlar sütun sütun çizilir; kazanan vurgulanır, henüz oluşmamış maçlarda "Kazanan bekleniyor" yazar, final oynanınca şampiyon kutusu altın çerçeveyle dolar. Bir maç kutusuna çift tıklayınca sonuç girilir. Ağaç temaya uyar ve yüksek çözünürlüklü ekranlarda ölçeklenir.
 - **Sonuç girişi:** Fikstürde ya da Maçlar ekranında maça çift tıklanınca skor girilir. Ligde puan durumu anında güncellenir (galibiyet 3, beraberlik 1 puan; sıralama puan, averaj, alınan harita). Elemede beraberlik kabul edilmez; bir turun tüm maçları bitince kazananlardan sonraki tur kendiliğinden oluşur, final oynanınca turnuva tamamlanır ve şampiyon gösterilir. Sonraki turu oynanmış bir maçın kazananı değiştirilemez.
 - **Maçlar:** Tüm turnuvaların maçları tek listede, turnuvaya göre gruplu.
 - **Puan Tablosu:** Lig turnuvası seçilip güncel tablo görülür; başka bir ekranda sonuç girilince kendini yeniler.
 - **AI Spiker:** Oynanmış bir maç seçilip "Özet üret"e basılınca Google Gemini o maç için Türkçe, spiker ağzından kısa bir özet yazar. İsteme takımlar, kadrolar, skor, tur ve turnuvadaki anlamı (puan durumu, sonraki tur ya da şampiyonluk) eklenir; model verilmeyen istatistik uydurmaması için yönlendirilir. Özet maça kaydedilir, elle düzeltilebilir; skor değişirse eski özet silinir. Fikstürdeki "AI Spiker" düğmesi seçili maçı doğrudan bu ekranda açar.
+- **Raporlar:** Solda rapor türü (turnuva raporu ya da takım kadroları) ve turnuva seçilir, sağda A4 önizleme anında yenilenir. Turnuva raporunda bilgiler, şampiyon, katılımcılar ve kadroları, lig için puan tablosu ya da eleme için eleme ağacı, tur tur fikstür ve istenirse AI Spiker özetleri (Gemini ile üretildiği belirtilerek) yer alır. Bir turun maçları iki sayfaya bölünmez. "PDF olarak kaydet" ve "Yazdır" düğmeleri vardır. Raporlar DevExpress XtraReports ile kodda oluşturulur.
 - **Doğrulama:** Kurallara aykırı bir giriş yapıldığında hata mesajı ilgili alanın yanında gösterilir. Örneğin aynı oyunda aynı takım adı, kadronun dolu olması (asıl oyuncu sayısı + 2 yedek) ya da turnuvadaki bir takımı silmeye çalışmak.
 
 ## Yol Haritası
@@ -92,7 +96,11 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - [x] Maç sonuçları ve puan tablosu
 - [x] AI Spiker
 - [x] Ana sayfa paneli ve grafikler
-- [ ] PDF rapor
+- [x] Eleme ağacı görseli
+- [x] PDF rapor
+- [ ] Takım ve oyuncu profilleri (kariyer geçmişi, MVP, biyografi)
+- [ ] AI ile maç öncesi tahmin
+- [ ] Kurulum dosyası (setup.exe)
 
 ## Yapay Zekâ Araçlarının Kullanımı
 

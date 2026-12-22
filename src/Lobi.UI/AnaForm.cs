@@ -51,7 +51,7 @@ public partial class AnaForm : RibbonForm
         SimgeAta(bbiMaclar, "icon builder/actions_calendar.svg");
         SimgeAta(bbiPuanTablosu, "outlook inspired/listnumbers.svg");
         SimgeAta(bbiAiSpiker, Simgeler.Mikrofon);
-        SimgeAta(bbiRaporlar, "business objects/bo_report.svg");
+        SimgeAta(bbiRaporlar, Simgeler.Rapor);
     }
 
     private static void SimgeAta(BarItem item, string yol) => item.ImageOptions.SvgImage = Simgeler.Getir(yol);
@@ -71,6 +71,8 @@ public partial class AnaForm : RibbonForm
     private void bbiPuanTablosu_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<PuanTablosuFormu>();
 
     private void bbiAiSpiker_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<AiSpikerFormu>();
+
+    private void bbiRaporlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<RaporlarFormu>();
 
     /// <summary>Bir ekranı sekme olarak açar; zaten açıksa ona geçer.</summary>
     public void EkranAc<TForm>() where TForm : Form, new()
@@ -102,14 +104,5 @@ public partial class AnaForm : RibbonForm
             XtraMessageBox.Show(this, "Ekranlar yenilenemedi:\n\n" + ex.Message, "Hata",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-    }
-
-    /// <summary>
-    /// Henüz yazılmamış ekranlar için geçici bilgilendirme.
-    /// </summary>
-    private void HenuzHazirDegil(object sender, ItemClickEventArgs e)
-    {
-        XtraMessageBox.Show($"\"{e.Item.Caption}\" ekranı yakında eklenecek.", "Lobi",
-            MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }

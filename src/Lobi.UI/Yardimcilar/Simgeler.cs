@@ -13,6 +13,9 @@ internal static class Simgeler
     public const string Onayla = "icon builder/actions_check.svg";
     public const string Takvim = "icon builder/actions_calendar.svg";
     public const string Mikrofon = "icon builder/electronics_microphone.svg";
+    public const string Pdf = "export/exporttopdf.svg";
+    public const string Yazdir = "icon builder/actions_print.svg";
+    public const string Rapor = "business objects/bo_report.svg";
 
     /// <summary>Simgeyi getirir; bulunamazsa null döner (buton simgesiz görünür).</summary>
     public static SvgImage? Getir(string yol)
