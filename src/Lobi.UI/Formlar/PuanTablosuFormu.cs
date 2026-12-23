@@ -44,6 +44,7 @@ public class PuanTablosuFormu : XtraForm, IYenilenebilir
         ust.Controls.Add(_lblBilgi);
 
         Controls.Add(_tablo);
+        _tablo.TakimCiftTiklandi += (_, takimId) => TakimProfiliFormu.Ac(MdiParent, takimId);
         Controls.Add(ust);
 
         Load += (_, _) => Islem.Guvenli(this, VerileriYenile);

@@ -13,6 +13,7 @@ Nesne Tabanlı Programlama dersi dönem projesi. E-spor turnuvalarının lig ve 
 - Otomatik fikstür üretimi
 - Maç sonucu girişi, otomatik puan tablosu ve eleme turu ilerletme
 - **AI Spiker:** girilen maç sonucundan yapay zekâ ile Türkçe maç özeti
+- Takım ve oyuncu profilleri: istatistikler, son maçlar formu, turnuva sonuçları, kariyer (transfer) geçmişi, maçın oyuncusu (MVP) ve AI ile yazılabilen biyografi
 - Eleme turnuvaları için görsel eleme ağacı
 - Ana sayfada özet kartları ve grafikler
 - Turnuva raporu ve takım kadroları raporunu PDF olarak kaydetme ya da yazdırma
@@ -59,9 +60,10 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
   dotnet tool restore
   dotnet tool run dotnet-ef migrations add <Ad> --project src/Lobi.DataAccess --startup-project src/Lobi.DataAccess --output-dir Migrations
   ```
-- Tablolar: Oyunlar, Takimlar, Oyuncular, Turnuvalar (Lig ve Eleme tek tabloda), TurnuvaTakimlari (çoka-çok), Maclar.
+- Tablolar: Oyunlar, Takimlar, Oyuncular, Turnuvalar (Lig ve Eleme tek tabloda), TurnuvaTakimlari (çoka-çok), Maclar, TransferKayitlari (oyuncuların takım değişiklikleri).
+- Uygulama açılırken bekleyen migration'lar kendiliğinden uygulanır; eski bir `lobi.db` veri kaybı olmadan yeni şemaya geçer.
 
-> Örnek verideki takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir, hiçbir kurumla bağlantısı yoktur.
+> Örnek verideki takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir, hiçbir kurumla bağlantısı yoktur. Birkaç oyuncuya eklenen örnek kariyer geçmişleri ve biyografiler de uygulamaya özgü kurgudur.
 
 ## AI Spiker kurulumu (Gemini API)
 
@@ -84,6 +86,9 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - **Maçlar:** Tüm turnuvaların maçları tek listede, turnuvaya göre gruplu.
 - **Puan Tablosu:** Lig turnuvası seçilip güncel tablo görülür; başka bir ekranda sonuç girilince kendini yeniler.
 - **AI Spiker:** Oynanmış bir maç seçilip "Özet üret"e basılınca Google Gemini o maç için Türkçe, spiker ağzından kısa bir özet yazar. İsteme takımlar, kadrolar, skor, tur ve turnuvadaki anlamı (puan durumu, sonraki tur ya da şampiyonluk) eklenir; model verilmeyen istatistik uydurmaması için yönlendirilir. Özet maça kaydedilir, elle düzeltilebilir; skor değişirse eski özet silinir. Fikstürdeki "AI Spiker" düğmesi seçili maçı doğrudan bu ekranda açar.
+- **Takım profili:** Takımlar listesindeki "Profil" düğmesiyle ya da fikstürdeki katılımcılara / puan tablosundaki takıma çift tıklayarak açılır. Rozet ve son beş maçın formu, maç / galibiyet oranı / kupa / sıradaki maç kartları, kadro (oyuncuların MVP sayılarıyla), turnuvalardaki sonuçlar (Şampiyon, Finalist, "Yarı Finalde elendi", "3. sırada"), gelen ve giden transferler ve tüm maçlar. Satırlara çift tıklayınca oyuncu profili ya da fikstür açılır.
+- **Oyuncu profili ("kim kimdir"):** Oyuncular listesindeki "Profil" düğmesiyle ya da takım profilindeki kadrodan açılır. Kariyer dönemleri (hangi takımda ne zamandan ne zamana, ne kadar süre), oynadığı maçlar, galibiyet oranı, MVP sayısı, kazandığı kupalar ve son maçları. Kariyer, oyuncunun takımı her değiştiğinde otomatik düşen transfer kayıtlarından çıkarılır; maçlar da oyuncunun o tarihlerde hangi takımda olduğuna göre sayılır. Biyografi elle yazılabilir ya da "AI ile tanıtım yaz" düğmesiyle Gemini'ye yalnızca uygulamadaki bilgilerden (takım, kariyer, maç sayıları, MVP, kupalar) kısa bir tanıtım önerisi yazdırılır; öneri okunup düzeltildikten sonra kaydedilir.
+- **MVP:** Sonuç penceresinde iki takımın kadrosundan maçın oyuncusu seçilebilir (isteğe bağlı). MVP'ler oyuncu ve takım profillerinde görünür; sonuç silinirse MVP de silinir.
 - **Raporlar:** Solda rapor türü (turnuva raporu ya da takım kadroları) ve turnuva seçilir, sağda A4 önizleme anında yenilenir. Turnuva raporunda bilgiler, şampiyon, katılımcılar ve kadroları, lig için puan tablosu ya da eleme için eleme ağacı, tur tur fikstür ve istenirse AI Spiker özetleri (Gemini ile üretildiği belirtilerek) yer alır. Bir turun maçları iki sayfaya bölünmez. "PDF olarak kaydet" ve "Yazdır" düğmeleri vardır. Raporlar DevExpress XtraReports ile kodda oluşturulur.
 - **Doğrulama:** Kurallara aykırı bir giriş yapıldığında hata mesajı ilgili alanın yanında gösterilir. Örneğin aynı oyunda aynı takım adı, kadronun dolu olması (asıl oyuncu sayısı + 2 yedek) ya da turnuvadaki bir takımı silmeye çalışmak.
 
@@ -98,7 +103,7 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - [x] Ana sayfa paneli ve grafikler
 - [x] Eleme ağacı görseli
 - [x] PDF rapor
-- [ ] Takım ve oyuncu profilleri (kariyer geçmişi, MVP, biyografi)
+- [x] Takım ve oyuncu profilleri (kariyer geçmişi, MVP, biyografi)
 - [ ] AI ile maç öncesi tahmin
 - [ ] Kurulum dosyası (setup.exe)
 

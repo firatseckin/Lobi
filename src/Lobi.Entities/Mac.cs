@@ -33,6 +33,11 @@ public class Mac : BaseEntity
     /// <summary>AI Spiker'ın bu maç için yazdığı özet.</summary>
     public string? AiOzet { get; set; }
 
+    /// <summary>Maçın en değerli oyuncusu (MVP); seçilmediyse null. Yalnızca <see cref="MvpBelirle"/> ile değişir.</summary>
+    public int? MvpOyuncuId { get; private set; }
+
+    public Oyuncu? MvpOyuncu { get; private set; }
+
     /// <summary>Kazanan takım; maç oynanmadıysa ya da berabere bittiyse null.</summary>
     public Takim? Kazanan =>
         Durum != MacDurumu.Oynandi ? null
@@ -63,13 +68,36 @@ public class Mac : BaseEntity
         Tarih ??= DateTime.Now;
     }
 
-    /// <summary>Girilmiş sonucu ve ona bağlı AI özetini siler.</summary>
+    /// <summary>
+    /// Maçın MVP'sini seçer ya da (null ile) kaldırır. MVP, oynanmış maçta iki takımdan birinin oyuncusu olmalıdır.
+    /// </summary>
+    public void MvpBelirle(Oyuncu? oyuncu)
+    {
+        if (oyuncu is null)
+        {
+            MvpOyuncuId = null;
+            MvpOyuncu = null;
+            return;
+        }
+
+        if (Durum != MacDurumu.Oynandi)
+            throw new DogrulamaHatasi("MVP seçmek için önce maçın sonucunu girin.", nameof(MvpOyuncuId));
+        if (oyuncu.TakimId != Takim1Id && oyuncu.TakimId != Takim2Id)
+            throw new DogrulamaHatasi($"{oyuncu.Nick} bu maçtaki takımlardan birinde oynamıyor.", nameof(MvpOyuncuId));
+
+        MvpOyuncuId = oyuncu.Id;
+        MvpOyuncu = oyuncu;
+    }
+
+    /// <summary>Girilmiş sonucu ve ona bağlı AI özetini ve MVP'yi siler.</summary>
     public void SonucuSil()
     {
         Skor1 = null;
         Skor2 = null;
         Durum = MacDurumu.Planlandi;
         AiOzet = null;
+        MvpOyuncuId = null;
+        MvpOyuncu = null;
     }
 
     public override string ToString() =>

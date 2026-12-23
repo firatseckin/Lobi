@@ -11,7 +11,7 @@ public static class VeritabaniServisi
 {
     /// <summary>
     /// Uygulama açılırken çağrılır: veritabanını en son şemaya getirir (migration),
-    /// boşsa örnek veriyi ekler ve kayıt sayılarını döndürür.
+    /// boşsa örnek veriyi, henüz yoksa örnek kariyer geçmişlerini ekler ve kayıt sayılarını döndürür.
     /// </summary>
     public static VeritabaniOzeti Hazirla()
     {
@@ -19,6 +19,7 @@ public static class VeritabaniServisi
         using var db = new LobiContext();
         db.Database.Migrate();
         bool eklendi = OrnekVeri.Ekle(db);
+        OrnekVeri.KariyerleriEkle(db);
         return OzetOlustur(db, eklendi);
     }
 

@@ -37,6 +37,44 @@ public class OyuncuServisi : CrudServisi<Oyuncu>
                 nameof(Oyuncu.TakimId));
     }
 
+    /// <summary>
+    /// Oyuncu ilk kez eklenince ya da takımı değişince transfer kaydı düşer ve takıma katılma tarihi güncellenir.
+    /// Kayıt oyuncuyla aynı işlemde (tek SaveChanges) yazılır.
+    /// </summary>
+    protected override void KayitOncesiHazirla(LobiContext db, Oyuncu? mevcut, Oyuncu oyuncu)
+    {
+        if (mevcut is not null && mevcut.TakimId == oyuncu.TakimId)
+            return;
+
+        var yeniTakim = db.Takimlar.Find(oyuncu.TakimId)!; // KaydetmedenOnceKontrol takımın var olduğunu denetledi
+        var simdi = DateTime.Now;
+        var kayit = new TransferKaydi { YeniTakimId = yeniTakim.Id, YeniTakimAdi = yeniTakim.Ad, Tarih = simdi };
+
+        if (mevcut is null)
+        {
+            kayit.Oyuncu = oyuncu;
+        }
+        else
+        {
+            kayit.OyuncuId = mevcut.Id;
+            kayit.EskiTakimId = mevcut.TakimId;
+            kayit.EskiTakimAdi = db.Takimlar.Find(mevcut.TakimId)?.Ad;
+        }
+
+        oyuncu.TakimaKatilmaTarihi = simdi;
+        db.TransferKayitlari.Add(kayit);
+    }
+
+    /// <summary>Profil ekranından biyografiyi kaydeder; boş metin biyografiyi siler.</summary>
+    public void BiyografiKaydet(int oyuncuId, string? biyografi)
+    {
+        using var db = new LobiContext();
+        var oyuncu = db.Oyuncular.Find(oyuncuId)
+            ?? throw new DogrulamaHatasi("Oyuncu bulunamadı; silinmiş olabilir.");
+        oyuncu.Biyografi = biyografi;
+        db.SaveChanges();
+    }
+
     /// <summary>Oyuna göre önerilen roller; kullanıcı listede olmayan bir rol de yazabilir.</summary>
     public static IReadOnlyList<string> RolOnerileri(string? oyunKisaltma) => oyunKisaltma switch
     {

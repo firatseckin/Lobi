@@ -35,6 +35,9 @@ namespace Lobi.DataAccess.Migrations
                     b.Property<int>("EslesmeNo")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("MvpOyuncuId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("OlusturmaTarihi")
                         .HasColumnType("TEXT");
 
@@ -60,6 +63,8 @@ namespace Lobi.DataAccess.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MvpOyuncuId");
 
                     b.HasIndex("Takim1Id");
 
@@ -111,6 +116,10 @@ namespace Lobi.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Biyografi")
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Nick")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -125,6 +134,9 @@ namespace Lobi.DataAccess.Migrations
 
                     b.Property<int>("TakimId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("TakimaKatilmaTarihi")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -169,6 +181,47 @@ namespace Lobi.DataAccess.Migrations
                         .IsUnique();
 
                     b.ToTable("Takimlar", (string)null);
+                });
+
+            modelBuilder.Entity("Lobi.Entities.TransferKaydi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EskiTakimAdi")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("EskiTakimId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OyuncuId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Tarih")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("YeniTakimAdi")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("YeniTakimId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EskiTakimId");
+
+                    b.HasIndex("YeniTakimId");
+
+                    b.HasIndex("OyuncuId", "Tarih");
+
+                    b.ToTable("TransferKayitlari", (string)null);
                 });
 
             modelBuilder.Entity("Lobi.Entities.Turnuva", b =>
@@ -261,6 +314,11 @@ namespace Lobi.DataAccess.Migrations
 
             modelBuilder.Entity("Lobi.Entities.Mac", b =>
                 {
+                    b.HasOne("Lobi.Entities.Oyuncu", "MvpOyuncu")
+                        .WithMany()
+                        .HasForeignKey("MvpOyuncuId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Lobi.Entities.Takim", "Takim1")
                         .WithMany()
                         .HasForeignKey("Takim1Id")
@@ -278,6 +336,8 @@ namespace Lobi.DataAccess.Migrations
                         .HasForeignKey("TurnuvaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("MvpOyuncu");
 
                     b.Navigation("Takim1");
 
@@ -306,6 +366,31 @@ namespace Lobi.DataAccess.Migrations
                         .IsRequired();
 
                     b.Navigation("Oyun");
+                });
+
+            modelBuilder.Entity("Lobi.Entities.TransferKaydi", b =>
+                {
+                    b.HasOne("Lobi.Entities.Takim", "EskiTakim")
+                        .WithMany()
+                        .HasForeignKey("EskiTakimId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Lobi.Entities.Oyuncu", "Oyuncu")
+                        .WithMany("Transferler")
+                        .HasForeignKey("OyuncuId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lobi.Entities.Takim", "YeniTakim")
+                        .WithMany()
+                        .HasForeignKey("YeniTakimId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EskiTakim");
+
+                    b.Navigation("Oyuncu");
+
+                    b.Navigation("YeniTakim");
                 });
 
             modelBuilder.Entity("Lobi.Entities.Turnuva", b =>
@@ -343,6 +428,11 @@ namespace Lobi.DataAccess.Migrations
                     b.Navigation("Takimlar");
 
                     b.Navigation("Turnuvalar");
+                });
+
+            modelBuilder.Entity("Lobi.Entities.Oyuncu", b =>
+                {
+                    b.Navigation("Transferler");
                 });
 
             modelBuilder.Entity("Lobi.Entities.Takim", b =>

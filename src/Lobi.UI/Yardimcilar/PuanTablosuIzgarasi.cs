@@ -50,6 +50,13 @@ public class PuanTablosuIzgarasi : GridControl
         var puan = Sutun(nameof(Satir.P), "P", "Puan", 44);
         puan.AppearanceCell.Font = new Font("Segoe UI Semibold", 10f);
 
+        _gorunum.DoubleClick += (_, _) =>
+        {
+            var vurus = _gorunum.CalcHitInfo(PointToClient(MousePosition));
+            if (vurus.InRow && _gorunum.GetRow(vurus.RowHandle) is Satir satir)
+                TakimCiftTiklandi?.Invoke(this, satir.TakimId);
+        };
+
         // Lider kalın yazılır.
         _gorunum.RowCellStyle += (_, e) =>
         {
@@ -58,6 +65,9 @@ public class PuanTablosuIzgarasi : GridControl
         };
     }
 
+    /// <summary>Bir takımın satırına çift tıklanınca takımın kimliğiyle tetiklenir.</summary>
+    public event EventHandler<int>? TakimCiftTiklandi;
+
     public void Goster(IEnumerable<PuanSatiri> satirlar) =>
         DataSource = satirlar
             .Select(s => new Satir(
@@ -65,7 +75,8 @@ public class PuanTablosuIzgarasi : GridControl
                 RozetCizici.TakimLogosu(s.Takim, _rozetBoyutu),
                 s.TakimAdi,
                 s.Oynanan, s.Galibiyet, s.Beraberlik, s.Maglubiyet,
-                s.Atilan, s.Yenilen, s.Averaj, s.Puan))
+                s.Atilan, s.Yenilen, s.Averaj, s.Puan,
+                s.Takim.Id))
             .ToList();
 
     private DevExpress.XtraGrid.Columns.GridColumn Sutun(string alan, string baslik, string? ipucu, int genislik = 38)
@@ -80,5 +91,5 @@ public class PuanTablosuIzgarasi : GridControl
         return sutun;
     }
 
-    public sealed record Satir(int Sira, Image Rozet, string Takim, int O, int G, int B, int M, int A, int Y, int Av, int P);
+    public sealed record Satir(int Sira, Image Rozet, string Takim, int O, int G, int B, int M, int A, int Y, int Av, int P, int TakimId);
 }

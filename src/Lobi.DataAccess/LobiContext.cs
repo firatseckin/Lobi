@@ -32,6 +32,8 @@ public class LobiContext : DbContext
 
     public DbSet<Mac> Maclar => Set<Mac>();
 
+    public DbSet<TransferKaydi> TransferKayitlari => Set<TransferKaydi>();
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.IsConfigured)

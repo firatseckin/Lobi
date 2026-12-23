@@ -7,7 +7,7 @@ namespace Lobi.DataAccess.Tohumlama;
 /// Takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir,
 /// hiçbir kurumla bağlantısı yoktur.
 /// </summary>
-public static class OrnekVeri
+public static partial class OrnekVeri
 {
     public static bool Ekle(LobiContext db)
     {

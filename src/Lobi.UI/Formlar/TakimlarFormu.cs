@@ -21,6 +21,7 @@ public class TakimlarFormu : ListeFormu
     {
         Text = "Takımlar";
         Gorunum.RowHeight = 40;
+        ButonEkle("Profil", Simgeler.Profil, ProfilAc);
 
         var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Zoom, ShowMenu = false };
         Izgara.RepositoryItems.Add(resim);
@@ -55,6 +56,13 @@ public class TakimlarFormu : ListeFormu
     }
 
     protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+
+    /// <summary>Seçili takımın profil sekmesini açar.</summary>
+    private void ProfilAc()
+    {
+        if (SeciliKayit<Takim>() is { } secili)
+            TakimProfiliFormu.Ac(MdiParent, secili.Id);
+    }
 
     protected override void YeniKayit()
     {

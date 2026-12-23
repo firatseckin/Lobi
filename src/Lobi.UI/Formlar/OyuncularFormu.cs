@@ -18,6 +18,7 @@ public class OyuncularFormu : ListeFormu
     {
         Text = "Oyuncular";
         Gorunum.RowHeight = 30;
+        ButonEkle("Profil", Simgeler.Profil, ProfilAc);
 
         var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Zoom, ShowMenu = false };
         Izgara.RepositoryItems.Add(resim);
@@ -46,6 +47,13 @@ public class OyuncularFormu : ListeFormu
     }
 
     protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+
+    /// <summary>Seçili oyuncunun profil sekmesini açar ("kim kimdir").</summary>
+    private void ProfilAc()
+    {
+        if (SeciliKayit<Oyuncu>() is { } secili)
+            OyuncuProfiliFormu.Ac(MdiParent, secili.Id);
+    }
 
     protected override void YeniKayit()
     {

@@ -33,19 +33,27 @@ public class MacServisi
             .ToList();
     }
 
-    /// <summary>Sonuç penceresi için maçı turnuvası ve takımlarıyla getirir.</summary>
+    /// <summary>Sonuç penceresi için maçı turnuvası, takımları, kadroları ve MVP'siyle getirir.</summary>
     public Mac? Getir(int macId)
     {
         using var db = new LobiContext();
         return db.Maclar
             .Include(m => m.Turnuva).ThenInclude(t => t.Katilimcilar)
-            .Include(m => m.Takim1)
-            .Include(m => m.Takim2)
+            .Include(m => m.Takim1).ThenInclude(t => t.Oyuncular)
+            .Include(m => m.Takim2).ThenInclude(t => t.Oyuncular)
+            .Include(m => m.MvpOyuncu)
+            .AsSplitQuery()
             .AsNoTrackingWithIdentityResolution()
             .FirstOrDefault(m => m.Id == macId);
     }
 
-    public SonucOzeti SonucGir(int macId, int skor1, int skor2)
+    /// <summary>Sonucu girer; maçın MVP'si olduğu gibi kalır.</summary>
+    public SonucOzeti SonucGir(int macId, int skor1, int skor2) => SonucuKaydet(macId, skor1, skor2, mvpDegisiyor: false, null);
+
+    /// <summary>Sonucu ve maçın MVP'sini birlikte kaydeder; <paramref name="mvpOyuncuId"/> null ise MVP kaldırılır.</summary>
+    public SonucOzeti SonucGir(int macId, int skor1, int skor2, int? mvpOyuncuId) => SonucuKaydet(macId, skor1, skor2, mvpDegisiyor: true, mvpOyuncuId);
+
+    private SonucOzeti SonucuKaydet(int macId, int skor1, int skor2, bool mvpDegisiyor, int? mvpOyuncuId)
     {
         using var db = new LobiContext();
         var turnuva = TurnuvayiYukle(db, macId);
@@ -62,6 +70,16 @@ public class MacServisi
         }
 
         mac.SonucGir(skor1, skor2);
+
+        // MVP değişmediyse yeniden denetlenmez: oyuncu sonradan takım değiştirmiş olabilir.
+        if (mvpDegisiyor && mvpOyuncuId != mac.MvpOyuncuId)
+        {
+            var mvp = mvpOyuncuId is int oyuncuId
+                ? db.Oyuncular.Find(oyuncuId) ?? throw new DogrulamaHatasi("Seçilen MVP oyuncusu bulunamadı; silinmiş olabilir.")
+                : null;
+            mac.MvpBelirle(mvp);
+        }
+
         var ozet = DurumuGuncelle(db, turnuva, mac.Tur);
         db.SaveChanges();
         return ozet;

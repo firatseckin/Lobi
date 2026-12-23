@@ -42,11 +42,42 @@ internal class OyuncuYapilandirma : IEntityTypeConfiguration<Oyuncu>
         b.ToTable("Oyuncular");
         b.Property(o => o.Nick).IsRequired().HasMaxLength(30);
         b.Property(o => o.Rol).HasMaxLength(20);
+        b.Property(o => o.Biyografi).HasMaxLength(Oyuncu.BiyografiSiniri);
 
         // Takım silinirse oyuncuları da silinir.
         b.HasOne(o => o.Takim)
             .WithMany(t => t.Oyuncular)
             .HasForeignKey(o => o.TakimId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal class TransferKaydiYapilandirma : IEntityTypeConfiguration<TransferKaydi>
+{
+    public void Configure(EntityTypeBuilder<TransferKaydi> b)
+    {
+        b.ToTable("TransferKayitlari");
+        b.Property(t => t.EskiTakimAdi).HasMaxLength(50);
+        b.Property(t => t.YeniTakimAdi).IsRequired().HasMaxLength(50);
+        b.Ignore(t => t.IlkKayitMi);
+
+        // Oyuncu silinirse kariyer geçmişi de silinir.
+        b.HasOne(t => t.Oyuncu)
+            .WithMany(o => o.Transferler)
+            .HasForeignKey(t => t.OyuncuId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Takım silinirse kayıt kalır, yalnızca bağlantısı kopar; takımın adı ayrıca saklanır.
+        b.HasOne(t => t.EskiTakim)
+            .WithMany()
+            .HasForeignKey(t => t.EskiTakimId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasOne(t => t.YeniTakim)
+            .WithMany()
+            .HasForeignKey(t => t.YeniTakimId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasIndex(t => new { t.OyuncuId, t.Tarih });
     }
 }

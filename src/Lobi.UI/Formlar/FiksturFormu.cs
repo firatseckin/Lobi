@@ -86,6 +86,13 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         _agac.MacCiftTiklandi += (_, macId) => Islem.Guvenli(this, () => SonucIslemleri.SonucGir(this, macId, VerileriYenile));
 
         _sagGrup.Controls.Add(_puanTablosu);
+        _puanTablosu.TakimCiftTiklandi += (_, takimId) => TakimProfiliFormu.Ac(MdiParent, takimId);
+        _gvTakimlar.DoubleClick += (_, _) =>
+        {
+            var vurus = _gvTakimlar.CalcHitInfo(_izgaraTakimlar.PointToClient(MousePosition));
+            if (vurus.InRow && _gvTakimlar.GetRow(vurus.RowHandle) is KatilimciSatiri satir)
+                TakimProfiliFormu.Ac(MdiParent, satir.TakimId);
+        };
         _sagGrup.Controls.Add(_izgaraTakimlar);
 
         var bolme = new SplitContainerControl { Dock = DockStyle.Fill, FixedPanel = SplitFixedPanel.Panel2 };
@@ -194,7 +201,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         {
             _izgaraTakimlar.DataSource = t.Katilimcilar
                 .OrderBy(k => k.Sira)
-                .Select(k => new KatilimciSatiri(k.Sira, RozetCizici.TakimLogosu(k.Takim, RozetBoyutu), k.Takim.Ad, k.Takim.Kisaltma))
+                .Select(k => new KatilimciSatiri(k.Sira, RozetCizici.TakimLogosu(k.Takim, RozetBoyutu), k.Takim.Ad, k.Takim.Kisaltma, k.TakimId))
                 .ToList();
         }
     }
@@ -379,5 +386,5 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         int Id, int Tur, int EslesmeNo, DateTime? Tarih,
         Image Rozet1, string Takim1, string Skor, string Takim2, Image Rozet2, string Durum, int Kazanan);
 
-    public sealed record KatilimciSatiri(int Sira, Image Rozet, string Takim, string Kisaltma);
+    public sealed record KatilimciSatiri(int Sira, Image Rozet, string Takim, string Kisaltma, int TakimId);
 }

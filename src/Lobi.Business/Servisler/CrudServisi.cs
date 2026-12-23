@@ -41,6 +41,7 @@ public abstract class CrudServisi<T> where T : BaseEntity
         }
 
         KaydetmedenOnceKontrol(db, varlik);
+        KayitOncesiHazirla(db, mevcut, varlik);
 
         if (mevcut is null)
         {
@@ -76,6 +77,14 @@ public abstract class CrudServisi<T> where T : BaseEntity
     }
 
     protected virtual void SilmedenOnceKontrol(LobiContext db, T varlik)
+    {
+    }
+
+    /// <summary>
+    /// Kurallar geçtikten sonra, kayıttan hemen önce çalışır; aynı işlemde kaydedilecek ek kayıtlar
+    /// (örn. oyuncunun transfer geçmişi) burada eklenir. <paramref name="mevcut"/> eklemede null'dır.
+    /// </summary>
+    protected virtual void KayitOncesiHazirla(LobiContext db, T? mevcut, T varlik)
     {
     }
 }

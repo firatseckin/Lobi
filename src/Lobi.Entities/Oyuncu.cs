@@ -3,8 +3,12 @@ namespace Lobi.Entities;
 /// <summary>Bir takımın oyuncusu.</summary>
 public class Oyuncu : BaseEntity
 {
+    /// <summary>Biyografinin en fazla uzunluğu (karakter).</summary>
+    public const int BiyografiSiniri = 600;
+
     private string _nick = string.Empty;
     private string? _rol;
+    private string? _biyografi;
 
     public string Nick
     {
@@ -19,9 +23,34 @@ public class Oyuncu : BaseEntity
         set => _rol = string.IsNullOrWhiteSpace(value) ? null : Dogrula.BosOlamaz(value, "Rol", 20);
     }
 
+    /// <summary>Oyuncu hakkında kısa tanıtım yazısı; elle yazılır ya da AI ile önerilir.</summary>
+    public string? Biyografi
+    {
+        get => _biyografi;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                _biyografi = null;
+                return;
+            }
+
+            var metin = value.Trim();
+            if (metin.Length > BiyografiSiniri)
+                throw new DogrulamaHatasi($"Biyografi en fazla {BiyografiSiniri} karakter olabilir (şu an {metin.Length}).", nameof(Biyografi));
+            _biyografi = metin;
+        }
+    }
+
     public int TakimId { get; set; }
 
     public Takim Takim { get; set; } = null!;
+
+    /// <summary>Şu anki takımına katıldığı tarih; uygulamaya kayıtlardan önce katıldıysa null.</summary>
+    public DateTime? TakimaKatilmaTarihi { get; set; }
+
+    /// <summary>Takım değişikliklerinin geçmişi (kariyer).</summary>
+    public ICollection<TransferKaydi> Transferler { get; set; } = new List<TransferKaydi>();
 
     public override string ToString() => Nick;
 }

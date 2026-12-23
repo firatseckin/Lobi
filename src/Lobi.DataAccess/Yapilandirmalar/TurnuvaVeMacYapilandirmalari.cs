@@ -77,6 +77,12 @@ internal class MacYapilandirma : IEntityTypeConfiguration<Mac>
             .HasForeignKey(m => m.Takim2Id)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // MVP oyuncusu silinirse maç kalır, MVP boşalır.
+        b.HasOne(m => m.MvpOyuncu)
+            .WithMany()
+            .HasForeignKey(m => m.MvpOyuncuId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         b.HasIndex(m => new { m.TurnuvaId, m.Tur });
     }
 }
