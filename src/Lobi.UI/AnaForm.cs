@@ -51,6 +51,8 @@ public partial class AnaForm : RibbonForm
         SimgeAta(bbiMaclar, "icon builder/actions_calendar.svg");
         SimgeAta(bbiPuanTablosu, "outlook inspired/listnumbers.svg");
         SimgeAta(bbiAiSpiker, Simgeler.Mikrofon);
+        SimgeAta(bbiAiTahmin, Simgeler.YapayZeka);
+        SimgeAta(bbiKarsilastir, Simgeler.Karsilastir);
         SimgeAta(bbiRaporlar, Simgeler.Rapor);
     }
 
@@ -73,6 +75,10 @@ public partial class AnaForm : RibbonForm
     private void bbiAiSpiker_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<AiSpikerFormu>();
 
     private void bbiRaporlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<RaporlarFormu>();
+
+    private void bbiAiTahmin_ItemClick(object sender, ItemClickEventArgs e) => MacOnuFormu.Ac(this);
+
+    private void bbiKarsilastir_ItemClick(object sender, ItemClickEventArgs e) => MacOnuFormu.Ac(this);
 
     /// <summary>Bir ekranı sekme olarak açar; zaten açıksa ona geçer.</summary>
     public void EkranAc<TForm>() where TForm : Form, new()

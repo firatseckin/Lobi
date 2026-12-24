@@ -47,6 +47,38 @@ public class MacServisi
             .FirstOrDefault(m => m.Id == macId);
     }
 
+    /// <summary>AI tahminini maça kaydeder (tahmin de turnuvanın skor kuralına uymalıdır).</summary>
+    public void TahminKaydet(int macId, int skor1, int skor2, string gerekce)
+    {
+        using var db = new LobiContext();
+        var mac = db.Maclar.Include(m => m.Turnuva).FirstOrDefault(m => m.Id == macId)
+            ?? throw new DogrulamaHatasi("Maç bulunamadı; silinmiş olabilir.");
+        mac.TahminKaydet(skor1, skor2, gerekce);
+        db.SaveChanges();
+    }
+
+    public void TahminiSil(int macId)
+    {
+        using var db = new LobiContext();
+        var mac = db.Maclar.Find(macId) ?? throw new DogrulamaHatasi("Maç bulunamadı; silinmiş olabilir.");
+        mac.TahminiSil();
+        db.SaveChanges();
+    }
+
+    /// <summary>Tahmini yapılmış ve sonra oynanmış maçlarda AI'ın isabeti.</summary>
+    public TahminBasarisi TahminBasarisi()
+    {
+        using var db = new LobiContext();
+        var maclar = db.Maclar
+            .Where(m => m.Durum == MacDurumu.Oynandi && m.TahminSkor1 != null && m.TahminSkor2 != null)
+            .AsNoTracking()
+            .ToList();
+        return new TahminBasarisi(
+            maclar.Count,
+            maclar.Count(m => m.TahminKazananiBildi == true),
+            maclar.Count(m => m.TahminSkoruBildi == true));
+    }
+
     /// <summary>Sonucu girer; maçın MVP'si olduğu gibi kalır.</summary>
     public SonucOzeti SonucGir(int macId, int skor1, int skor2) => SonucuKaydet(macId, skor1, skor2, mvpDegisiyor: false, null);
 
@@ -212,4 +244,10 @@ public class MacServisi
         turnuva.Durum = sampiyon is null ? TurnuvaDurumu.DevamEdiyor : TurnuvaDurumu.Tamamlandi;
         return new SonucOzeti(yeniTur, sampiyon?.Ad);
     }
+}
+
+/// <summary>AI tahminlerinin isabeti: oynanmış ve tahmini olan maç sayısı, kazananı ve tam skoru bildikleri.</summary>
+public record TahminBasarisi(int Toplam, int KazananiBildi, int SkoruBildi)
+{
+    public int? Yuzde => Toplam == 0 ? null : (int)Math.Round(100.0 * KazananiBildi / Toplam);
 }

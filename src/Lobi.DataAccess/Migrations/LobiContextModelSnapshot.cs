@@ -27,6 +27,10 @@ namespace Lobi.DataAccess.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AiTahmin")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Durum")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -46,6 +50,15 @@ namespace Lobi.DataAccess.Migrations
 
                     b.Property<int?>("Skor2")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TahminSkor1")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TahminSkor2")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("TahminTarihi")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Takim1Id")
                         .HasColumnType("INTEGER");

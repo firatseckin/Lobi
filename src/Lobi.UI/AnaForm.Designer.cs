@@ -38,6 +38,8 @@ partial class AnaForm
         bbiMaclar = new DevExpress.XtraBars.BarButtonItem();
         bbiPuanTablosu = new DevExpress.XtraBars.BarButtonItem();
         bbiAiSpiker = new DevExpress.XtraBars.BarButtonItem();
+        bbiAiTahmin = new DevExpress.XtraBars.BarButtonItem();
+        bbiKarsilastir = new DevExpress.XtraBars.BarButtonItem();
         bbiRaporlar = new DevExpress.XtraBars.BarButtonItem();
         skinDropDownButtonItem = new DevExpress.XtraBars.SkinDropDownButtonItem();
         skinPaletteDropDownButtonItem = new DevExpress.XtraBars.SkinPaletteDropDownButtonItem();
@@ -60,9 +62,9 @@ partial class AnaForm
         // ribbon
         // 
         ribbon.ExpandCollapseItem.Id = 0;
-        ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, bbiAnaSayfa, bbiOyunlar, bbiTakimlar, bbiOyuncular, bbiTurnuvalar, bbiMaclar, bbiPuanTablosu, bbiAiSpiker, bbiRaporlar, skinDropDownButtonItem, skinPaletteDropDownButtonItem, bsiDurum, bsiTarih });
+        ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, bbiAnaSayfa, bbiOyunlar, bbiTakimlar, bbiOyuncular, bbiTurnuvalar, bbiMaclar, bbiPuanTablosu, bbiAiSpiker, bbiAiTahmin, bbiKarsilastir, bbiRaporlar, skinDropDownButtonItem, skinPaletteDropDownButtonItem, bsiDurum, bsiTarih });
         ribbon.Location = new Point(0, 0);
-        ribbon.MaxItemId = 14;
+        ribbon.MaxItemId = 16;
         ribbon.Name = "ribbon";
         ribbon.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] { rpYonetim, rpGorunum });
         ribbon.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonControlStyle.Office2019;
@@ -135,6 +137,22 @@ partial class AnaForm
         bbiAiSpiker.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
         bbiAiSpiker.ItemClick += bbiAiSpiker_ItemClick;
         // 
+        // bbiAiTahmin
+        // 
+        bbiAiTahmin.Caption = "AI Tahmin";
+        bbiAiTahmin.Id = 14;
+        bbiAiTahmin.Name = "bbiAiTahmin";
+        bbiAiTahmin.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+        bbiAiTahmin.ItemClick += bbiAiTahmin_ItemClick;
+        // 
+        // bbiKarsilastir
+        // 
+        bbiKarsilastir.Caption = "Karşılaştır";
+        bbiKarsilastir.Id = 15;
+        bbiKarsilastir.Name = "bbiKarsilastir";
+        bbiKarsilastir.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+        bbiKarsilastir.ItemClick += bbiKarsilastir_ItemClick;
+        // 
         // bbiRaporlar
         // 
         bbiRaporlar.Caption = "Raporlar";
@@ -190,12 +208,14 @@ partial class AnaForm
         rpgTurnuva.ItemLinks.Add(bbiTurnuvalar);
         rpgTurnuva.ItemLinks.Add(bbiMaclar);
         rpgTurnuva.ItemLinks.Add(bbiPuanTablosu);
+        rpgTurnuva.ItemLinks.Add(bbiKarsilastir);
         rpgTurnuva.Name = "rpgTurnuva";
         rpgTurnuva.Text = "Turnuva";
         // 
         // rpgYapayZeka
         // 
         rpgYapayZeka.ItemLinks.Add(bbiAiSpiker);
+        rpgYapayZeka.ItemLinks.Add(bbiAiTahmin);
         rpgYapayZeka.Name = "rpgYapayZeka";
         rpgYapayZeka.Text = "Yapay Zekâ";
         // 
@@ -270,6 +290,8 @@ partial class AnaForm
     private DevExpress.XtraBars.BarButtonItem bbiMaclar;
     private DevExpress.XtraBars.BarButtonItem bbiPuanTablosu;
     private DevExpress.XtraBars.BarButtonItem bbiAiSpiker;
+    private DevExpress.XtraBars.BarButtonItem bbiAiTahmin;
+    private DevExpress.XtraBars.BarButtonItem bbiKarsilastir;
     private DevExpress.XtraBars.BarButtonItem bbiRaporlar;
     private DevExpress.XtraBars.SkinDropDownButtonItem skinDropDownButtonItem;
     private DevExpress.XtraBars.SkinPaletteDropDownButtonItem skinPaletteDropDownButtonItem;

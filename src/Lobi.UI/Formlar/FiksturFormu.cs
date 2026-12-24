@@ -63,7 +63,9 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         var btnSonuc = Buton(macButonlari, "Sonuç gir", Simgeler.Onayla, 6);
         var btnSil = Buton(macButonlari, "Sonucu sil", Simgeler.Sil, btnSonuc.Right + 8);
         var btnSpiker = Buton(macButonlari, "AI Spiker", Simgeler.Mikrofon, btnSil.Right + 8);
-        var btnRapor = Buton(macButonlari, "PDF rapor", Simgeler.Pdf, btnSpiker.Right + 8);
+        var btnTahmin = Buton(macButonlari, "AI Tahmin", Simgeler.YapayZeka, btnSpiker.Right + 8);
+        btnTahmin.Click += (_, _) => MacOnuFormu.Ac(MdiParent, SeciliMac()?.Id);
+        var btnRapor = Buton(macButonlari, "PDF rapor", Simgeler.Pdf, btnTahmin.Right + 8);
         btnRapor.Click += (_, _) => RaporlarFormu.Ac(MdiParent, _turnuvaId);
         btnSonuc.Click += (_, _) => Islem.Guvenli(this, SeciliMacaSonucGir);
         btnSil.Click += (_, _) => Islem.Guvenli(this, SeciliMacinSonucunuSil);

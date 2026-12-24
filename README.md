@@ -13,6 +13,7 @@ Nesne Tabanlı Programlama dersi dönem projesi. E-spor turnuvalarının lig ve 
 - Otomatik fikstür üretimi
 - Maç sonucu girişi, otomatik puan tablosu ve eleme turu ilerletme
 - **AI Spiker:** girilen maç sonucundan yapay zekâ ile Türkçe maç özeti
+- AI ile maç öncesi tahmin ve iki takım karşılaştırması (Lobi endeksi, Elo yöntemiyle kazanma olasılığı)
 - Takım ve oyuncu profilleri: istatistikler, son maçlar formu, turnuva sonuçları, kariyer (transfer) geçmişi, maçın oyuncusu (MVP) ve AI ile yazılabilen biyografi
 - Eleme turnuvaları için görsel eleme ağacı
 - Ana sayfada özet kartları ve grafikler
@@ -89,6 +90,9 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - **Takım profili:** Takımlar listesindeki "Profil" düğmesiyle ya da fikstürdeki katılımcılara / puan tablosundaki takıma çift tıklayarak açılır. Rozet ve son beş maçın formu, maç / galibiyet oranı / kupa / sıradaki maç kartları, kadro (oyuncuların MVP sayılarıyla), turnuvalardaki sonuçlar (Şampiyon, Finalist, "Yarı Finalde elendi", "3. sırada"), gelen ve giden transferler ve tüm maçlar. Satırlara çift tıklayınca oyuncu profili ya da fikstür açılır.
 - **Oyuncu profili ("kim kimdir"):** Oyuncular listesindeki "Profil" düğmesiyle ya da takım profilindeki kadrodan açılır. Kariyer dönemleri (hangi takımda ne zamandan ne zamana, ne kadar süre), oynadığı maçlar, galibiyet oranı, MVP sayısı, kazandığı kupalar ve son maçları. Kariyer, oyuncunun takımı her değiştiğinde otomatik düşen transfer kayıtlarından çıkarılır; maçlar da oyuncunun o tarihlerde hangi takımda olduğuna göre sayılır. Biyografi elle yazılabilir ya da "AI ile tanıtım yaz" düğmesiyle Gemini'ye yalnızca uygulamadaki bilgilerden (takım, kariyer, maç sayıları, MVP, kupalar) kısa bir tanıtım önerisi yazdırılır; öneri okunup düzeltildikten sonra kaydedilir.
 - **MVP:** Sonuç penceresinde iki takımın kadrosundan maçın oyuncusu seçilebilir (isteğe bağlı). MVP'ler oyuncu ve takım profillerinde görünür; sonuç silinirse MVP de silinir.
+- **Maç önü / Karşılaştır:** Fikstürdeki "AI Tahmin" düğmesiyle seçili maç için, Ribbon'daki "AI Tahmin" ya da "Karşılaştır" ile sıradaki maç için açılır; üstten başka bir maç ya da aynı oyundan iki takım seçilebilir. İki takım yan yana: rozet, Lobi endeksi ve sırası, son maçlar formu, kazanma olasılığı çubuğu, ölçüt ölçüt karşılaştırma (endeks, galibiyet oranı, maç, galibiyet, skor averajı, kupa, ligdeki puan ve sıra, aralarındaki galibiyetler) ve aralarındaki maçlar. Oynanmış bir maç açıldığında ekran maç öncesi durumu gösterir; maçın kendisi hesaba katılmaz.
+- **Lobi endeksi:** Elo yöntemiyle hesaplanan takım gücü. Her takım 1000 puanla başlar, oyundaki tüm oynanmış maçlar tarih sırasıyla işlenir; kazanan, beklenen sonuçla gerçek sonuç arasındaki fark kadar (en çok 32 puan) kaybedenden puan alır. Güçlü takımı yenmek zayıf takımı yenmekten daha çok puan kazandırır. İki takımın puan farkından kazanma olasılığı çıkar: P = 1 / (1 + 10^((Rb − Ra) / 400)).
+- **AI tahmini:** Oynanmamış bir maç için "AI ile tahmin et"e basılınca Gemini'ye karşılaştırma verileri (endeks ve olasılık, form, istatistikler, kadrolar, aralarındaki maçlar, lig maçıysa puan durumu, turnuvadaki skor biçimi) gönderilir. Model belirli bir biçimde (kazanan, skor, gerekçe) yanıt verir; yanıt ayrıştırılır ve tahmin, sonuç gibi turnuvanın kuralına göre doğrulanarak (eleme maçında beraberlik olamaz) maça kaydedilir. Maç oynandıktan sonra ekranda tahminin tutup tutmadığı ("Kazananı bildi", "Skoru da tam bildi", "Bilemedi") ve AI'ın genel isabet oranı görünür.
 - **Raporlar:** Solda rapor türü (turnuva raporu ya da takım kadroları) ve turnuva seçilir, sağda A4 önizleme anında yenilenir. Turnuva raporunda bilgiler, şampiyon, katılımcılar ve kadroları, lig için puan tablosu ya da eleme için eleme ağacı, tur tur fikstür ve istenirse AI Spiker özetleri (Gemini ile üretildiği belirtilerek) yer alır. Bir turun maçları iki sayfaya bölünmez. "PDF olarak kaydet" ve "Yazdır" düğmeleri vardır. Raporlar DevExpress XtraReports ile kodda oluşturulur.
 - **Doğrulama:** Kurallara aykırı bir giriş yapıldığında hata mesajı ilgili alanın yanında gösterilir. Örneğin aynı oyunda aynı takım adı, kadronun dolu olması (asıl oyuncu sayısı + 2 yedek) ya da turnuvadaki bir takımı silmeye çalışmak.
 
@@ -104,7 +108,8 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - [x] Eleme ağacı görseli
 - [x] PDF rapor
 - [x] Takım ve oyuncu profilleri (kariyer geçmişi, MVP, biyografi)
-- [ ] AI ile maç öncesi tahmin
+- [x] AI ile maç öncesi tahmin
+- [x] İki takım karşılaştırması
 - [ ] Kurulum dosyası (setup.exe)
 
 ## Yapay Zekâ Araçlarının Kullanımı
