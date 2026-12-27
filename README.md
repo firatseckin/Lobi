@@ -43,7 +43,43 @@ src/
 
 Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 
-## Kurulum ve Çalıştırma
+## Kurulum
+
+### Kurulum dosyasıyla (önerilen)
+
+1. Proje teslimiyle verilen `Lobi_Kurulum_1.0.0.exe` dosyasını (yaklaşık 99 MB) alın ya da aşağıdaki betikle kendiniz üretin.
+2. Dosyayı çalıştırın. Kurulum yönetici izni istemez; uygulama yalnızca o Windows kullanıcısı için `%LOCALAPPDATA%\Programs\Lobi` klasörüne kurulur.
+3. Sihirbazı **Sonraki** ile ilerletin. İsterseniz kurulum klasörünü değiştirebilir, masaüstü simgesini kapatabilirsiniz. **Kur**'a basın.
+4. Son sayfada "Lobi uygulamasını çalıştır" işaretliyken **Bitti**'ye basın. İlk açılışta örnek verilerle `lobi.db` oluşturulur.
+
+Gereksinim: Windows 10 veya 11 (64 bit). .NET çalışma ortamı uygulamayla birlikte paketlendiği için ayrıca bir şey kurmak gerekmez. Kaldırmak için **Ayarlar → Uygulamalar → Lobi** yeterlidir; kaldırma veritabanını da siler.
+
+<table>
+<tr>
+<td align="center"><img src="belgeler/kurulum/01_hosgeldiniz.png" width="200"><br>1. Hoş geldiniz</td>
+<td align="center"><img src="belgeler/kurulum/02_bilgiler.png" width="200"><br>2. Bilgiler</td>
+<td align="center"><img src="belgeler/kurulum/03_konum.png" width="200"><br>3. Kurulum konumu</td>
+<td align="center"><img src="belgeler/kurulum/04_ek_islemler.png" width="200"><br>4. Ek işlemler</td>
+</tr>
+<tr>
+<td align="center"><img src="belgeler/kurulum/05_kurulmaya_hazir.png" width="200"><br>5. Kurulmaya hazır</td>
+<td align="center"><img src="belgeler/kurulum/06_kuruluyor.png" width="200"><br>6. Kuruluyor</td>
+<td align="center"><img src="belgeler/kurulum/07_tamamlandi.png" width="200"><br>7. Tamamlandı</td>
+<td align="center"><img src="belgeler/kurulum/08_uygulama_acildi.png" width="200"><br>8. İlk açılış</td>
+</tr>
+</table>
+
+### Kurulum dosyasını yeniden üretmek
+
+`kurulum` klasöründeki betik uygulamayı yayınlar (`dotnet publish`, self-contained, win-x64) ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile kurulum dosyasını derler:
+
+```
+powershell -ExecutionPolicy Bypass -File kurulum\derle.ps1
+```
+
+Çıktı `kurulum\cikti\Lobi_Kurulum_1.0.0.exe` olur. Kurulum betiği `kurulum\Lobi.iss`, sihirbaz görselleri `kurulum\gorseller` klasöründedir. Yayın ve çıktı klasörleri repoya eklenmez; kurulum dosyası DevExpress deneme sürümü kütüphanelerini içerdiği için herkese açık olarak paylaşılmaz.
+
+### Kaynak koddan çalıştırma
 
 1. Visual Studio 2026 ve .NET 10 SDK kurulu olmalıdır.
 2. DevExpress WinForms bileşenleri kurulu olmalıdır (30 günlük deneme: https://www.devexpress.com/products/try/).
@@ -51,7 +87,7 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
    ```
    git clone https://github.com/firatseckin/Lobi.git
    ```
-4. `Lobi.slnx` dosyasını Visual Studio ile açın, `Lobi.UI` projesini başlangıç projesi yapıp çalıştırın.
+4. `Lobi.slnx` dosyasını Visual Studio ile açın, `Lobi.UI` projesini başlangıç projesi yapıp çalıştırın. Derlenen uygulamanın adı `Lobi.exe`'dir.
 
 ## Veritabanı
 
@@ -96,6 +132,22 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - **Raporlar:** Solda rapor türü (turnuva raporu ya da takım kadroları) ve turnuva seçilir, sağda A4 önizleme anında yenilenir. Turnuva raporunda bilgiler, şampiyon, katılımcılar ve kadroları, lig için puan tablosu ya da eleme için eleme ağacı, tur tur fikstür ve istenirse AI Spiker özetleri (Gemini ile üretildiği belirtilerek) yer alır. Bir turun maçları iki sayfaya bölünmez. "PDF olarak kaydet" ve "Yazdır" düğmeleri vardır. Raporlar DevExpress XtraReports ile kodda oluşturulur.
 - **Doğrulama:** Kurallara aykırı bir giriş yapıldığında hata mesajı ilgili alanın yanında gösterilir. Örneğin aynı oyunda aynı takım adı, kadronun dolu olması (asıl oyuncu sayısı + 2 yedek) ya da turnuvadaki bir takımı silmeye çalışmak.
 
+## Diyagramlar
+
+Rapordaki diyagramlar `belgeler/diyagramlar` klasöründedir; kaynakları (PlantUML ve Python) `belgeler/diyagramlar/kaynak` altındadır.
+
+| Diyagram | Dosya |
+|---|---|
+| Sınıf diyagramı – varlıklar | [01_sinif_varliklar.png](belgeler/diyagramlar/01_sinif_varliklar.png) |
+| Sınıf diyagramı – katmanlar ve servisler | [02_sinif_katmanlar.png](belgeler/diyagramlar/02_sinif_katmanlar.png) |
+| Use-case diyagramı | [03_usecase.png](belgeler/diyagramlar/03_usecase.png) |
+| Aktivite diyagramı – turnuva oluşturma ve sonuç girme | [04_aktivite.png](belgeler/diyagramlar/04_aktivite.png) |
+| Sequence diyagramı – maç sonucu girme | [05_sequence_sonuc.png](belgeler/diyagramlar/05_sequence_sonuc.png) |
+| Sequence diyagramı – AI ile maç tahmini | [06_sequence_tahmin.png](belgeler/diyagramlar/06_sequence_tahmin.png) |
+| Etkileşim (iletişim) diyagramı – oyuncunun takımını değiştirme | [07_etkilesim.png](belgeler/diyagramlar/07_etkilesim.png) |
+| ER diyagramı | [08_er.png](belgeler/diyagramlar/08_er.png) |
+| GANT iş akış diyagramı | [09_gant.png](belgeler/diyagramlar/09_gant.png) |
+
 ## Yol Haritası
 
 - [x] Proje iskeleti ve katmanlı yapı
@@ -110,7 +162,8 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 - [x] Takım ve oyuncu profilleri (kariyer geçmişi, MVP, biyografi)
 - [x] AI ile maç öncesi tahmin
 - [x] İki takım karşılaştırması
-- [ ] Kurulum dosyası (setup.exe)
+- [x] Kurulum dosyası (setup.exe)
+- [x] UML, ER ve GANT diyagramları
 
 ## Yapay Zekâ Araçlarının Kullanımı
 

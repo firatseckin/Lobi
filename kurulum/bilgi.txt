@@ -1,0 +1,18 @@
+﻿Lobi - E-Spor Turnuva Yönetim Sistemi
+Sürüm 1.0.0
+
+YMH219 Nesne Tabanlı Programlama dönem projesi
+Geliştiren: Fırat SEÇKİN (250541042)
+Proje yürütücüleri: Dr. Öğr. Üyesi V. Cem BAYDOĞAN, Arş. Gör. Beyzanur DURMUŞ
+
+Lobi; oyun, takım ve oyuncu kayıtlarını tutan, lig ve eleme usulü turnuvalar düzenleyen, fikstürü kendisi oluşturan, puan tablosunu ve eleme ağacını hesaplayan bir masaüstü uygulamasıdır. Yapay zekâ (Google Gemini) ile maç özeti, maç öncesi tahmin ve oyuncu tanıtımı yazabilir; turnuva raporlarını PDF olarak verir.
+
+Kurulum hakkında:
+- Uygulama yalnızca bu Windows kullanıcısı için kurulur, yönetici izni gerekmez.
+- .NET çalışma ortamı kurulumun içindedir; ayrıca bir şey kurmanız gerekmez.
+- İlk açılışta örnek verilerle (3 oyun, 24 takım, 120 oyuncu) bir veritabanı oluşturulur.
+- Yapay zekâ özelliklerini kullanmak için uygulamada AI Spiker > Ayarlar'dan kendi Gemini API anahtarınızı girin.
+
+Takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir; hiçbir kurumla bağlantısı yoktur.
+
+Kaynak kod: https://github.com/firatseckin/Lobi

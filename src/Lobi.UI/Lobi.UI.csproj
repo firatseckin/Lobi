@@ -11,6 +11,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>Lobi</AssemblyName>
+    <RootNamespace>Lobi.UI</RootNamespace>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
@@ -19,6 +21,8 @@
     <Product>Lobi</Product>
     <AssemblyTitle>Lobi - E-Spor Turnuva Yönetim Sistemi</AssemblyTitle>
     <Authors>Fırat Seçkin</Authors>
+    <Company>Fırat Seçkin</Company>
+    <Copyright>© 2026 Fırat Seçkin</Copyright>
     <Version>1.0.0</Version>
   </PropertyGroup>
 

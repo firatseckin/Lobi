@@ -488,3 +488,7 @@ appsettings.*.json
 *.db
 *.db-shm
 *.db-wal
+
+# Kurulum çıktıları (derle.ps1 üretir; setup.exe GitHub Releases'te)
+kurulum/yayin/
+kurulum/cikti/
