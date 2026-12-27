@@ -59,6 +59,22 @@ public abstract class CrudServisi<T> where T : BaseEntity
         DegisiklikYayini.Bildir();
     }
 
+    /// <summary>
+    /// Çağıranın kendi işlemi (<c>Yazma.Yap</c>) içinde, yeni kaydın kurallarını denetler; hiçbir şey yazmaz.
+    /// </summary>
+    internal void EklemeKurallariniDenetle(LobiContext db, T varlik) => KaydetmedenOnceKontrol(db, varlik);
+
+    /// <summary>
+    /// Çağıranın kendi işlemi (<c>Yazma.Yap</c>) içinde, <see cref="Kaydet"/> ile aynı kurallarla yeni kayıt ekler.
+    /// Değişiklik yayını çağırana aittir.
+    /// </summary>
+    internal void IslemIcindeEkle(LobiContext db, T varlik)
+    {
+        EklemeKurallariniDenetle(db, varlik);
+        KayitOncesiHazirla(db, null, varlik);
+        new Repository<T>(db).Ekle(varlik);
+    }
+
     public void Sil(int id)
     {
         Yazma.Yap(db =>

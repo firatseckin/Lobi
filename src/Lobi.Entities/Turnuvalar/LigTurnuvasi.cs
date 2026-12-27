@@ -14,6 +14,8 @@ public class LigTurnuvasi : Turnuva
 
     public override string TurAdi(int tur) => $"{tur}. Hafta";
 
+    public override int EnFazlaTakim => 20;
+
     public override bool TakimSayisiUygunMu(int takimSayisi, out string? neden)
     {
         if (takimSayisi < 3)
@@ -22,9 +24,9 @@ public class LigTurnuvasi : Turnuva
             return false;
         }
 
-        if (takimSayisi > 20)
+        if (takimSayisi > EnFazlaTakim)
         {
-            neden = "Lig en fazla 20 takımla oynanabilir.";
+            neden = $"Lig en fazla {EnFazlaTakim} takımla oynanabilir.";
             return false;
         }
 

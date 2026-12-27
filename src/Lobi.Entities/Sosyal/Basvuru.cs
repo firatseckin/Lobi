@@ -22,8 +22,14 @@ public class Basvuru
 
     public int TurnuvaId { get; set; }
 
-    /// <summary>Kayıtlı bir takım başvuruyorsa o takım; yeni takımsa null.</summary>
+    /// <summary>Kayıtlı bir takım başvuruyorsa o takım; yeni takımsa (ya da davet edilen takım silindiyse) null.</summary>
     public int? MevcutTakimId { get; set; }
+
+    /// <summary>
+    /// Başvuru kayıtlı bir takıma gönderilen davetin kabulü mü. Takım silinince <see cref="MevcutTakimId"/>
+    /// boşaldığı için ayrıca tutulur: böyle bir başvurudan yeni takım kurulmaz.
+    /// </summary>
+    public bool Davetli { get; set; }
 
     public string TakimAdi
     {

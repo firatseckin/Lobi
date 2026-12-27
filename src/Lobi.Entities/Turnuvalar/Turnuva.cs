@@ -45,6 +45,9 @@ public abstract class Turnuva : BaseEntity
         }
     }
 
+    /// <summary>Kayıtla kurulan turnuvada en fazla kaç takım onaylanabileceği; null ise <see cref="EnFazlaTakim"/>.</summary>
+    public int? Kontenjan { get; set; }
+
     public int OyunId { get; set; }
 
     public Oyun Oyun { get; set; } = null!;
@@ -58,6 +61,9 @@ public abstract class Turnuva : BaseEntity
 
     /// <summary>Turun ekranda görünen adı (lig: "3. Hafta", eleme: "Yarı Final").</summary>
     public abstract string TurAdi(int tur);
+
+    /// <summary>Bu turnuva türünde oynayabilecek en fazla takım sayısı.</summary>
+    public abstract int EnFazlaTakim { get; }
 
     /// <summary>Bu turnuva türünün verilen takım sayısıyla oynanıp oynanamayacağını söyler.</summary>
     public abstract bool TakimSayisiUygunMu(int takimSayisi, out string? neden);

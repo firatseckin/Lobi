@@ -19,7 +19,15 @@ public record TurnuvaIstegi(
     decimal OdulHavuzu,
     bool CiftDevreli,
     IReadOnlyList<int> TakimIdleri,
-    bool KuraCek);
+    bool KuraCek,
+    int? SeriUzunlugu = null)
+{
+    /// <summary>
+    /// Kayıtla kurulan turnuvada onaylanabilecek en fazla takım sayısı; null ise formatın üst sınırı.
+    /// Yalnızca <see cref="TurnuvaServisi.KayitliOlustur"/> kullanır.
+    /// </summary>
+    public int? Kontenjan { get; init; }
+}
 
 public class TurnuvaServisi
 {
@@ -65,22 +73,59 @@ public class TurnuvaServisi
         return turnuva;
     }
 
+    /// <summary>
+    /// Takımları kayıtla toplanacak turnuvayı oluşturur: katılımcısı ve fikstürü yoktur, durumu
+    /// "hazırlanıyor"dur. İstekteki takım listesi ve kura seçimi kullanılmaz; kura, kayıtlar kapatılırken çekilir.
+    /// </summary>
+    public Turnuva KayitliOlustur(TurnuvaIstegi istek)
+    {
+        var turnuva = Yazma.Yap(db =>
+        {
+            var yeni = YeniTurnuva(db, istek);
+            if (istek.Kontenjan is int kontenjan && !yeni.TakimSayisiUygunMu(kontenjan, out var neden))
+                throw new DogrulamaHatasi($"Kontenjan uygun değil. {neden}", nameof(Turnuva.Kontenjan));
+
+            yeni.Kontenjan = istek.Kontenjan;
+            db.Turnuvalar.Add(yeni);
+            db.SaveChanges();
+            return yeni;
+        });
+
+        DegisiklikYayini.Bildir();
+        return turnuva;
+    }
+
+    /// <summary>
+    /// Verilen takımları katılımcı olarak sıralar (zaten katılanların yalnızca sırası güncellenir), fikstürü
+    /// üretir ve turnuvayı başlatır. Turnuvanın katılımcıları ve maçları yüklü olmalıdır; kaydetmek çağırana aittir.
+    /// </summary>
+    internal static void FiksturuUret(LobiContext db, Turnuva t, IReadOnlyList<Takim> takimlar, bool kuraCek)
+    {
+        if (kuraCek)
+            takimlar = takimlar.OrderBy(_ => Random.Shared.Next()).ToList();
+
+        for (int i = 0; i < takimlar.Count; i++)
+        {
+            var takim = takimlar[i];
+            var katilimci = t.Katilimcilar.FirstOrDefault(k => k.TakimId == takim.Id);
+            if (katilimci is null)
+                t.Katilimcilar.Add(new TurnuvaTakim { Takim = takim, TakimId = takim.Id, Sira = i + 1 });
+            else
+                katilimci.Sira = i + 1;
+        }
+
+        foreach (var mac in t.FiksturOlustur(takimlar))
+        {
+            mac.Tarih = MacTarihi(t, mac.Tur);
+            t.Maclar.Add(mac);
+        }
+
+        t.Durum = TurnuvaDurumu.DevamEdiyor;
+    }
+
     private static Turnuva Olustur(LobiContext db, TurnuvaIstegi istek)
     {
-        Turnuva turnuva = istek.Format switch
-        {
-            TurnuvaFormati.Lig => new LigTurnuvasi { CiftDevreli = istek.CiftDevreli },
-            TurnuvaFormati.Eleme => new ElemeTurnuvasi(),
-            _ => throw new ArgumentOutOfRangeException(nameof(istek), "Bilinmeyen turnuva formatı.")
-        };
-        turnuva.Ad = istek.Ad;
-        turnuva.OyunId = istek.OyunId;
-        turnuva.BaslangicTarihi = istek.BaslangicTarihi.Date;
-        turnuva.OdulHavuzu = istek.OdulHavuzu;
-
-        if (!db.Oyunlar.Any(o => o.Id == istek.OyunId))
-            throw new DogrulamaHatasi("Turnuvanın oyununu seçin.", nameof(Turnuva.OyunId));
-        AdBenzersizOlmali(db, turnuva.Ad, haricId: 0);
+        var turnuva = YeniTurnuva(db, istek);
 
         if (!turnuva.TakimSayisiUygunMu(istek.TakimIdleri.Count, out var neden))
             throw new DogrulamaHatasi($"{neden} Şu an {istek.TakimIdleri.Count} takım seçili.", "Takimlar");
@@ -92,21 +137,31 @@ public class TurnuvaServisi
                 : throw new DogrulamaHatasi("Seçilen takımlardan biri bulunamadı; listeyi yenileyin."))
             .ToList();
 
-        if (istek.KuraCek)
-            takimlar = takimlar.OrderBy(_ => Random.Shared.Next()).ToList();
-
-        for (int i = 0; i < takimlar.Count; i++)
-            turnuva.Katilimcilar.Add(new TurnuvaTakim { Takim = takimlar[i], TakimId = takimlar[i].Id, Sira = i + 1 });
-
-        foreach (var mac in turnuva.FiksturOlustur(takimlar))
-        {
-            mac.Tarih = MacTarihi(turnuva, mac.Tur);
-            turnuva.Maclar.Add(mac);
-        }
-
-        turnuva.Durum = TurnuvaDurumu.DevamEdiyor;
+        FiksturuUret(db, turnuva, takimlar, istek.KuraCek);
         db.Turnuvalar.Add(turnuva);
         db.SaveChanges();
+        return turnuva;
+    }
+
+    /// <summary>İstekteki bilgilerle henüz kaydedilmemiş, takımsız turnuvayı kurar.</summary>
+    private static Turnuva YeniTurnuva(LobiContext db, TurnuvaIstegi istek)
+    {
+        Turnuva turnuva = istek.Format switch
+        {
+            TurnuvaFormati.Lig => new LigTurnuvasi { CiftDevreli = istek.CiftDevreli },
+            TurnuvaFormati.Eleme => new ElemeTurnuvasi(),
+            _ => throw new ArgumentOutOfRangeException(nameof(istek), "Bilinmeyen turnuva formatı.")
+        };
+        turnuva.Ad = istek.Ad;
+        turnuva.OyunId = istek.OyunId;
+        turnuva.BaslangicTarihi = istek.BaslangicTarihi.Date;
+        turnuva.OdulHavuzu = istek.OdulHavuzu;
+        turnuva.SeriUzunlugu = istek.SeriUzunlugu;
+
+        if (!db.Oyunlar.Any(o => o.Id == istek.OyunId))
+            throw new DogrulamaHatasi("Turnuvanın oyununu seçin.", nameof(Turnuva.OyunId));
+        AdBenzersizOlmali(db, turnuva.Ad, haricId: 0);
+
         return turnuva;
     }
 

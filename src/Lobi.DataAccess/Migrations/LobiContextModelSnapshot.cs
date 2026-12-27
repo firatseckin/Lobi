@@ -23,6 +23,9 @@ namespace Lobi.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Davetli")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Durum")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -525,6 +528,9 @@ namespace Lobi.DataAccess.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Kontenjan")
+                        .HasColumnType("INTEGER");
 
                     b.Property<decimal>("OdulHavuzu")
                         .HasColumnType("TEXT");

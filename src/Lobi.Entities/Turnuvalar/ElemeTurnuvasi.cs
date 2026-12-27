@@ -5,6 +5,8 @@ public class ElemeTurnuvasi : Turnuva
 {
     public override string FormatAdi => "Eleme";
 
+    public override int EnFazlaTakim => 16;
+
     public override bool TakimSayisiUygunMu(int takimSayisi, out string? neden)
     {
         if (takimSayisi is 4 or 8 or 16)
