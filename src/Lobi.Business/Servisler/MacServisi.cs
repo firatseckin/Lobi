@@ -151,6 +151,8 @@ public class MacServisi
             // Olaylar yüklenmeden silinemez; sonuçla birlikte canlı akış da temizlenir.
             db.Entry(mac).Collection(m => m.Olaylar).Load();
             mac.SonucuSil();
+            // Oyuncu istatistikleri silinen sonuca aittir.
+            db.OyuncuMacIstatistikleri.RemoveRange(db.OyuncuMacIstatistikleri.Where(i => i.MacId == macId));
             turnuva.Durum = TurnuvaDurumu.DevamEdiyor;
             db.SaveChanges();
         });

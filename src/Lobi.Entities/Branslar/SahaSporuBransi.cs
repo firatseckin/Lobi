@@ -16,4 +16,41 @@ public sealed class SahaSporuBransi : Brans
         new("G", "Gol", YuksekIyi: true),
         new("A", "Asist", YuksekIyi: true)
     ];
+
+    /// <summary>Gol ve asistler gol olaylarından sayılır; elle girilen satırlar kullanılmaz.</summary>
+    public override Dictionary<int, Dictionary<string, decimal>> Toplamlar(
+        IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar) =>
+        Say(maclar.Where(m => m.Durum == MacDurumu.Oynandi).SelectMany(m => m.Olaylar));
+
+    /// <summary>En yüksek gol × 2 + asist; eşitlikte çok gol.</summary>
+    protected override int? KazananinEnIyisi(Mac mac, int kazananTakimId, IReadOnlyList<OyuncuMacIstatistigi> satirlar) =>
+        // Takım olaydan okunur: oyuncu maçtan sonra transfer olsa da golü o gün oynadığı takımındır.
+        Say(mac.Olaylar.Where(o => o.TakimId == kazananTakimId))
+            .OrderByDescending(x => x.Value["G"] * 2 + x.Value["A"])
+            .ThenByDescending(x => x.Value["G"])
+            .ThenBy(x => x.Key)
+            .Select(x => (int?)x.Key)
+            .FirstOrDefault();
+
+    private static Dictionary<int, Dictionary<string, decimal>> Say(IEnumerable<MacOlayi> olaylar)
+    {
+        var toplamlar = new Dictionary<int, Dictionary<string, decimal>>();
+
+        void Ekle(int? oyuncuId, string kod)
+        {
+            if (oyuncuId is not int id)
+                return;
+            if (!toplamlar.TryGetValue(id, out var degerler))
+                toplamlar[id] = degerler = new Dictionary<string, decimal> { ["G"] = 0, ["A"] = 0 };
+            degerler[kod]++;
+        }
+
+        foreach (var gol in olaylar.Where(o => o.Tur == OlayTuru.Gol))
+        {
+            Ekle(gol.OyuncuId, "G");
+            Ekle(gol.AsistOyuncuId, "A");
+        }
+
+        return toplamlar;
+    }
 }

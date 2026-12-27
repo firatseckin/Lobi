@@ -31,6 +31,31 @@ public abstract class Brans
     /// <summary>Oyuncu başına tutulan istatistikler, ekranda gösterilecekleri sırayla.</summary>
     public abstract IReadOnlyList<IstatistikAlani> IstatistikAlanlari { get; }
 
+    /// <summary>Krallık tablosu tutulan alanlar: istatistik alanları ve varsa onlardan türetilen oranlar.</summary>
+    public virtual IReadOnlyList<IstatistikAlani> KrallikAlanlari => IstatistikAlanlari;
+
+    /// <summary>
+    /// Oyuncu başına toplamlar (oyuncuId → alan kodu → değer). Yalnızca oynanmış maçlar sayılır; bu maçlarda
+    /// verisi olmayan oyuncu sözlükte yer almaz. Saha sporunda maçların olayları yüklü olmalıdır.
+    /// </summary>
+    public abstract Dictionary<int, Dictionary<string, decimal>> Toplamlar(
+        IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar);
+
+    /// <summary>
+    /// Maçın MVP önerisi: kazanan takımın en iyi değerlere sahip oyuncusu. Maç oynanmadıysa, berabere
+    /// bittiyse ya da kazanan takımın verisi yoksa null. Maçın takımları, kadroları ve olayları yüklü olmalıdır.
+    /// </summary>
+    public int? MvpOner(Mac mac, IReadOnlyList<OyuncuMacIstatistigi> satirlar)
+    {
+        if (mac.Durum != MacDurumu.Oynandi || mac.Skor1 == mac.Skor2)
+            return null;
+
+        return KazananinEnIyisi(mac, mac.Skor1 > mac.Skor2 ? mac.Takim1Id : mac.Takim2Id, satirlar);
+    }
+
+    /// <summary>Kazanan takımın branşa göre en iyi oyuncusu; takımın verisi yoksa null.</summary>
+    protected abstract int? KazananinEnIyisi(Mac mac, int kazananTakimId, IReadOnlyList<OyuncuMacIstatistigi> satirlar);
+
     /// <summary>Verilen türün branş nesnesini döner.</summary>
     public static Brans Getir(BransTuru tur) => tur switch
     {

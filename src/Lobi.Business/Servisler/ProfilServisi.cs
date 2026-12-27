@@ -91,7 +91,8 @@ public record OyuncuProfili(
     Istatistik Istatistik,
     int MvpSayisi,
     IReadOnlyList<string> Kupalar,
-    IReadOnlyList<TakimMaci> Maclar);
+    IReadOnlyList<TakimMaci> Maclar,
+    OyuncuIstatistikOzeti IstatistikOzeti);
 
 /// <summary>
 /// Takım ve oyuncu profillerini hesaplar: istatistikler, form, turnuva sonuçları, kadro,
@@ -194,7 +195,8 @@ public class ProfilServisi
             .ToList();
 
         int mvpSayisi = db.Maclar.Count(m => m.MvpOyuncuId == oyuncuId);
-        return new OyuncuProfili(oyuncu, kariyer, Istatistik.Hesapla(maclar), mvpSayisi, kupalar, maclar.Take(SonMacSayisi).ToList());
+        return new OyuncuProfili(oyuncu, kariyer, Istatistik.Hesapla(maclar), mvpSayisi, kupalar, maclar.Take(SonMacSayisi).ToList(),
+            IstatistikServisi.Ozet(db, oyuncuId));
     }
 
     /// <summary>

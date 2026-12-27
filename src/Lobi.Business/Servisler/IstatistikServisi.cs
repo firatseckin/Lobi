@@ -1,0 +1,191 @@
+using Lobi.DataAccess;
+using Lobi.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lobi.Business.Servisler;
+
+/// <summary>
+/// Bir oyuncunun bir maçtaki girilen değerleri; sırası branşın istatistik alanlarıdır
+/// (e-sporda Kill, Death, Asist).
+/// </summary>
+public record IstatistikSatiri(int OyuncuId, int Deger1, int Deger2, int Deger3);
+
+/// <summary>
+/// Krallık tablosunun bir satırı. Eşit değerdeki oyuncular aynı sırayı paylaşır; <paramref name="TakimAdi"/>
+/// oyuncunun şu anki takımıdır, <paramref name="MacSayisi"/> oyuncunun verisi olan maç sayısıdır.
+/// </summary>
+public record KrallikSatiri(int Sira, int OyuncuId, string Nick, string TakimAdi, decimal Deger, int MacSayisi);
+
+/// <summary>
+/// Oyuncunun istatistik özeti: verisi olan maç sayısı, alan koduna göre toplamlar ve maç başına ortalamalar
+/// (e-sporda toplamlarda ayrıca "KD" oranı bulunur). Hiç verisi yoksa sözlükler boştur.
+/// </summary>
+public record OyuncuIstatistikOzeti(
+    int MacSayisi,
+    IReadOnlyDictionary<string, decimal> Toplamlar,
+    IReadOnlyDictionary<string, decimal> MacBasina);
+
+/// <summary>
+/// Oyuncu istatistikleri, krallık tabloları ve MVP önerisi. Yalnızca oynanmış maçlar sayılır; değerlerin
+/// nereden ve nasıl hesaplanacağına oyunun branşı karar verir (<see cref="Brans"/>).
+/// </summary>
+public class IstatistikServisi
+{
+    /// <summary>
+    /// Oynanmış bir e-spor maçının istatistiklerini kaydeder. Gönderilen liste maçın tamamıdır: listede
+    /// olmayan eski satırlar silinir, boş liste maçın istatistiklerini temizler.
+    /// </summary>
+    public void IstatistikGir(int macId, IReadOnlyList<IstatistikSatiri> satirlar)
+    {
+        Yazma.Yap(db =>
+        {
+            var mac = db.Maclar.Include(m => m.Turnuva).ThenInclude(t => t.Oyun).FirstOrDefault(m => m.Id == macId)
+                ?? throw MacBulunamadi();
+            if (mac.Turnuva.Oyun.Brans.GolOlayiKullanir)
+                throw new DogrulamaHatasi("Bu branşta istatistikler gol olaylarından hesaplanır; ayrıca girilmez.");
+            if (mac.Durum != MacDurumu.Oynandi)
+                throw new DogrulamaHatasi("İstatistik yalnızca sonucu girilmiş bir maça eklenebilir.");
+
+            var idler = satirlar.Select(s => s.OyuncuId).ToHashSet();
+            if (idler.Count != satirlar.Count)
+                throw new DogrulamaHatasi("Aynı oyuncu için iki istatistik satırı girilemez.");
+
+            var mevcut = db.OyuncuMacIstatistikleri.Where(i => i.MacId == macId).ToDictionary(i => i.OyuncuId);
+            var oyuncular = db.Oyuncular.Where(o => idler.Contains(o.Id)).ToDictionary(o => o.Id);
+
+            foreach (var satir in satirlar)
+            {
+                if (!oyuncular.TryGetValue(satir.OyuncuId, out var oyuncu))
+                    throw new DogrulamaHatasi("Seçilen oyuncu bulunamadı; silinmiş olabilir.");
+
+                if (!mevcut.TryGetValue(satir.OyuncuId, out var kayit))
+                {
+                    // Kayıtlı satır yeniden denetlenmez: oyuncu maçtan sonra takım değiştirmiş olabilir.
+                    if (oyuncu.TakimId != mac.Takim1Id && oyuncu.TakimId != mac.Takim2Id)
+                        throw new DogrulamaHatasi($"{oyuncu.Nick} bu maçtaki takımlardan birinde oynamıyor.");
+                    kayit = new OyuncuMacIstatistigi { MacId = macId, OyuncuId = satir.OyuncuId };
+                    db.OyuncuMacIstatistikleri.Add(kayit);
+                }
+
+                kayit.Deger1 = satir.Deger1;
+                kayit.Deger2 = satir.Deger2;
+                kayit.Deger3 = satir.Deger3;
+            }
+
+            db.OyuncuMacIstatistikleri.RemoveRange(mevcut.Values.Where(k => !idler.Contains(k.OyuncuId)));
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
+    }
+
+    /// <summary>
+    /// Oyunun (ya da tek turnuvasının) krallık tablosu. <paramref name="alanKodu"/> branşın
+    /// <see cref="Brans.KrallikAlanlari"/> kodlarından biridir ("G", "A", "K", "KD"...).
+    /// </summary>
+    public List<KrallikSatiri> Krallik(int oyunId, string alanKodu, int? turnuvaId = null, int ilk = 10)
+    {
+        using var db = new LobiContext();
+        var brans = db.Oyunlar.AsNoTracking().FirstOrDefault(o => o.Id == oyunId)?.Brans
+            ?? throw new DogrulamaHatasi("Oyun bulunamadı; silinmiş olabilir.");
+        var alan = brans.KrallikAlanlari.FirstOrDefault(a => a.Kod == alanKodu)
+            ?? throw new DogrulamaHatasi($"{brans.Ad} branşında \"{alanKodu}\" krallığı tutulmuyor.");
+        if (ilk < 1)
+            throw new DogrulamaHatasi("Listelenecek oyuncu sayısı en az 1 olmalı.");
+
+        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m =>
+            m.Turnuva.OyunId == oyunId && (turnuvaId == null || m.TurnuvaId == turnuvaId)));
+        var toplamlar = brans.Toplamlar(maclar, satirlar);
+        var macSayilari = MacSayilari(brans, maclar, satirlar);
+        var oyuncuIdleri = toplamlar.Keys.ToList();
+        var oyuncular = db.Oyuncular
+            .Include(o => o.Takim)
+            .AsNoTracking()
+            .Where(o => oyuncuIdleri.Contains(o.Id))
+            .ToDictionary(o => o.Id);
+
+        var siralanan = toplamlar
+            .Select(x => (OyuncuId: x.Key, Deger: x.Value[alan.Kod]))
+            // Yükseği iyi olan alanda sıfır listeye girmez; death gibi alanda ise sıfır en iyi değerdir.
+            .Where(x => !alan.YuksekIyi || x.Deger > 0)
+            .OrderBy(x => alan.YuksekIyi ? -x.Deger : x.Deger)
+            .ThenBy(x => macSayilari[x.OyuncuId])
+            .ThenBy(x => oyuncular[x.OyuncuId].Nick, StringComparer.CurrentCulture)
+            .ThenBy(x => x.OyuncuId)
+            .Take(ilk);
+
+        var tablo = new List<KrallikSatiri>();
+        foreach (var (oyuncuId, deger) in siralanan)
+        {
+            int sira = tablo.Count > 0 && tablo[^1].Deger == deger ? tablo[^1].Sira : tablo.Count + 1;
+            var oyuncu = oyuncular[oyuncuId];
+            tablo.Add(new KrallikSatiri(sira, oyuncuId, oyuncu.Nick, oyuncu.Takim.Ad, deger, macSayilari[oyuncuId]));
+        }
+
+        return tablo;
+    }
+
+    /// <summary>Oyuncunun şu anki takımının oyunundaki istatistik özeti.</summary>
+    public OyuncuIstatistikOzeti OyuncuOzeti(int oyuncuId)
+    {
+        using var db = new LobiContext();
+        return Ozet(db, oyuncuId);
+    }
+
+    internal static OyuncuIstatistikOzeti Ozet(LobiContext db, int oyuncuId)
+    {
+        var oyun = db.Oyuncular.Where(o => o.Id == oyuncuId).Select(o => o.Takim.Oyun).AsNoTracking().FirstOrDefault()
+            ?? throw new DogrulamaHatasi("Oyuncu bulunamadı; silinmiş olabilir.");
+        var brans = oyun.Brans;
+
+        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Turnuva.OyunId == oyun.Id));
+        if (!brans.Toplamlar(maclar, satirlar).TryGetValue(oyuncuId, out var toplamlar))
+            return new OyuncuIstatistikOzeti(0, new Dictionary<string, decimal>(), new Dictionary<string, decimal>());
+
+        int macSayisi = MacSayilari(brans, maclar, satirlar)[oyuncuId];
+        var macBasina = brans.IstatistikAlanlari.ToDictionary(
+            a => a.Kod,
+            a => Math.Round(toplamlar[a.Kod] / macSayisi, 2, MidpointRounding.AwayFromZero));
+        return new OyuncuIstatistikOzeti(macSayisi, toplamlar, macBasina);
+    }
+
+    /// <summary>Maçın verisine göre önerilen MVP; öneri yoksa null. Kaydetmez, organizatör onaylar.</summary>
+    public int? MvpOnerisi(int macId)
+    {
+        using var db = new LobiContext();
+        var mac = db.Maclar
+            .Include(m => m.Turnuva).ThenInclude(t => t.Oyun)
+            .Include(m => m.Takim1).ThenInclude(t => t.Oyuncular)
+            .Include(m => m.Takim2).ThenInclude(t => t.Oyuncular)
+            .Include(m => m.Olaylar)
+            .AsSplitQuery()
+            .AsNoTrackingWithIdentityResolution()
+            .FirstOrDefault(m => m.Id == macId)
+            ?? throw MacBulunamadi();
+        var satirlar = db.OyuncuMacIstatistikleri.AsNoTracking().Where(i => i.MacId == macId).ToList();
+
+        return mac.Turnuva.Oyun.Brans.MvpOner(mac, satirlar);
+    }
+
+    /// <summary>Sorgudaki maçlardan oynanmış olanları (olaylarıyla) ve onların istatistik satırlarını yükler.</summary>
+    private static (List<Mac> Maclar, List<OyuncuMacIstatistigi> Satirlar) VeriyiYukle(LobiContext db, IQueryable<Mac> maclar)
+    {
+        var oynananlar = maclar.Where(m => m.Durum == MacDurumu.Oynandi);
+        return (
+            oynananlar.Include(m => m.Olaylar).AsNoTracking().ToList(),
+            db.OyuncuMacIstatistikleri.AsNoTracking().Where(i => oynananlar.Any(m => m.Id == i.MacId)).ToList());
+    }
+
+    /// <summary>Oyuncu başına verisi olan maç sayısı: branşın o maçtan toplam çıkardığı oyuncular sayılır.</summary>
+    private static Dictionary<int, int> MacSayilari(Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar)
+    {
+        var macSatirlari = satirlar.ToLookup(s => s.MacId);
+        return maclar
+            .SelectMany(m => brans.Toplamlar([m], macSatirlari[m.Id].ToList()).Keys)
+            .CountBy(oyuncuId => oyuncuId)
+            .ToDictionary();
+    }
+
+    private static DogrulamaHatasi MacBulunamadi() =>
+        new("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.");
+}
