@@ -6,6 +6,12 @@ public class Oyuncu : BaseEntity
     /// <summary>Biyografinin en fazla uzunluğu (karakter).</summary>
     public const int BiyografiSiniri = 600;
 
+    /// <summary>Nickin en fazla uzunluğu (karakter).</summary>
+    public const int NickSiniri = 30;
+
+    /// <summary>Rolün en fazla uzunluğu (karakter).</summary>
+    public const int RolSiniri = 20;
+
     private string _nick = string.Empty;
     private string? _rol;
     private string? _biyografi;
@@ -13,14 +19,14 @@ public class Oyuncu : BaseEntity
     public string Nick
     {
         get => _nick;
-        set => _nick = Dogrula.BosOlamaz(value, "Nick", 30);
+        set => _nick = Dogrula.BosOlamaz(value, "Nick", NickSiniri);
     }
 
     /// <summary>Oyundaki rolü (LoL için Üst, Orman, Orta, Nişancı, Destek); boş bırakılabilir.</summary>
     public string? Rol
     {
         get => _rol;
-        set => _rol = string.IsNullOrWhiteSpace(value) ? null : Dogrula.BosOlamaz(value, "Rol", 20);
+        set => _rol = string.IsNullOrWhiteSpace(value) ? null : Dogrula.BosOlamaz(value, "Rol", RolSiniri);
     }
 
     /// <summary>Oyuncu hakkında kısa tanıtım yazısı; elle yazılır ya da AI ile önerilir.</summary>

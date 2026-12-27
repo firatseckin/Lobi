@@ -20,6 +20,16 @@ internal static partial class Dogrula
         return temiz;
     }
 
+    /// <summary>Takım rozetindeki kısaltma: 2 ile <paramref name="enFazla"/> karakter arası, büyük harfle.</summary>
+    public static string Kisaltma(string? deger, string alan, int enFazla)
+    {
+        var kisaltma = BosOlamaz(deger, "Kısaltma", enFazla).ToUpperInvariant();
+        if (kisaltma.Length < 2)
+            throw new DogrulamaHatasi("Kısaltma en az 2 karakter olmalı.", alan);
+
+        return kisaltma;
+    }
+
     public static string RenkKodu(string? deger, string alan)
     {
         if (deger is null || !RenkDeseni().IsMatch(deger))

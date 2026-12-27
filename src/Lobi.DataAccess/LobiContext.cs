@@ -38,6 +38,16 @@ public class LobiContext : DbContext
 
     public DbSet<TransferKaydi> TransferKayitlari => Set<TransferKaydi>();
 
+    public DbSet<ErisimAnahtari> ErisimAnahtarlari => Set<ErisimAnahtari>();
+
+    public DbSet<TaraftarOyu> TaraftarOylari => Set<TaraftarOyu>();
+
+    public DbSet<TepkiSayaci> TepkiSayaclari => Set<TepkiSayaci>();
+
+    public DbSet<Basvuru> Basvurular => Set<Basvuru>();
+
+    public DbSet<BasvuruOyuncusu> BasvuruOyunculari => Set<BasvuruOyuncusu>();
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.IsConfigured)
