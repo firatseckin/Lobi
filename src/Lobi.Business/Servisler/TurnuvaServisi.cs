@@ -57,6 +57,7 @@ public class TurnuvaServisi
             .Include(t => t.Katilimcilar).ThenInclude(k => k.Takim)
             .Include(t => t.Maclar).ThenInclude(m => m.Takim1)
             .Include(t => t.Maclar).ThenInclude(m => m.Takim2)
+            .Include(t => t.Maclar).ThenInclude(m => m.Olaylar) // canlı maçın skoru olaylardadır
             .AsSplitQuery()
             .AsNoTrackingWithIdentityResolution()
             .FirstOrDefault(t => t.Id == id);

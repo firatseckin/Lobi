@@ -45,6 +45,12 @@ public abstract class Turnuva : BaseEntity
         }
     }
 
+    /// <summary>Seri uzunluğu belliyse ve bir takım gereken harita sayısına ulaştıysa true.</summary>
+    public bool SeriBittiMi(int skor1, int skor2) => SeriUzunlugu is int seri && Math.Max(skor1, skor2) > seri / 2;
+
+    /// <summary>Seri uzunluğu belliyse ve bu skorda kazanan henüz belli değilse true.</summary>
+    public bool SeriSuruyorMu(int skor1, int skor2) => SeriUzunlugu is not null && !SeriBittiMi(skor1, skor2);
+
     /// <summary>Kayıtla kurulan turnuvada en fazla kaç takım onaylanabileceği; null ise <see cref="EnFazlaTakim"/>.</summary>
     public int? Kontenjan { get; set; }
 

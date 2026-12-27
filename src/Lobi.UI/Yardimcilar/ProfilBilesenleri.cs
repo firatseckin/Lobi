@@ -140,7 +140,9 @@ internal static class ProfilBilesenleri
     /// <summary>Tek satırlık maç metni: "vs Rakip  2 - 1" ve altında turnuva, tur, tarih.</summary>
     public static string MacMetni(TakimMaci mac, bool takimiGoster)
     {
-        string skor = mac.Sonuc == MacSonucu.Oynanmadi
+        string skor = mac.Canli
+            ? $"<color={KirmiziRenk}><b>canlı</b></color>"
+            : mac.Sonuc == MacSonucu.Oynanmadi
             ? Soluk("oynanmadı")
             : $"<color={AltinRenk}><b>{mac.Skor} - {mac.RakipSkor}</b></color>";
         string kim = takimiGoster ? $"{Html(mac.Takim.Ad)} " : string.Empty;

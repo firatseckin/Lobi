@@ -154,6 +154,31 @@ public class Mac : BaseEntity
     public MacOlayi HaritaEkle(string haritaAdi, int skor1, int skor2)
     {
         CanliOlmali();
+        var olay = HaritaOlayiEkle(haritaAdi, skor1, skor2);
+        AnlikSkoruTemizle();
+        return olay;
+    }
+
+    /// <summary>
+    /// Maçın harita listesini verilenle değiştirir (sonuç ekranı için; maç canlı olmak zorunda değildir).
+    /// Kurallar <see cref="HaritaEkle"/> ile aynıdır. Liste zaten aynıysa olaylara dokunulmaz.
+    /// Olaylar yüklü olmalıdır.
+    /// </summary>
+    public void HaritalariYaz(IReadOnlyList<HaritaGirisi> haritalar)
+    {
+        var mevcut = Olaylar.Where(o => o.Tur == OlayTuru.Harita).OrderBy(o => o.Id).ToList();
+        if (mevcut.Select(o => new HaritaGirisi(o.HaritaAdi ?? string.Empty, o.HaritaSkor1 ?? 0, o.HaritaSkor2 ?? 0))
+            .SequenceEqual(haritalar))
+            return;
+
+        foreach (var olay in mevcut)
+            Olaylar.Remove(olay);
+        foreach (var harita in haritalar)
+            HaritaOlayiEkle(harita.Ad, harita.Skor1, harita.Skor2);
+    }
+
+    private MacOlayi HaritaOlayiEkle(string haritaAdi, int skor1, int skor2)
+    {
         if (!OyununBransi().HaritaKullanir)
             throw new DogrulamaHatasi("Bu branşta harita girilmez; golleri girin.");
 
@@ -165,7 +190,6 @@ public class Mac : BaseEntity
 
         SeriSurmeli();
 
-        AnlikSkoruTemizle();
         return OlayEkle(new MacOlayi
         {
             MacId = Id,
@@ -223,17 +247,7 @@ public class Mac : BaseEntity
     /// Seri uzunluğu belliyse ve bir takım gereken harita sayısına ulaştıysa true.
     /// Turnuva ve olaylar yüklü olmalıdır.
     /// </summary>
-    public bool SeriBitti
-    {
-        get
-        {
-            if (Turnuva?.SeriUzunlugu is not int seri)
-                return false;
-
-            var (kazanilan1, kazanilan2) = CanliSkor;
-            return Math.Max(kazanilan1, kazanilan2) > seri / 2;
-        }
-    }
+    public bool SeriBitti => Turnuva?.SeriBittiMi(CanliSkor.Skor1, CanliSkor.Skor2) == true;
 
     private void SeriSurmeli()
     {

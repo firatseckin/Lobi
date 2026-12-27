@@ -60,11 +60,12 @@ public abstract class Brans
             MacDurumu.Canli => mac.CanliSkor,
             _ => (0, 0)
         };
-        if (skor1 == skor2)
-            return null;
-
-        return KazananinEnIyisi(mac, skor1 > skor2 ? mac.Takim1Id : mac.Takim2Id, satirlar);
+        return MvpOner(mac, skor1, skor2, satirlar);
     }
+
+    /// <summary>Aynı öneri, henüz kaydedilmemiş bir skora göre (sonuç ekranı için).</summary>
+    public int? MvpOner(Mac mac, int skor1, int skor2, IReadOnlyList<OyuncuMacIstatistigi> satirlar) =>
+        skor1 == skor2 ? null : KazananinEnIyisi(mac, skor1 > skor2 ? mac.Takim1Id : mac.Takim2Id, satirlar);
 
     /// <summary>Kazanan takımın branşa göre en iyi oyuncusu; takımın verisi yoksa null.</summary>
     protected abstract int? KazananinEnIyisi(Mac mac, int kazananTakimId, IReadOnlyList<OyuncuMacIstatistigi> satirlar);

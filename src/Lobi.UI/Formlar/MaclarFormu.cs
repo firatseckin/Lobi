@@ -20,6 +20,7 @@ public class MaclarFormu : ListeFormu
         BtnDuzenle.Text = "Sonuç gir";
         BtnDuzenle.ImageOptions.SvgImage = Simgeler.Getir(Simgeler.Onayla);
         BtnSil.Text = "Sonucu sil";
+        ButonEkle("Canlı panel", string.Empty, CanliPaneliAc).ImageOptions.SvgImage = Simgeler.Cizgi("flag", MarkaRenkleri.Mor);
         ButonEkle("Fikstür", Simgeler.Takvim, FiksturuAc);
 
         var turnuva = Gorunum.Columns.AddField("Turnuva.Ad");
@@ -63,7 +64,7 @@ public class MaclarFormu : ListeFormu
             if (e.Column.FieldName == TurAlani)
                 e.Value = mac.Turnuva.TurAdi(mac.Tur);
             else if (e.Column.FieldName == SkorAlani)
-                e.Value = mac.Durum == MacDurumu.Oynandi ? $"{mac.Skor1} - {mac.Skor2}" : "vs";
+                e.Value = Metinler.Skor(mac);
         };
         Gorunum.CustomColumnDisplayText += (_, e) =>
         {
@@ -72,6 +73,13 @@ public class MaclarFormu : ListeFormu
         };
         Gorunum.RowCellStyle += (_, e) =>
         {
+            if (e.Column.FieldName is SkorAlani or nameof(Mac.Durum) && Gorunum.GetRow(e.RowHandle) is Mac { Durum: MacDurumu.Canli })
+            {
+                e.Appearance.ForeColor = TasarimRenkleri.Secili.CanliMetin;
+                e.Appearance.FontStyleDelta = FontStyle.Bold;
+                return;
+            }
+
             if (Gorunum.GetRow(e.RowHandle) is not Mac { Kazanan: { } kazanan } mac)
                 return;
             if ((e.Column.FieldName == "Takim1.Ad" && kazanan.Id == mac.Takim1Id) ||
@@ -92,6 +100,13 @@ public class MaclarFormu : ListeFormu
     {
         if (SeciliKayit<Mac>() is { } mac)
             SonucIslemleri.SonucuSil(this, mac.Id, mac.ToString(), mac.Turnuva is ElemeTurnuvasi, VerileriYenile);
+    }
+
+    /// <summary>Paneli açar; başlamamış maç orada "Canlı başlat" ile başlatılır.</summary>
+    private void CanliPaneliAc()
+    {
+        if (SeciliKayit<Mac>() is { } mac)
+            CanliMacFormu.Ac(ParentForm, mac.Id);
     }
 
     private void FiksturuAc()

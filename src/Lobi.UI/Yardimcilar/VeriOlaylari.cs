@@ -52,5 +52,13 @@ internal static class Metinler
         _ => durum.ToString()
     };
 
+    /// <summary>Listelerdeki skor: oynanmış maçta sonuç, canlı maçta o anki skor (olaylar yüklü olmalı), yoksa "vs".</summary>
+    public static string Skor(Mac mac) => mac.Durum switch
+    {
+        MacDurumu.Oynandi => $"{mac.Skor1} - {mac.Skor2}",
+        MacDurumu.Canli => $"{mac.CanliSkor.Skor1} - {mac.CanliSkor.Skor2}",
+        _ => "vs"
+    };
+
     public const string ParaBicimi = "#,##0 ₺";
 }

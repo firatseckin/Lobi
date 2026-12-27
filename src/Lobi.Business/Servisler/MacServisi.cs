@@ -12,6 +12,22 @@ public record SonucOzeti(string? YeniTurAdi, string? Sampiyon)
     public bool TurnuvaBitti => Sampiyon is not null;
 }
 
+/// <summary>Sonuç ekranında bir seferde kaydedilen her şey.</summary>
+public record SonucGirisi(int Skor1, int Skor2, int? MvpOyuncuId)
+{
+    /// <summary>Oynanan haritalar sırasıyla; null ise maçın haritalarına dokunulmaz, boş liste hepsini siler.</summary>
+    public IReadOnlyList<HaritaGirisi>? Haritalar { get; init; }
+
+    /// <summary>Maçın bütün istatistikleri; null ise kayıtlı olanlara dokunulmaz, boş liste hepsini siler.</summary>
+    public IReadOnlyList<IstatistikSatiri>? Istatistikler { get; init; }
+
+    /// <summary>
+    /// Ekran açıldığında görünen olayların kimlikleri. Verilirse ve bu arada (telefondan) olay eklenmiş ya da
+    /// geri alınmışsa kayıt reddedilir; eski skor yeni golün üstüne yazılmaz.
+    /// </summary>
+    public IReadOnlyList<int>? GorulenOlaylar { get; init; }
+}
+
 /// <summary>
 /// Maç sonuçlarının girildiği ve silindiği servis. Sonuç girilince turnuvanın durumu güncellenir;
 /// eleme turnuvasında bir tur tamamlanınca kazananlardan sonraki tur otomatik oluşturulur.
@@ -27,18 +43,21 @@ public class MacServisi
             .Include(m => m.Turnuva).ThenInclude(t => t.Katilimcilar)
             .Include(m => m.Takim1)
             .Include(m => m.Takim2)
+            .Include(m => m.Olaylar) // canlı maçın skoru olaylardadır
             .AsSplitQuery()
             .AsNoTrackingWithIdentityResolution()
             .OrderBy(m => m.Turnuva.Ad).ThenBy(m => m.Tur).ThenBy(m => m.EslesmeNo)
             .ToList();
     }
 
-    /// <summary>Sonuç penceresi için maçı turnuvası, takımları, kadroları ve MVP'siyle getirir.</summary>
+    /// <summary>Sonuç penceresi ve canlı panel için maçı turnuvası, oyunu, kadroları, olayları ve MVP'siyle getirir.</summary>
     public Mac? Getir(int macId)
     {
         using var db = new LobiContext();
         return db.Maclar
             .Include(m => m.Turnuva).ThenInclude(t => t.Katilimcilar)
+            .Include(m => m.Turnuva).ThenInclude(t => t.Oyun)
+            .Include(m => m.Olaylar)
             .Include(m => m.Takim1).ThenInclude(t => t.Oyuncular)
             .Include(m => m.Takim2).ThenInclude(t => t.Oyuncular)
             .Include(m => m.MvpOyuncu)
@@ -92,6 +111,58 @@ public class MacServisi
 
     /// <summary>Sonucu ve maçın MVP'sini birlikte kaydeder; <paramref name="mvpOyuncuId"/> null ise MVP kaldırılır.</summary>
     public SonucOzeti SonucGir(int macId, int skor1, int skor2, int? mvpOyuncuId) => SonucuKaydet(macId, skor1, skor2, mvpDegisiyor: true, mvpOyuncuId);
+
+    /// <summary>
+    /// Sonuç ekranının kaydı: skor, MVP, haritalar ve istatistikler tek işlemde yazılır, biri kurala uymazsa
+    /// hiçbiri yazılmaz. Skor haritalardan farklı olabilir (hükmen galibiyet, penaltılar); canlı maçı da bitirir.
+    /// </summary>
+    public SonucOzeti SonucKaydet(int macId, SonucGirisi giris)
+    {
+        var ozet = Yazma.Yap(db =>
+        {
+            if (giris.GorulenOlaylar is { } gorulen)
+            {
+                var simdiki = db.MacOlaylari.Where(o => o.MacId == macId).Select(o => o.Id).ToHashSet();
+                if (!simdiki.SetEquals(gorulen))
+                    throw new DogrulamaHatasi(
+                        "Bu pencere açıkken maçın olayları değişti (telefondan giriş yapılmış olabilir). " +
+                        "Pencereyi kapatıp güncel skorla yeniden açın.", tur: HataTuru.Cakisma);
+            }
+
+            var sonuc = SonucuUygula(db, macId, giris.Skor1, giris.Skor2, mvpDegisiyor: true, giris.MvpOyuncuId);
+
+            if (giris.Haritalar is { } haritalar)
+            {
+                db.Maclar
+                    .Include(m => m.Turnuva).ThenInclude(t => t.Oyun)
+                    .Include(m => m.Olaylar)
+                    .First(m => m.Id == macId)
+                    .HaritalariYaz(haritalar);
+                db.SaveChanges();
+            }
+
+            if (giris.Istatistikler is { } istatistikler)
+                IstatistikServisi.Yaz(db, macId, istatistikler);
+            return sonuc;
+        });
+
+        DegisiklikYayini.Bildir(DegisiklikTuru.Sonuc, macId);
+        return ozet;
+    }
+
+    /// <summary>Maçın yayın adresini kaydeder; boş metin adresi siler.</summary>
+    public void YayinBaglantisiKaydet(int macId, string? adres)
+    {
+        Yazma.Yap(db =>
+        {
+            var mac = db.Maclar.Find(macId)
+                ?? throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir.");
+            mac.YayinBaglantisi = adres;
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
+    }
 
     private static SonucOzeti SonucuKaydet(int macId, int skor1, int skor2, bool mvpDegisiyor, int? mvpOyuncuId)
     {

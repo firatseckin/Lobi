@@ -63,7 +63,26 @@ public class DuzenlemeFormu : XtraForm
         return oge;
     }
 
-    /// <summary>Alanlardan varlığı oluşturup servise kaydeder. Kural ihlalinde DogrulamaHatasi fırlatır.</summary>
+    /// <summary>Alanları alt alta dizmek yerine yerleşimini kendisi yapan pencereler için: içerik LayoutControl'ün yerini alır.</summary>
+    protected void IcerikKoy(Control icerik)
+    {
+        Yerlesim.Visible = false;
+        icerik.Dock = DockStyle.Fill;
+        Controls.Add(icerik);
+        icerik.BringToFront();
+    }
+
+    /// <summary>Kendi yerleşimindeki bir alanı, hangi kural hatalarının onun yanında gösterileceğiyle kaydeder.</summary>
+    protected void HataAlani(BaseEdit editor, params string[] hataAnahtarlari)
+    {
+        foreach (var anahtar in hataAnahtarlari)
+            _alanlar[anahtar] = editor;
+    }
+
+    /// <summary>
+    /// Alanlardan varlığı oluşturup servise kaydeder. Kural ihlalinde DogrulamaHatasi, kullanıcı bir onay
+    /// sorusunda vazgeçerse OperationCanceledException fırlatır (pencere açık kalır).
+    /// </summary>
     protected virtual void Kaydet()
     {
     }
@@ -78,6 +97,10 @@ public class DuzenlemeFormu : XtraForm
             Kaydet();
             DialogResult = DialogResult.OK;
             Close();
+        }
+        catch (OperationCanceledException)
+        {
+            // Kullanıcı kaydetmekten vazgeçti; düzeltmeye devam eder.
         }
         catch (DogrulamaHatasi ex)
         {

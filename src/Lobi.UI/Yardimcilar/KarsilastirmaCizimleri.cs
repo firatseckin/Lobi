@@ -12,6 +12,9 @@ internal abstract class CizimKontrolu : Control
         BackColor = Color.Transparent;
     }
 
+    /// <summary>Yazı ölçerken verilecek sınır; Size.Empty verilirse "..." ile kısaltılan yazı sıfıra sığdırılmaya çalışılır.</summary>
+    protected static readonly Size Sinirsiz = new(int.MaxValue, int.MaxValue);
+
     protected float Olcek => DeviceDpi / 96f;
 
     protected int O(float piksel) => (int)Math.Round(piksel * Olcek);

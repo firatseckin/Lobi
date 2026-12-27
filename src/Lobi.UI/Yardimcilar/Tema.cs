@@ -3,6 +3,7 @@ using DevExpress.Skins;
 using DevExpress.Utils.Frames;
 using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 
 namespace Lobi.UI.Yardimcilar;
 
@@ -24,6 +25,7 @@ internal static class Tema
         if (YaziTipiVar(GovdeYazisi))
             WindowsFormsSettings.DefaultFont = new Font(GovdeYazisi, WindowsFormsSettings.DefaultFont.SizeInPoints);
 
+        Localizer.Active = new TurkceDugmeler();
         UserLookAndFeel.Default.SetSkinStyle(Gorunum);
         PaletEkle(KoyuPalet, KoyuRenkler());
         PaletEkle(AcikPalet, AcikRenkler());
@@ -39,6 +41,19 @@ internal static class Tema
     /// <summary>Başlık yazısı: Segoe UI Variable Display Semibold, yoksa Segoe UI Semibold.</summary>
     public static Font BaslikYazisi(float punto) =>
         new(YaziTipiVar("Segoe UI Variable Display Semib") ? "Segoe UI Variable Display Semib" : "Segoe UI Semibold", punto);
+
+    /// <summary>İleti pencerelerinin düğmeleri; DevExpress'in Türkçe metinleri pakette gelmez.</summary>
+    private sealed class TurkceDugmeler : Localizer
+    {
+        public override string GetLocalizedString(StringId id) => id switch
+        {
+            StringId.XtraMessageBoxOkButtonText => "Tamam",
+            StringId.XtraMessageBoxYesButtonText => "Evet",
+            StringId.XtraMessageBoxNoButtonText => "Hayır",
+            StringId.XtraMessageBoxCancelButtonText => "İptal",
+            _ => base.GetLocalizedString(id)
+        };
+    }
 
     private static bool YaziTipiVar(string ad)
     {

@@ -25,6 +25,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private const int EnAzGenislik = 1000;
     private const int RozetBoyutu = 28;
     private const string Gri = "128,128,128";
+    private const string KirmiziRenk = ProfilBilesenleri.KirmiziRenk;
 
     private readonly PanoServisi _servis = new();
     private readonly LabelControl _lblBaslik = new() { AllowHtmlString = true };
@@ -132,8 +133,11 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
             m.TurnuvaId,
             RozetCizici.TakimLogosu(m.Takim1, RozetBoyutu),
             RozetCizici.TakimLogosu(m.Takim2, RozetBoyutu),
-            $"<b>{Html(m.Takim1.Ad)}</b>  <color={Gri}>vs</color>  <b>{Html(m.Takim2.Ad)}</b><br>" +
-            $"<size=-1><color={Gri}>{Html(m.TurnuvaAdi)}  •  {m.TurAdi}  •  {m.Tarih:dd MMM ddd HH:mm}</color></size>")).ToList();
+            $"<b>{Html(m.Takim1.Ad)}</b>  " +
+            (m.Canli ? $"<color={KirmiziRenk}><b>{m.Skor1} - {m.Skor2}</b></color>" : $"<color={Gri}>vs</color>") +
+            $"  <b>{Html(m.Takim2.Ad)}</b><br><size=-1><color={Gri}>{Html(m.TurnuvaAdi)}  •  {m.TurAdi}  •  " +
+            (m.Canli ? $"</color><color={KirmiziRenk}><b>CANLI</b>" : $"{m.Tarih:dd MMM ddd HH:mm}") +
+            "</color></size>")).ToList();
 
         _listeSonuclar.DataSource = v.SonSonuclar.Select(m => new ListeSatiri(
             m.TurnuvaId,

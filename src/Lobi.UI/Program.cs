@@ -47,7 +47,14 @@ static class Program
             SplashScreenManager.CloseForm(false);
             anaForm.Activate();
         };
-        Application.Run(anaForm);
+        try
+        {
+            Application.Run(anaForm);
+        }
+        finally
+        {
+            WebYayini.Ortak.Kapat();
+        }
     }
 
     /// <summary>DevExpress'in Fluent açılış ekranı: logo, ad ve yükleniyor animasyonu.</summary>

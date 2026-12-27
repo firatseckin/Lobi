@@ -7,6 +7,9 @@ public enum OlayTuru
     Gol
 }
 
+/// <summary>Sonuç ekranında girilen bir harita satırı; skorlar maçın Takım 1 ve Takım 2'sinindir.</summary>
+public sealed record HaritaGirisi(string Ad, int Skor1, int Skor2);
+
 /// <summary>
 /// Canlı maçta yaşanan tek bir olay. Olaylar <see cref="Mac.HaritaEkle"/> ve <see cref="Mac.GolEkle"/>
 /// ile kurallara uygun üretilir; sonradan değiştirilmez, yanlışsa geri alınıp yeniden girilir.

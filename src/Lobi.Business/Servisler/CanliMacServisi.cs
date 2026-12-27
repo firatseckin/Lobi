@@ -78,6 +78,21 @@ public class CanliMacServisi
         return ozet;
     }
 
+    /// <summary>Oyunda bugüne kadar girilmiş harita adları, alfabetik (yazarken öneri olarak gösterilir).</summary>
+    public List<string> HaritaAdlari(int oyunId)
+    {
+        using var db = new LobiContext();
+        return db.Maclar
+            .Where(m => m.Turnuva.OyunId == oyunId)
+            .SelectMany(m => m.Olaylar)
+            .Where(o => o.HaritaAdi != null)
+            .Select(o => o.HaritaAdi!)
+            .Distinct()
+            .AsEnumerable()
+            .OrderBy(ad => ad, StringComparer.CurrentCulture)
+            .ToList();
+    }
+
     public CanliDurum Durum(int macId)
     {
         using var db = new LobiContext();

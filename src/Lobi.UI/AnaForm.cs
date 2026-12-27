@@ -6,6 +6,7 @@ using DevExpress.XtraBars;
 using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
+using Lobi.Business;
 using Lobi.UI.Formlar;
 using Lobi.UI.Yardimcilar;
 
@@ -20,10 +21,16 @@ public partial class AnaForm : FluentDesignForm
     /// <summary>Menüde yeri olmayan ekranlardan (fikstür, profil) en çok bu kadarı saklanır; fazlasının en eskisi kapanır.</summary>
     private const int EnCokAyrintiEkrani = 8;
 
+    // Telefonlardan art arda gelen değişiklikler bu süre toplanır, ekran bir kez yenilenir. Canlı panel hemen,
+    // bütün listeyi baştan yükleyen öteki ekranlar biraz daha seyrek yenilenir.
+    private const int PanelBeklemeMs = 250;
+    private const int EkranBeklemeMs = 1000;
+
     private readonly Dictionary<AccordionControlElement, (string Simge, Action Ac)> _menu;
     private readonly List<EkranKaydi> _ekranlar = new(); // en son gösterilen en sonda
     private readonly List<EkranKaydi> _gecmis = new(); // Geri düğmesinin sırası; bir ekran en çok bir kez
     private readonly LabelControl _lblBaslik = new() { AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Top };
+    private readonly System.Windows.Forms.Timer _webZamanlayici = new();
     private EkranKaydi? _etkin;
     private AccordionControlElement? _tiklananOge;
     private bool _kapaniyor;
@@ -49,7 +56,10 @@ public partial class AnaForm : FluentDesignForm
             [ogeAyarlar] = ("settings", EkranAc<AyarlarFormu>)
         };
 
-        MinimumSize = LogicalToDeviceUnits(new Size(1024, 640));
+        // Küçük ya da çok büyütülmüş ekranda pencere ekrandan büyük olmaya zorlanmasın.
+        var enAz = LogicalToDeviceUnits(new Size(1024, 640));
+        var calismaAlani = Screen.PrimaryScreen?.WorkingArea.Size ?? enAz;
+        MinimumSize = new Size(Math.Min(enAz.Width, calismaAlani.Width), Math.Min(enAz.Height, calismaAlani.Height));
         solPanel.Width = LogicalToDeviceUnits(216);
         altMenu.Height = LogicalToDeviceUnits(48);
         foreach (var oge in _menu.Keys)
@@ -66,10 +76,14 @@ public partial class AnaForm : FluentDesignForm
         EventHandler temaDegisti = (_, _) => TemayiUygula();
         UserLookAndFeel.Default.StyleChanged += temaDegisti;
         VeriOlaylari.Degisti += VeriDegisti;
+        DegisiklikYayini.Degisti += WebdenDegisti;
+        _webZamanlayici.Tick += (_, _) => WebDegisikliginiYansit();
         FormClosed += (_, _) =>
         {
             UserLookAndFeel.Default.StyleChanged -= temaDegisti;
             VeriOlaylari.Degisti -= VeriDegisti;
+            DegisiklikYayini.Degisti -= WebdenDegisti;
+            _webZamanlayici.Dispose();
         };
 
         Load += (_, _) => EkranAc<AnaSayfaFormu>();
@@ -147,7 +161,19 @@ public partial class AnaForm : FluentDesignForm
         _lblBaslik.Visible = !kendiBasligi;
         BasligiYaz();
 
-        kayit.Form.Show();
+        // Kaydı silinmiş bir ekran yüklenirken kendini kapatır; Show bunun için hata verir ama o sırada önceki
+        // ekran çoktan gösterilmiştir.
+        try
+        {
+            kayit.Form.Show();
+        }
+        catch (ObjectDisposedException) when (kayit.Form.IsDisposed)
+        {
+        }
+
+        if (kayit.Form.IsDisposed || _etkin != kayit)
+            return;
+
         kayit.Form.BringToFront(); // Dock.Fill en önde olmalı ki üstteki başlığa yer kalsın
         KaydirmaCubugunuBoya(kayit.Form);
         if (onceki is not null && onceki != kayit)
@@ -161,10 +187,7 @@ public partial class AnaForm : FluentDesignForm
         kayit.Form.Select();
 
         if (kayit.Bayat)
-        {
-            kayit.Bayat = false;
             Yenile(kayit);
-        }
     }
 
     private void BasligiYaz() => _lblBaslik.Text = _etkin?.Form.Text;
@@ -219,16 +242,83 @@ public partial class AnaForm : FluentDesignForm
         }
     }
 
-    private void Yenile(EkranKaydi kayit)
+    /// <summary>
+    /// Telefondan gelen bir değişiklik kaydedilince web sunucusunun iş parçacığında çalışır; yalnızca arayüze
+    /// haber bırakır. Masaüstünün kendi değişiklikleri <see cref="VeriOlaylari"/> ile zaten yansır.
+    /// </summary>
+    private void WebdenDegisti(Degisiklik degisiklik)
+    {
+        // Taraftar oyları ve tepkiler sık gelir ve açık ekranların hiçbirinde sürekli gösterilmez.
+        if (!degisiklik.Webden || degisiklik.Tur == DegisiklikTuru.Oy)
+            return;
+
+        try
+        {
+            BeginInvoke(() =>
+            {
+                if (!_kapaniyor && !_webZamanlayici.Enabled)
+                {
+                    _webZamanlayici.Interval = _etkin?.Form is CanliMacFormu ? PanelBeklemeMs : EkranBeklemeMs;
+                    _webZamanlayici.Start();
+                }
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            // Pencere bu arada kapandı; gösterilecek ekran yok.
+        }
+    }
+
+    /// <summary>
+    /// Görünen ekranı odağa ve yazılana dokunmadan yeniler, gizlileri yeniden açılınca yenilenecek diye işaretler.
+    /// Ekranda yarım iş ya da açık bir liste varsa bekler, bitince yeniler. Bildirimlerin sırası önemli değildir:
+    /// ekranlar her zaman veritabanındaki son hali okur.
+    /// </summary>
+    private void WebDegisikliginiYansit()
+    {
+        _webZamanlayici.Stop();
+        foreach (var kayit in _ekranlar)
+            kayit.Bayat = true;
+        // Rapor önizlemesi her golde baştan üretilip ilk sayfaya dönmesin; yeniden açılınca yenilenir.
+        if (_etkin is not { } etkin || etkin.Form is RaporlarFormu)
+            return;
+
+        // Canlı panel hiç beklemez: yenilenirken giriş alanlarına ve açık listelerine dokunmaz.
+        bool bekle = etkin.Form is not CanliMacFormu
+            && (etkin.Form is IYarimIs { YarimIsVar: true } || AcikListeVar(etkin.Form));
+        if (bekle || !Yenile(etkin, sessiz: true))
+        {
+            _webZamanlayici.Interval = EkranBeklemeMs;
+            _webZamanlayici.Start();
+        }
+    }
+
+    /// <summary>Kullanıcı bir seçim listesini açmışsa yenileme listeyi elinden kapatır.</summary>
+    private static bool AcikListeVar(Control kontrol) =>
+        kontrol is PopupBaseEdit { IsPopupOpen: true } || kontrol.Controls.Cast<Control>().Any(AcikListeVar);
+
+    /// <summary>Ekranı yeniler; başarısızsa ekran bayat kalır ve false döner.</summary>
+    /// <param name="sessiz">Hata penceresi açılmaz: kullanıcının başlatmadığı bir yenileme işini bölmemelidir.</param>
+    private bool Yenile(EkranKaydi kayit, bool sessiz = false)
     {
         try
         {
             (kayit.Form as IYenilenebilir)?.VerileriYenile();
+            kayit.Bayat = false;
+            return true;
         }
         catch (Exception ex)
         {
+            kayit.Bayat = true;
+            if (sessiz)
+            {
+                System.Diagnostics.Trace.TraceError($"Ekran yenilenemedi: {ex}");
+                return false;
+            }
+
             XtraMessageBox.Show(this, "Ekran yenilenemedi:\n\n" + ex.Message, "Hata",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
         }
     }
 

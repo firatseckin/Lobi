@@ -19,9 +19,9 @@ public record TurnuvaIlerlemesi(int TurnuvaId, string TurnuvaAdi, string OyunAdi
     public int Kalan => Toplam - Oynanan;
 }
 
-/// <summary>Ana sayfadaki maç listeleri için bir satır.</summary>
+/// <summary>Ana sayfadaki maç listeleri için bir satır; canlı maçta skor o anki skordur.</summary>
 public record PanoMaci(int MacId, int TurnuvaId, string TurnuvaAdi, string TurAdi, string OyunKisaltma,
-    DateTime? Tarih, Takim Takim1, Takim Takim2, int? Skor1, int? Skor2);
+    DateTime? Tarih, Takim Takim1, Takim Takim2, int? Skor1, int? Skor2, bool Canli);
 
 /// <summary>Biten bir turnuva ve şampiyonu.</summary>
 public record PanoSampiyonu(int TurnuvaId, string TurnuvaAdi, string OyunAdi, Takim Takim, DateTime? Tarih);
@@ -57,7 +57,7 @@ public class PanoServisi
         var turnuvalar = db.Turnuvalar
             .Include(t => t.Oyun)
             .Include(t => t.Katilimcilar).ThenInclude(k => k.Takim)
-            .Include(t => t.Maclar)
+            .Include(t => t.Maclar).ThenInclude(m => m.Olaylar)
             .AsSplitQuery()
             .AsNoTrackingWithIdentityResolution()
             .ToList();
@@ -128,9 +128,13 @@ public class PanoServisi
     private static int? KazananId(Mac mac) =>
         mac.Skor1 > mac.Skor2 ? mac.Takim1Id : mac.Skor2 > mac.Skor1 ? mac.Takim2Id : null;
 
-    private static PanoMaci PanoMaciOlustur(Turnuva turnuva, Mac mac, IReadOnlyDictionary<int, Takim> takimlar) =>
-        new(mac.Id, turnuva.Id, turnuva.Ad, turnuva.TurAdi(mac.Tur), turnuva.Oyun.Kisaltma, mac.Tarih,
-            takimlar[mac.Takim1Id], takimlar[mac.Takim2Id], mac.Skor1, mac.Skor2);
+    private static PanoMaci PanoMaciOlustur(Turnuva turnuva, Mac mac, IReadOnlyDictionary<int, Takim> takimlar)
+    {
+        bool canli = mac.Durum == MacDurumu.Canli;
+        return new(mac.Id, turnuva.Id, turnuva.Ad, turnuva.TurAdi(mac.Tur), turnuva.Oyun.Kisaltma, mac.Tarih,
+            takimlar[mac.Takim1Id], takimlar[mac.Takim2Id],
+            canli ? mac.CanliSkor.Skor1 : mac.Skor1, canli ? mac.CanliSkor.Skor2 : mac.Skor2, canli);
+    }
 
     private static Takim? SampiyonuBul(Turnuva turnuva, IReadOnlyDictionary<int, Takim> takimlar)
     {

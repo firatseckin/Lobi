@@ -77,12 +77,14 @@ public class ListeFormu : XtraForm, IYenilenebilir
     public void VerileriYenile()
     {
         int? seciliId = (Gorunum.GetFocusedRow() as BaseEntity)?.Id;
+        int ustSatir = Gorunum.TopRowIndex;
 
         Yukle();
         Gorunum.ExpandAllGroups();
 
         if (seciliId is int id)
             KaydaOdaklan(id);
+        Gorunum.TopRowIndex = ustSatir; // telefondan gelen değişiklik kullanıcının baktığı yeri kaydırmasın
     }
 
     protected virtual void Yukle()
@@ -176,6 +178,7 @@ public class ListeFormu : XtraForm, IYenilenebilir
         };
         buton.ImageOptions.SvgImage = Simgeler.Getir(simge);
         buton.ImageOptions.SvgImageSize = new Size(16, 16);
+        buton.Width = Math.Max(buton.Width, buton.CalcBestSize().Width + 28); // simgesi sonradan verilen düğmeye de yer kalsın
         buton.Click += (_, _) => Guvenli(islem);
         _ustPanel.Controls.Add(buton);
         _sonrakiButonX += buton.Width + 8;

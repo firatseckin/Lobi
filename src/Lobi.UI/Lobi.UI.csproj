@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Lobi.Entities\Lobi.Entities.csproj" />
     <ProjectReference Include="..\Lobi.Business\Lobi.Business.csproj" />
+    <ProjectReference Include="..\Lobi.Web\Lobi.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

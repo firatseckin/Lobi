@@ -67,6 +67,15 @@ public static class ElemeAgaciCizici
         using (var zemin = new SolidBrush(renk.Zemin))
             g.FillRectangle(zemin, new Rectangle(baslangic, boyut));
 
+        // Kayıtla kurulan turnuvada takımlar onaylanana kadar fikstür yoktur; katılımcı sayısı da 0, 1 ya da 3 olabilir.
+        if (turnuva.Maclar.Count == 0)
+        {
+            using var soluk = new SolidBrush(renk.SolukYazi);
+            using var orta = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString("Eleme ağacı, fikstür oluşturulunca burada görünür.", TakimYazisi, soluk, new Rectangle(baslangic, boyut), orta);
+            return Array.Empty<AgacKutusu>();
+        }
+
         int takimSayisi = turnuva.Katilimcilar.Count;
         int turSayisi = TurSayisi(takimSayisi);
         var maclar = turnuva.Maclar.ToDictionary(m => (m.Tur, m.EslesmeNo));
@@ -136,11 +145,14 @@ public static class ElemeAgaciCizici
     private static void KutuCiz(Graphics g, Rectangle alan, Mac? mac, AgacRenkleri renk)
     {
         bool oynandi = mac?.Durum == MacDurumu.Oynandi;
+        bool canli = mac?.Durum == MacDurumu.Canli;
         using (var yol = YuvarlakKose(alan, 8))
         {
             using (var firca = new SolidBrush(renk.Kutu))
                 g.FillPath(firca, yol);
-            using var kalem = new Pen(oynandi ? AgacRenkleri.Karistir(renk.Cerceve, renk.Vurgu, 0.6f) : renk.Cerceve, oynandi ? 1.5f : 1f);
+            using var kalem = new Pen(
+                canli ? TasarimRenkleri.Acik.Canli : oynandi ? AgacRenkleri.Karistir(renk.Cerceve, renk.Vurgu, 0.6f) : renk.Cerceve,
+                canli ? 2f : oynandi ? 1.5f : 1f);
             g.DrawPath(kalem, yol);
         }
 
@@ -158,8 +170,9 @@ public static class ElemeAgaciCizici
         }
 
         int? kazanan = !oynandi ? null : mac.Skor1 > mac.Skor2 ? 1 : 2;
-        TakimSatiriCiz(g, ust, mac.Takim1, mac.Skor1, oynandi, kazanan == 1, renk);
-        TakimSatiriCiz(g, alt, mac.Takim2, mac.Skor2, oynandi, kazanan == 2, renk);
+        // Canlı maçta iki satırda da o anki skor durur, henüz kazanan yoktur.
+        TakimSatiriCiz(g, ust, mac.Takim1, canli ? mac.CanliSkor.Skor1 : mac.Skor1, oynandi, kazanan == 1, renk);
+        TakimSatiriCiz(g, alt, mac.Takim2, canli ? mac.CanliSkor.Skor2 : mac.Skor2, oynandi, kazanan == 2, renk);
     }
 
     private static void TakimSatiriCiz(Graphics g, Rectangle satir, Takim takim, int? skor, bool oynandi, bool kazandi, AgacRenkleri renk)
@@ -174,16 +187,16 @@ public static class ElemeAgaciCizici
         using var bicim = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
         g.DrawString(takim.Ad, kazandi ? KazananYazisi : TakimYazisi, firca, yaziAlani, bicim);
 
-        if (!oynandi)
+        if (skor is null)
             return;
 
         var skorAlani = new Rectangle(satir.Right - 40, satir.Y + (satir.Height - 22) / 2, 32, 22);
         using (var yol = YuvarlakKose(skorAlani, 5))
         using (var zemin = new SolidBrush(kazandi ? renk.Vurgu : AgacRenkleri.Karistir(renk.Kutu, renk.Yazi, 0.10f)))
             g.FillPath(zemin, yol);
-        using var skorYazisi = new SolidBrush(kazandi ? Color.White : renk.SolukYazi);
+        using var skorYazisi = new SolidBrush(kazandi ? Color.White : oynandi ? renk.SolukYazi : renk.Yazi);
         using var orta = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(skor?.ToString() ?? "-", SkorYazisi, skorYazisi, skorAlani, orta);
+        g.DrawString(skor.ToString(), SkorYazisi, skorYazisi, skorAlani, orta);
     }
 
     private static void BekleniyorCiz(Graphics g, Rectangle satir, AgacRenkleri renk)

@@ -46,7 +46,8 @@ public record TakimMaci(
     int? RakipSkor,
     MacSonucu Sonuc,
     int? MvpOyuncuId,
-    string? MvpNick)
+    string? MvpNick,
+    bool Canli)
 {
     public string SkorMetni => Sonuc == MacSonucu.Oynanmadi ? "-" : $"{Skor} - {RakipSkor}";
 }
@@ -275,7 +276,8 @@ public class ProfilServisi
             yield return new TakimMaci(
                 mac.Id, mac.Tarih, turnuva.Id, turnuva.Ad, turnuva.TurAdi(mac.Tur),
                 takimlar[takimId], takimlar[birinci ? mac.Takim2Id : mac.Takim1Id],
-                skor, rakipSkor, sonuc, mac.MvpOyuncuId, mac.MvpOyuncu?.Nick);
+                skor, rakipSkor, sonuc, mac.MvpOyuncuId, mac.MvpOyuncu?.Nick,
+                mac.Durum == MacDurumu.Canli);
         }
     }
 
