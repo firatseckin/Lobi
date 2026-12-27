@@ -13,7 +13,7 @@ namespace Lobi.UI.Formlar;
 /// Oyuncu profili ("kim kimdir"): kariyer dönemleri, maç istatistikleri, MVP ve kupalar, son maçlar
 /// ve elle yazılan ya da AI ile önerilen biyografi.
 /// </summary>
-public class OyuncuProfiliFormu : ProfilFormu
+public class OyuncuProfiliFormu : ProfilFormu, IYarimIs
 {
     private const int RozetBoyutu = 28;
 
@@ -59,12 +59,12 @@ public class OyuncuProfiliFormu : ProfilFormu
         Buton("Düzenle", Simgeler.Duzenle, Duzenle);
         Buton("Takım profili", Simgeler.Takim, TakimProfiliniAc);
 
-        _listeKariyer = Liste("Kariyer bilgisi yok", 56, 32, s =>
+        _listeKariyer = Liste("Kariyer bilgisi yok", 56, RozetCizici.Genislik(RozetBoyutu), s =>
         {
             if (s.Anahtar > 0)
-                TakimProfiliFormu.Ac(MdiParent, s.Anahtar);
+                TakimProfiliFormu.Ac(ParentForm, s.Anahtar);
         }, 110);
-        _listeMaclar = Liste("Henüz maçı yok", 54, RozetBoyutu, s => FiksturFormu.Ac(MdiParent, s.Anahtar), 150);
+        _listeMaclar = Liste("Henüz maçı yok", 54, RozetCizici.Genislik(RozetBoyutu), s => FiksturFormu.Ac(ParentForm, s.Anahtar), 150);
 
         SatirEkle(330, (Grup("Kariyer", _listeKariyer), 1f), (BiyografiGrubu(), 1.25f));
         SatirEkle(280, (Grup("Son maçlar", _listeMaclar), 1f));
@@ -83,17 +83,12 @@ public class OyuncuProfiliFormu : ProfilFormu
 
     public int OyuncuId { get; }
 
-    /// <summary>Oyuncunun profilini açar; zaten açıksa o sekmeye geçer.</summary>
+    public bool YarimIsVar => _degisti || _iptal is not null;
+
+    /// <summary>Oyuncunun profilini açar; zaten açıksa ona geçer.</summary>
     public static void Ac(Form? anaForm, int oyuncuId)
     {
-        var acik = anaForm?.MdiChildren.OfType<OyuncuProfiliFormu>().FirstOrDefault(f => f.OyuncuId == oyuncuId);
-        if (acik is not null)
-        {
-            acik.Activate();
-            return;
-        }
-
-        new OyuncuProfiliFormu(oyuncuId) { MdiParent = anaForm }.Show();
+        (anaForm as AnaForm)?.EkranGoster(f => f.OyuncuId == oyuncuId, () => new OyuncuProfiliFormu(oyuncuId), out _);
     }
 
     public override void VerileriYenile() => KayitYoksaKapat(Yukle);
@@ -140,7 +135,7 @@ public class OyuncuProfiliFormu : ProfilFormu
         var takim = o.Takim;
 
         Text = o.Nick;
-        Avatar.Image = RozetCizici.Ciz(BasHarfler(o.Nick), takim.RozetRengi, AvatarBoyutu * 2);
+        Avatar.Image = RozetCizici.OyuncuKarosu(BasHarfler(o.Nick), takim.RozetRengi, AvatarBoyutu * 2);
         LblBaslik.Text = Html(o.Nick);
         string rol = o.Rol is null ? string.Empty : $"{Html(o.Rol)}  •  ";
         LblAlt.Text = Soluk($"{rol}{Html(takim.Ad)}  •  {Html(takim.Oyun.Ad)}");
@@ -162,7 +157,7 @@ public class OyuncuProfiliFormu : ProfilFormu
 
         _listeKariyer.DataSource = p.Kariyer.Select(d => new ProfilSatiri(
             d.Takim?.Id ?? 0,
-            d.Takim is not null ? RozetCizici.TakimLogosu(d.Takim, 32) : RozetCizici.Ciz(BasHarfler(d.TakimAdi), "#6B7280", 32),
+            d.Takim is not null ? RozetCizici.TakimLogosu(d.Takim, RozetBoyutu) : RozetCizici.Plaka(BasHarfler(d.TakimAdi), "#6B7280", RozetBoyutu),
             $"<b>{Html(d.TakimAdi)}</b>{(d.Guncel ? $"  <color={YesilRenk}><size=-1>şu anki takımı</size></color>" : string.Empty)}{(d.Takim is null ? KucukSoluk("  (silinmiş takım)") : string.Empty)}<br>" +
             KucukSoluk($"{(d.Baslangic is DateTime b ? AyYil(b) : "Kayıtlardan önce")}  –  {(d.Bitis is DateTime e ? AyYil(e) : "bugün")}"),
             d.Baslangic is DateTime db ? Soluk(Sure(db, d.Bitis ?? DateTime.Now)) : null)).ToList();
@@ -240,7 +235,7 @@ public class OyuncuProfiliFormu : ProfilFormu
         }
         catch (OperationCanceledException)
         {
-            // Sekme kapatıldı.
+            // Ekran kapatıldı.
         }
         catch (YapayZekaHatasi ex)
         {
@@ -283,7 +278,7 @@ public class OyuncuProfiliFormu : ProfilFormu
     private void TakimProfiliniAc()
     {
         if (_profil is not null)
-            TakimProfiliFormu.Ac(MdiParent, _profil.Oyuncu.TakimId);
+            TakimProfiliFormu.Ac(ParentForm, _profil.Oyuncu.TakimId);
     }
 
     private void Duzenle()

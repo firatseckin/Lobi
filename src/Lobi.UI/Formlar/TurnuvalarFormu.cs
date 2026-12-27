@@ -69,7 +69,7 @@ public class TurnuvalarFormu : ListeFormu
         VerileriYenile();
         KaydaOdaklan(form.OlusturulanId);
         VeriDegistiBildir();
-        FiksturFormu.Ac(MdiParent, form.OlusturulanId);
+        FiksturFormu.Ac(ParentForm, form.OlusturulanId);
     }
 
     protected override void SeciliyiDuzenle()
@@ -100,6 +100,6 @@ public class TurnuvalarFormu : ListeFormu
     private void FiksturuAc()
     {
         if (SeciliKayit<Turnuva>() is { } secili)
-            FiksturFormu.Ac(MdiParent, secili.Id);
+            FiksturFormu.Ac(ParentForm, secili.Id);
     }
 }

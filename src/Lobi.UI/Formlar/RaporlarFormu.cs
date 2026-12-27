@@ -90,18 +90,16 @@ public class RaporlarFormu : XtraForm, IYenilenebilir
         Load += (_, _) => Islem.Guvenli(this, VerileriYenile);
     }
 
-    /// <summary>Raporlar sekmesini açar ve verilen turnuvanın raporunu gösterir.</summary>
+    /// <summary>Raporlar ekranını açar ve verilen turnuvanın raporunu gösterir.</summary>
     public static void Ac(Form? anaForm, int turnuvaId)
     {
-        var form = anaForm?.MdiChildren.OfType<RaporlarFormu>().FirstOrDefault();
-        if (form is null)
-        {
-            form = new RaporlarFormu { MdiParent = anaForm, _secilecekTurnuva = turnuvaId };
-            form.Show();
+        if (anaForm is not AnaForm kabuk)
             return;
-        }
 
-        form.Activate();
+        var form = kabuk.EkranGoster(_ => true, () => new RaporlarFormu { _secilecekTurnuva = turnuvaId }, out bool yeni);
+        if (yeni)
+            return;
+
         form._chkTurnuvaRaporu.Checked = true;
         form._lkpTurnuva.EditValue = turnuvaId;
     }

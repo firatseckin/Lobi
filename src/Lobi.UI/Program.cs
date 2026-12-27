@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using DevExpress.XtraSplashScreen;
 using Lobi.Business;
@@ -20,17 +19,15 @@ static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        // Varsayılan tema: WXI - Darkness (koyu, e-spor havasına uygun).
-        // Kullanıcı Ribbon'daki "Görünüm" sekmesinden temayı değiştirebilir.
-        UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI, SkinSvgPalette.WXI.Darkness);
+        // Koyu tema birincildir; kullanıcı Ayarlar ekranından değiştirebilir.
+        Tema.Hazirla();
 
         var sure = Stopwatch.StartNew();
         AcilisEkraniniGoster();
 
-        VeritabaniOzeti ozet;
         try
         {
-            ozet = VeritabaniServisi.Hazirla();
+            VeritabaniServisi.Hazirla();
         }
         catch (Exception ex)
         {
@@ -42,7 +39,6 @@ static class Program
         }
 
         var anaForm = new AnaForm();
-        anaForm.VeritabaniDurumunuGoster(ozet);
         anaForm.Shown += (_, _) =>
         {
             int kalan = AcilisEkraniEnAzMs - (int)sure.ElapsedMilliseconds;
@@ -60,14 +56,14 @@ static class Program
         var secenekler = new FluentSplashScreenOptions
         {
             Title = "Lobi",
-            Subtitle = "E-Spor Turnuva Yönetim Sistemi",
+            Subtitle = "Turnuva Yönetim Sistemi",
             LeftFooter = "Fırat Seçkin  •  Nesne Tabanlı Programlama  •  2026",
             RightFooter = "Başlatılıyor...",
             LoadingIndicatorType = FluentLoadingIndicatorType.Dots,
-            OpacityColor = Color.FromArgb(28, 22, 58),
-            Opacity = 220
+            OpacityColor = TasarimRenkleri.Koyu.Zemin,
+            Opacity = 230
         };
-        secenekler.AppearanceTitle.Font = new Font("Segoe UI Semibold", 34f);
+        secenekler.AppearanceTitle.Font = Tema.BaslikYazisi(34f);
         secenekler.AppearanceSubtitle.Font = new Font("Segoe UI", 13f);
         secenekler.LogoImageOptions.Image = Gorseller.KucukLogo;
 

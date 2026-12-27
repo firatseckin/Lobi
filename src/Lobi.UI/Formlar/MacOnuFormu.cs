@@ -80,7 +80,7 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
 
         _grpKarsilastirma = Grup("Karşılaştırma", _cubuklar);
         _grpTahmin = TahminGrubu();
-        _listeAralarinda = Liste("Bu iki takım daha önce karşılaşmadı", 54, 28, s => FiksturFormu.Ac(MdiParent, s.Anahtar), 150);
+        _listeAralarinda = Liste("Bu iki takım daha önce karşılaşmadı", 54, RozetCizici.Genislik(28), s => FiksturFormu.Ac(ParentForm, s.Anahtar), 150);
         _grpAralarinda = Grup("Aralarındaki maçlar", _listeAralarinda);
 
         _icerik.Controls.AddRange(new Control[]
@@ -99,17 +99,11 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
     /// <summary>Maç önü ekranını açar; <paramref name="macId"/> verilirse o maç, verilmezse sıradaki maç seçilir.</summary>
     public static void Ac(Form? anaForm, int? macId = null)
     {
-        var form = anaForm?.MdiChildren.OfType<MacOnuFormu>().FirstOrDefault();
-        if (form is null)
-        {
-            form = new MacOnuFormu { MdiParent = anaForm };
-            form._acilistaMac = macId;
-            form.Show();
+        if (anaForm is not AnaForm kabuk)
             return;
-        }
 
-        form.Activate();
-        if (macId is int id)
+        var form = kabuk.EkranGoster(_ => true, () => new MacOnuFormu { _acilistaMac = macId }, out bool yeni);
+        if (!yeni && macId is int id)
             Islem.Guvenli(form, () => form.MacSec(id));
     }
 
@@ -460,7 +454,7 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         }
         catch (OperationCanceledException)
         {
-            // Sekme kapatıldı.
+            // Ekran kapatıldı.
         }
         catch (YapayZekaHatasi ex)
         {
@@ -527,7 +521,7 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         _lblAlt1.Location = new Point(_lblAd1.Left + 2, _lblAd1.Bottom + 2);
         _form1.Location = new Point(_lblAd1.Left + 2, _lblAlt1.Bottom + 6);
 
-        _avatar2.Location = new Point(sag - AvatarBoyutu, y);
+        _avatar2.Location = new Point(sag - _avatar2.Width, y);
         _lblAd2.Location = new Point(_avatar2.Left - 14 - _lblAd2.Width, y + 2);
         _lblAlt2.Location = new Point(_avatar2.Left - 16 - _lblAlt2.Width, _lblAd2.Bottom + 2);
         _form2.Location = new Point(_avatar2.Left - 16 - _form2.Width, _lblAlt2.Bottom + 6);
@@ -557,7 +551,7 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
 
     private static PictureEdit Avatar()
     {
-        var p = new PictureEdit { Size = new Size(AvatarBoyutu, AvatarBoyutu), BorderStyle = BorderStyles.NoBorder };
+        var p = new PictureEdit { Size = new Size(RozetCizici.Genislik(AvatarBoyutu), AvatarBoyutu), BorderStyle = BorderStyles.NoBorder };
         p.Properties.SizeMode = PictureSizeMode.Zoom;
         p.Properties.ShowMenu = false;
         p.Properties.ReadOnly = true;

@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text;
 using DevExpress.Images;
 using DevExpress.Utils.Svg;
 
@@ -20,6 +22,19 @@ internal static class Simgeler
     public const string Takim = "outlook inspired/employees.svg";
     public const string YapayZeka = "miscellaneous/ai.svg";
     public const string Karsilastir = "dashboards/cards.svg";
+
+    /// <summary>
+    /// Kaynaklar/ikonlar klasöründeki tek renkli çizgi simge (Lucide, ISC lisansı). DevExpress "currentColor"
+    /// tanımadığı için renk çizime yazılır; tema değişince simge yeniden istenmelidir.
+    /// </summary>
+    /// <param name="ad">Uzantısız dosya adı, örn. "trophy".</param>
+    public static SvgImage Cizgi(string ad, Color renk)
+    {
+        using var okuyucu = new StreamReader(Gorseller.Akis($"ikonlar.{ad}.svg"));
+        string svg = okuyucu.ReadToEnd().Replace("#B8AFC8", ColorTranslator.ToHtml(Color.FromArgb(renk.R, renk.G, renk.B)));
+        using var akis = new MemoryStream(Encoding.UTF8.GetBytes(svg));
+        return SvgImage.FromStream(akis);
+    }
 
     /// <summary>Simgeyi getirir; bulunamazsa null döner (buton simgesiz görünür).</summary>
     public static SvgImage? Getir(string yol)

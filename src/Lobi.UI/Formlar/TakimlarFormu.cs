@@ -13,6 +13,7 @@ namespace Lobi.UI.Formlar;
 /// <summary>Takımların oyuna göre gruplanıp rozetleriyle listelendiği ekran.</summary>
 public class TakimlarFormu : ListeFormu
 {
+    private const int RozetBoyutu = 30;
     private const string RozetAlani = "Rozet";
     private const string OyuncuSayisiAlani = "OyuncuSayisi";
     private readonly TakimServisi _servis = new();
@@ -23,13 +24,13 @@ public class TakimlarFormu : ListeFormu
         Gorunum.RowHeight = 40;
         ButonEkle("Profil", Simgeler.Profil, ProfilAc);
 
-        var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Zoom, ShowMenu = false };
+        var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Squeeze, ShowMenu = false };
         Izgara.RepositoryItems.Add(resim);
 
         var rozet = Gorunum.Columns.AddVisible(RozetAlani, " ");
         rozet.UnboundDataType = typeof(Image);
         rozet.ColumnEdit = resim;
-        rozet.Width = 52;
+        rozet.Width = RozetCizici.Genislik(RozetBoyutu) + 14;
         rozet.OptionsColumn.FixedWidth = true;
         rozet.OptionsColumn.AllowSort = DefaultBoolean.False;
         rozet.OptionsFilter.AllowFilter = false;
@@ -49,7 +50,7 @@ public class TakimlarFormu : ListeFormu
             if (!e.IsGetData || e.Row is not Takim takim)
                 return;
             if (e.Column.FieldName == RozetAlani)
-                e.Value = RozetCizici.TakimLogosu(takim);
+                e.Value = RozetCizici.TakimLogosu(takim, RozetBoyutu);
             else if (e.Column.FieldName == OyuncuSayisiAlani)
                 e.Value = takim.Oyuncular.Count;
         };
@@ -57,11 +58,11 @@ public class TakimlarFormu : ListeFormu
 
     protected override void Yukle() => Izgara.DataSource = _servis.Listele();
 
-    /// <summary>Seçili takımın profil sekmesini açar.</summary>
+    /// <summary>Seçili takımın profilini açar.</summary>
     private void ProfilAc()
     {
         if (SeciliKayit<Takim>() is { } secili)
-            TakimProfiliFormu.Ac(MdiParent, secili.Id);
+            TakimProfiliFormu.Ac(ParentForm, secili.Id);
     }
 
     protected override void YeniKayit()

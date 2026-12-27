@@ -15,7 +15,7 @@ namespace Lobi.UI.Formlar;
 /// Uygulama açılınca gelen ana sayfa: özet kartları, üç grafik ve yaklaşan maçlar, son sonuçlar,
 /// son şampiyonlar listeleri. Başka bir ekranda veri değişince kendini yeniler.
 /// </summary>
-public class AnaSayfaFormu : XtraForm, IYenilenebilir
+public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
 {
     private const int Kenar = 18;
     private const int Aralik = 14;
@@ -242,7 +242,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir
         {
             var sutun = gorunum.Columns.AddVisible(alan);
             sutun.ColumnEdit = resim;
-            sutun.Width = RozetBoyutu + 12;
+            sutun.Width = RozetCizici.Genislik(RozetBoyutu) + 12;
             sutun.OptionsColumn.FixedWidth = true;
         }
 
@@ -259,7 +259,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir
         gorunum.DoubleClick += (_, _) =>
         {
             if (gorunum.GetFocusedRow() is ListeSatiri satir)
-                FiksturFormu.Ac(MdiParent, satir.TurnuvaId);
+                FiksturFormu.Ac(ParentForm, satir.TurnuvaId);
         };
 
         // Şampiyon listesinde ikinci rozet olmadığı için sütun genişliği boşa gitmesin.
@@ -343,10 +343,10 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir
 
         VerileriYenile();
         VeriOlaylari.Bildir(this);
-        FiksturFormu.Ac(MdiParent, form.OlusturulanId);
+        FiksturFormu.Ac(ParentForm, form.OlusturulanId);
     }
 
-    private void Ekran<TForm>() where TForm : Form, new() => (MdiParent as AnaForm)?.EkranAc<TForm>();
+    private void Ekran<TForm>() where TForm : Form, new() => (ParentForm as AnaForm)?.EkranAc<TForm>();
 
     private static string Html(string metin) => metin.Replace("<", "&lt;").Replace(">", "&gt;");
 

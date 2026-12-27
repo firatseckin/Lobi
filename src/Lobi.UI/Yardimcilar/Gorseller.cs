@@ -19,7 +19,8 @@ internal static class Gorseller
     /// <summary>128 piksel logo (açılış ekranı için).</summary>
     public static Image KucukLogo => KucukLogoYukleyici.Value;
 
-    private static Stream Akis(string dosya) =>
+    /// <summary>Kaynaklar klasöründen gömülen dosya.</summary>
+    public static Stream Akis(string dosya) =>
         Assembly.GetExecutingAssembly().GetManifestResourceStream("Lobi.UI.Kaynaklar." + dosya)
         ?? throw new InvalidOperationException($"Gömülü kaynak bulunamadı: {dosya}");
 }

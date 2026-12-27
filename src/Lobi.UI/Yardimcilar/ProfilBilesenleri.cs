@@ -26,7 +26,7 @@ internal static class ProfilBilesenleri
     /// Satırları <see cref="ProfilSatiri"/> olan, başlıksız, biçimli metinli bir liste.
     /// Satıra çift tıklanınca <paramref name="ciftTik"/> çalışır.
     /// </summary>
-    public static GridControl Liste(string bosMesaj, int satirYuksekligi, int rozetBoyutu, Action<ProfilSatiri>? ciftTik, int sagGenislik = 130)
+    public static GridControl Liste(string bosMesaj, int satirYuksekligi, int rozetGenisligi, Action<ProfilSatiri>? ciftTik, int sagGenislik = 130)
     {
         var izgara = new GridControl { Dock = DockStyle.Fill };
         var gorunum = new GridView(izgara);
@@ -49,7 +49,7 @@ internal static class ProfilBilesenleri
 
         var rozet = gorunum.Columns.AddVisible(nameof(ProfilSatiri.Rozet));
         rozet.ColumnEdit = resim;
-        rozet.Width = rozetBoyutu + 14;
+        rozet.Width = rozetGenisligi + 14;
         rozet.OptionsColumn.FixedWidth = true;
 
         gorunum.Columns.AddVisible(nameof(ProfilSatiri.Metin)).ColumnEdit = metin;

@@ -84,13 +84,13 @@ public class TurnuvaRaporu : XtraReport
             };
             kutu.Controls.Add(new XRPictureBox
             {
-                ImageSource = new ImageSource(RozetCizici.TakimLogosu(sampiyon, 64)),
+                ImageSource = new ImageSource(RozetCizici.TakimLogosu(sampiyon, 152)), // baskıda keskin kalsın diye 4 kat
                 Sizing = ImageSizeMode.ZoomImage,
-                BoundsF = new RectangleF(12, 8, 38, 38),
+                BoundsF = new RectangleF(12, 8, 58, 38),
                 Borders = BorderSide.None
             });
-            kutu.Controls.Add(Etiket("ŞAMPİYON", 62, 8, 300, 14, Yazi(8, true), Altin));
-            kutu.Controls.Add(Etiket(sampiyon.Ad, 62, 22, Genislik - 80, 26, Yazi(15, true), Koyu));
+            kutu.Controls.Add(Etiket("ŞAMPİYON", 82, 8, 300, 14, Yazi(8, true), Altin));
+            kutu.Controls.Add(Etiket(sampiyon.Ad, 82, 22, Genislik - 100, 26, Yazi(15, true), Koyu));
             bant.Controls.Add(kutu);
             y += 54 + 14;
         }

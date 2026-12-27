@@ -162,7 +162,7 @@ internal static class RaporOgeleri
     {
         var alt = new PageFooterBand { HeightF = 26 };
         alt.Controls.Add(new XRLine { BoundsF = new RectangleF(0, 0, Genislik, 2), ForeColor = Cizgi });
-        alt.Controls.Add(Etiket($"Lobi • E-Spor Turnuva Yönetim Sistemi • {DateTime.Now:dd.MM.yyyy HH:mm}", 0, 6, 500, 16, Yazi(8), Gri));
+        alt.Controls.Add(Etiket($"Lobi • Turnuva Yönetim Sistemi • {DateTime.Now:dd.MM.yyyy HH:mm}", 0, 6, 500, 16, Yazi(8), Gri));
         alt.Controls.Add(new XRPageInfo
         {
             BoundsF = new RectangleF(Genislik - 150, 6, 150, 16),

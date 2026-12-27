@@ -1,114 +1,330 @@
-using Lobi.Business;
+using System.Runtime.InteropServices;
+using DevExpress.LookAndFeel;
+using DevExpress.Skins;
+using DevExpress.Utils;
+using DevExpress.XtraBars;
+using DevExpress.XtraBars.FluentDesignSystem;
+using DevExpress.XtraBars.Navigation;
+using DevExpress.XtraEditors;
 using Lobi.UI.Formlar;
 using Lobi.UI.Yardimcilar;
-using DevExpress.XtraBars;
-using DevExpress.XtraBars.Ribbon;
-using DevExpress.XtraEditors;
 
 namespace Lobi.UI;
 
 /// <summary>
-/// Uygulamanın ana penceresi. Ribbon menüsünden açılan ekranlar,
-/// XtraTabbedMdiManager sayesinde sekmeler halinde gösterilir.
+/// Uygulamanın ana penceresi (Fluent kabuk): solda menü, sağda tek içerik alanı. Aynı anda bir ekran görünür;
+/// açılan ekranlar saklanır, menüden ya da başlıktaki Geri düğmesinden kaldığı yerden sürer.
 /// </summary>
-public partial class AnaForm : RibbonForm
+public partial class AnaForm : FluentDesignForm
 {
+    /// <summary>Menüde yeri olmayan ekranlardan (fikstür, profil) en çok bu kadarı saklanır; fazlasının en eskisi kapanır.</summary>
+    private const int EnCokAyrintiEkrani = 8;
+
+    private readonly Dictionary<AccordionControlElement, (string Simge, Action Ac)> _menu;
+    private readonly List<EkranKaydi> _ekranlar = new(); // en son gösterilen en sonda
+    private readonly List<EkranKaydi> _gecmis = new(); // Geri düğmesinin sırası; bir ekran en çok bir kez
+    private readonly LabelControl _lblBaslik = new() { AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Top };
+    private EkranKaydi? _etkin;
+    private AccordionControlElement? _tiklananOge;
+    private bool _kapaniyor;
+
     public AnaForm()
     {
         InitializeComponent();
-        bsiTarih.Caption = DateTime.Now.ToString("dd MMMM yyyy, dddd");
-        SimgeleriYukle();
         IconOptions.Icon = Gorseller.UygulamaSimgesi;
 
-        // Açılışta ana sayfa gelir; kapatılırsa Ribbon'daki "Ana Sayfa" ile yeniden açılır.
-        Load += (_, _) => EkranAc<AnaSayfaFormu>();
+        _menu = new()
+        {
+            [ogeAnaSayfa] = ("house", EkranAc<AnaSayfaFormu>),
+            [ogeOyunlar] = ("gamepad-2", EkranAc<OyunlarFormu>),
+            [ogeTakimlar] = ("shield", EkranAc<TakimlarFormu>),
+            [ogeOyuncular] = ("user", EkranAc<OyuncularFormu>),
+            [ogeTurnuvalar] = ("trophy", EkranAc<TurnuvalarFormu>),
+            [ogeMaclar] = ("calendar-days", EkranAc<MaclarFormu>),
+            [ogePuanTablosu] = ("list-ordered", EkranAc<PuanTablosuFormu>),
+            [ogeKarsilastir] = ("scale", () => MacOnuFormu.Ac(this)),
+            [ogeAiSpiker] = ("mic", EkranAc<AiSpikerFormu>),
+            [ogeAiTahmin] = ("sparkles", () => MacOnuFormu.Ac(this)),
+            [ogeRaporlar] = ("file-text", EkranAc<RaporlarFormu>),
+            [ogeAyarlar] = ("settings", EkranAc<AyarlarFormu>)
+        };
 
+        MinimumSize = LogicalToDeviceUnits(new Size(1024, 640));
+        solPanel.Width = LogicalToDeviceUnits(216);
+        altMenu.Height = LogicalToDeviceUnits(48);
+        foreach (var oge in _menu.Keys)
+            oge.ImageOptions.SvgImageSize = new Size(18, 18); // satır yüksekliği simgeden hesaplanır
+
+        _lblBaslik.Height = LogicalToDeviceUnits(48);
+        _lblBaslik.Padding = new Padding(8, 0, 0, 0); // ekranların ilk düğmesi de 8 pikselden başlar
+        _lblBaslik.Appearance.Font = Tema.BaslikYazisi(21f);
+        _lblBaslik.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        icerik.Controls.Add(_lblBaslik);
+        icerik.Paint += IcerikCizgisi;
+
+        TemayiUygula();
+        EventHandler temaDegisti = (_, _) => TemayiUygula();
+        UserLookAndFeel.Default.StyleChanged += temaDegisti;
         VeriOlaylari.Degisti += VeriDegisti;
-        FormClosed += (_, _) => VeriOlaylari.Degisti -= VeriDegisti;
+        FormClosed += (_, _) =>
+        {
+            UserLookAndFeel.Default.StyleChanged -= temaDegisti;
+            VeriOlaylari.Degisti -= VeriDegisti;
+        };
+
+        Load += (_, _) => EkranAc<AnaSayfaFormu>();
     }
 
-    /// <summary>Durum çubuğunda veritabanındaki kayıt sayılarını gösterir.</summary>
-    public void VeritabaniDurumunuGoster(VeritabaniOzeti ozet)
-    {
-        bsiDurum.Caption =
-            $"Hazır  •  {ozet.OyunSayisi} oyun, {ozet.TakimSayisi} takım, " +
-            $"{ozet.OyuncuSayisi} oyuncu, {ozet.TurnuvaSayisi} turnuva";
-
-        if (ozet.OrnekVeriEklendi)
-            bsiDurum.Caption += "  •  örnek veri eklendi";
-    }
+    /// <summary>Bir ekranı içerik alanında açar; zaten açıksa ona geçer.</summary>
+    public void EkranAc<TForm>() where TForm : Form, new() => EkranGoster(_ => true, () => new TForm(), out _);
 
     /// <summary>
-    /// Ribbon butonlarına DevExpress'in hazır SVG simgelerini atar.
+    /// Koşula uyan açık ekrana geçer, yoksa yenisini açar. Aynı türden birden çok ekran olabilen
+    /// (her turnuvanın fikstürü, her takımın profili) ya da açılırken bilgi alan ekranlar bunu kullanır.
     /// </summary>
-    private void SimgeleriYukle()
+    /// <param name="yeni">Ekran bu çağrıda açıldıysa true.</param>
+    public TForm EkranGoster<TForm>(Func<TForm, bool> kosul, Func<TForm> olustur, out bool yeni) where TForm : Form
     {
-        SimgeAta(bbiAnaSayfa, "icon builder/actions_home.svg");
-        SimgeAta(bbiOyunlar, "icon builder/electronics_desktopwindows.svg");
-        SimgeAta(bbiTakimlar, "outlook inspired/customers.svg");
-        SimgeAta(bbiOyuncular, "business objects/bo_employee.svg");
-        SimgeAta(bbiTurnuvalar, "outlook inspired/employeequickaward.svg");
-        SimgeAta(bbiMaclar, "icon builder/actions_calendar.svg");
-        SimgeAta(bbiPuanTablosu, "outlook inspired/listnumbers.svg");
-        SimgeAta(bbiAiSpiker, Simgeler.Mikrofon);
-        SimgeAta(bbiAiTahmin, Simgeler.YapayZeka);
-        SimgeAta(bbiKarsilastir, Simgeler.Karsilastir);
-        SimgeAta(bbiRaporlar, Simgeler.Rapor);
-    }
+        var kayit = _ekranlar.FirstOrDefault(k => k.Form is TForm form && kosul(form));
+        yeni = kayit is null;
+        kayit ??= EkranEkle(olustur());
 
-    private static void SimgeAta(BarItem item, string yol) => item.ImageOptions.SvgImage = Simgeler.Getir(yol);
-
-    private void bbiAnaSayfa_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<AnaSayfaFormu>();
-
-    private void bbiOyunlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<OyunlarFormu>();
-
-    private void bbiTakimlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<TakimlarFormu>();
-
-    private void bbiOyuncular_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<OyuncularFormu>();
-
-    private void bbiTurnuvalar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<TurnuvalarFormu>();
-
-    private void bbiMaclar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<MaclarFormu>();
-
-    private void bbiPuanTablosu_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<PuanTablosuFormu>();
-
-    private void bbiAiSpiker_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<AiSpikerFormu>();
-
-    private void bbiRaporlar_ItemClick(object sender, ItemClickEventArgs e) => EkranAc<RaporlarFormu>();
-
-    private void bbiAiTahmin_ItemClick(object sender, ItemClickEventArgs e) => MacOnuFormu.Ac(this);
-
-    private void bbiKarsilastir_ItemClick(object sender, ItemClickEventArgs e) => MacOnuFormu.Ac(this);
-
-    /// <summary>Bir ekranı sekme olarak açar; zaten açıksa ona geçer.</summary>
-    public void EkranAc<TForm>() where TForm : Form, new()
-    {
-        var acik = MdiChildren.OfType<TForm>().FirstOrDefault();
-        if (acik is not null)
+        // Menüden açıldıysa o öğe, menüde yeri olan ekransa kendi öğesi, ayrıntı ekranıysa geldiği yer seçili kalır.
+        kayit.Oge = _tiklananOge ?? VarsayilanOge(kayit.Form) ?? _etkin?.Oge;
+        if (_etkin is not null && _etkin != kayit)
         {
-            acik.Activate();
-            return;
+            _gecmis.Remove(_etkin);
+            _gecmis.Add(_etkin);
         }
 
-        new TForm { MdiParent = this }.Show();
+        Goster(kayit);
+        FazlaEkranlariKapat();
+        return (TForm)kayit.Form;
+    }
+
+    private AccordionControlElement? VarsayilanOge(Form form) => form switch
+    {
+        AnaSayfaFormu => ogeAnaSayfa,
+        OyunlarFormu => ogeOyunlar,
+        TakimlarFormu => ogeTakimlar,
+        OyuncularFormu => ogeOyuncular,
+        TurnuvalarFormu => ogeTurnuvalar,
+        MaclarFormu => ogeMaclar,
+        PuanTablosuFormu => ogePuanTablosu,
+        MacOnuFormu => ogeKarsilastir,
+        AiSpikerFormu => ogeAiSpiker,
+        RaporlarFormu => ogeRaporlar,
+        AyarlarFormu => ogeAyarlar,
+        _ => null
+    };
+
+    private EkranKaydi EkranEkle(Form form)
+    {
+        var kayit = new EkranKaydi(form);
+        form.TopLevel = false;
+        form.FormBorderStyle = FormBorderStyle.None;
+        form.Dock = DockStyle.Fill;
+        form.FormClosed += (_, _) => EkranKapandi(kayit);
+        form.TextChanged += (_, _) => BasligiYaz();
+        _ekranlar.Add(kayit);
+        icerik.Controls.Add(form);
+        return kayit;
+    }
+
+    /// <summary>Ekranı öne getirir, öncekini gizler. Gizliyken veri değiştiyse önce yeniler.</summary>
+    private void Goster(EkranKaydi kayit)
+    {
+        var onceki = _etkin;
+        _etkin = kayit;
+        _gecmis.Remove(kayit);
+        _ekranlar.Remove(kayit);
+        _ekranlar.Add(kayit);
+
+        // Başlığını kendi çizen ekranların kenar boşluğu da kendindedir; ötekilere boşluğu kabuk verir.
+        bool kendiBasligi = kayit.Form is IKendiBasligi;
+        int yan = LogicalToDeviceUnits(kendiBasligi ? 2 : 16);
+        icerik.Padding = new Padding(yan, LogicalToDeviceUnits(8), kendiBasligi ? 0 : yan, kendiBasligi ? 0 : LogicalToDeviceUnits(14));
+        _lblBaslik.Visible = !kendiBasligi;
+        BasligiYaz();
+
+        kayit.Form.Show();
+        kayit.Form.BringToFront(); // Dock.Fill en önde olmalı ki üstteki başlığa yer kalsın
+        KaydirmaCubugunuBoya(kayit.Form);
+        if (onceki is not null && onceki != kayit)
+            onceki.Form.Hide();
+
+        menu.SelectedElement = kayit.Oge == ogeAyarlar ? null : kayit.Oge;
+        altMenu.SelectedElement = kayit.Oge == ogeAyarlar ? ogeAyarlar : null;
+        menu.Invalidate();
+        altMenu.Invalidate();
+        GeriDugmesiniGuncelle();
+        kayit.Form.Select();
+
+        if (kayit.Bayat)
+        {
+            kayit.Bayat = false;
+            Yenile(kayit);
+        }
+    }
+
+    private void BasligiYaz() => _lblBaslik.Text = _etkin?.Form.Text;
+
+    private void EkranKapandi(EkranKaydi kayit)
+    {
+        _ekranlar.Remove(kayit);
+        _gecmis.Remove(kayit);
+        if (_kapaniyor)
+            return;
+
+        if (_etkin == kayit)
+        {
+            _etkin = null;
+            if (_gecmis.LastOrDefault() is { } onceki)
+                Goster(onceki);
+            else
+                EkranAc<AnaSayfaFormu>();
+        }
+
+        GeriDugmesiniGuncelle();
+    }
+
+    private void GeriDugmesiniGuncelle()
+    {
+        var renk = TasarimRenkleri.Secili;
+        bbiGeri.Enabled = _gecmis.Count > 0;
+        bbiGeri.ImageOptions.SvgImage = Simgeler.Cizgi("arrow-left", bbiGeri.Enabled ? renk.Metin : renk.Cizgi);
+    }
+
+    private void FazlaEkranlariKapat()
+    {
+        var ayrintilar = _ekranlar
+            .Where(k => k != _etkin && VarsayilanOge(k.Form) is null && k.Form is not IYarimIs { YarimIsVar: true })
+            .ToList();
+        foreach (var kayit in ayrintilar.Take(ayrintilar.Count - EnCokAyrintiEkrani))
+            kayit.Form.Close();
     }
 
     /// <summary>
-    /// Bir ekranda veri değişince durum çubuğunu ve açık diğer ekranları günceller
-    /// (örn. takım silinince Oyuncular listesi, turnuva silinince onun fikstür sekmesi).
+    /// Bir ekranda veri değişince görünen ekranı hemen, gizli olanları yeniden açıldıklarında yeniler
+    /// (örn. takım silinince Oyuncular listesi, turnuva silinince onun fikstürü).
     /// </summary>
     private void VeriDegisti(object? gonderen, EventArgs e)
     {
+        foreach (var kayit in _ekranlar.Where(k => k.Form != gonderen).ToList())
+        {
+            if (kayit == _etkin)
+                Yenile(kayit);
+            else
+                kayit.Bayat = true;
+        }
+    }
+
+    private void Yenile(EkranKaydi kayit)
+    {
         try
         {
-            VeritabaniDurumunuGoster(VeritabaniServisi.Ozet());
-            foreach (var ekran in MdiChildren.OfType<IYenilenebilir>().Where(f => f != gonderen).ToList())
-                ekran.VerileriYenile();
+            (kayit.Form as IYenilenebilir)?.VerileriYenile();
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(this, "Ekranlar yenilenemedi:\n\n" + ex.Message, "Hata",
+            XtraMessageBox.Show(this, "Ekran yenilenemedi:\n\n" + ex.Message, "Hata",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    /// <summary>
+    /// Ekranlar artık MDI penceresi olmadığı için kapanış soruları (kaydedilmemiş özet, biyografi) burada sorulur.
+    /// Kullanıcı vazgeçerse ilgili ekran görünür kalır ve uygulama kapanmaz.
+    /// </summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        foreach (var kayit in _ekranlar.Where(k => k.Form is IYarimIs { YarimIsVar: true }).ToList())
+        {
+            Goster(kayit);
+            kayit.Form.Close();
+            if (kayit.Form.IsDisposed)
+                continue;
+            e.Cancel = true;
+            return;
+        }
+
+        base.OnFormClosing(e);
+        if (e.Cancel)
+            return;
+
+        _kapaniyor = true;
+        foreach (var kayit in _ekranlar.ToList())
+            kayit.Form.Close();
+    }
+
+    private void menu_ElementClick(object sender, ElementClickEventArgs e)
+    {
+        if (!_menu.TryGetValue(e.Element, out var oge))
+            return;
+
+        _tiklananOge = e.Element;
+        try
+        {
+            Islem.Guvenli(this, oge.Ac);
+        }
+        finally
+        {
+            _tiklananOge = null;
+        }
+    }
+
+    private void bbiGeri_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (_gecmis.LastOrDefault() is { } onceki)
+            Goster(onceki);
+    }
+
+    private void menu_CustomDrawElement(object sender, CustomDrawElementEventArgs e) =>
+        MenuCizici.Ciz(e, _etkin?.Oge == e.Element, DeviceDpi / 96f);
+
+    private void TemayiUygula()
+    {
+        var renk = TasarimRenkleri.Secili;
+        foreach (var (oge, (simge, _)) in _menu)
+            oge.ImageOptions.SvgImage = Simgeler.Cizgi(simge, renk.Metin2);
+        GeriDugmesiniGuncelle();
+        bsiAltBaslik.ItemAppearance.Normal.ForeColor = renk.Metin2;
+        var zemin = CommonSkins.GetSkin(UserLookAndFeel.Default).Colors.GetColor(CommonColors.Control);
+        solPanel.BackColor = menu.BackColor = altMenu.BackColor = zemin;
+        if (_etkin is not null)
+            KaydirmaCubugunuBoya(_etkin.Form);
+        menu.Invalidate();
+        altMenu.Invalidate();
+        icerik.Invalidate();
+    }
+
+    /// <summary>İçerik alanının sol ve üst kenarındaki ince çizgi, sol üst köşesi yuvarlak.</summary>
+    private void IcerikCizgisi(object? sender, PaintEventArgs e)
+    {
+        int kose = LogicalToDeviceUnits(12);
+        var alan = new RectangleF(0.5f, 0.5f, icerik.Width + 2 * kose, icerik.Height + 2 * kose);
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var yol = CizimKontrolu.Yuvarlak(alan, kose);
+        using var kalem = new Pen(TasarimRenkleri.Secili.Cizgi);
+        e.Graphics.DrawPath(kalem, yol);
+    }
+
+    /// <summary>
+    /// Kendi kayan ekranlar (ana sayfa, profiller) Windows'un kaydırma çubuğunu kullanır; koyu temada o da koyu olsun.
+    /// </summary>
+    private static void KaydirmaCubugunuBoya(Form form) =>
+        _ = SetWindowTheme(form.Handle, Tema.KoyuMu ? "DarkMode_Explorer" : "Explorer", null);
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr pencere, string uygulama, string? kimlikler);
+
+    /// <summary>Açık bir ekran, menüde ona ait seçili öğe ve gizliyken verisinin eskiyip eskimediği.</summary>
+    private sealed class EkranKaydi(Form form)
+    {
+        public Form Form { get; } = form;
+
+        public AccordionControlElement? Oge { get; set; }
+
+        public bool Bayat { get; set; }
     }
 }

@@ -36,7 +36,7 @@ public class PuanTablosuIzgarasi : GridControl
         RepositoryItems.Add(resim);
 
         Sutun(nameof(Satir.Sira), "#", "Sıra", 36);
-        var rozet = Sutun(nameof(Satir.Rozet), " ", null, rozetBoyutu + 14);
+        var rozet = Sutun(nameof(Satir.Rozet), " ", null, RozetCizici.Genislik(rozetBoyutu) + 14);
         rozet.ColumnEdit = resim;
         var takim = _gorunum.Columns.AddVisible(nameof(Satir.Takim), "Takım");
         takim.MinWidth = 120;
@@ -46,7 +46,7 @@ public class PuanTablosuIzgarasi : GridControl
         Sutun(nameof(Satir.M), "M", "Mağlubiyet");
         Sutun(nameof(Satir.A), "A", "Aldığı harita / raunt");
         Sutun(nameof(Satir.Y), "Y", "Verdiği harita / raunt");
-        Sutun(nameof(Satir.Av), "Av", "Averaj (A - Y)");
+        Sutun(nameof(Satir.Av), "Av", "Averaj (A - Y)", 46);
         var puan = Sutun(nameof(Satir.P), "P", "Puan", 44);
         puan.AppearanceCell.Font = new Font("Segoe UI Semibold", 10f);
 

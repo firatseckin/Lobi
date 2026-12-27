@@ -164,12 +164,13 @@ public static class ElemeAgaciCizici
 
     private static void TakimSatiriCiz(Graphics g, Rectangle satir, Takim takim, int? skor, bool oynandi, bool kazandi, AgacRenkleri renk)
     {
-        var rozet = RozetCizici.TakimLogosu(takim, RozetBoyutu);
-        g.DrawImage(rozet, satir.X + 8, satir.Y + (satir.Height - RozetBoyutu) / 2, RozetBoyutu, RozetBoyutu);
+        int rozetGenisligi = RozetCizici.Genislik(RozetBoyutu);
+        RozetCizici.TakimCiz(g, takim, new RectangleF(satir.X + 8, satir.Y + (satir.Height - RozetBoyutu) / 2f, rozetGenisligi, RozetBoyutu));
+        int yaziX = satir.X + 8 + rozetGenisligi + 6;
 
         bool kaybetti = oynandi && !kazandi;
         using var firca = new SolidBrush(kaybetti ? renk.SolukYazi : renk.Yazi);
-        var yaziAlani = new RectangleF(satir.X + 38, satir.Y, satir.Width - 38 - 44, satir.Height);
+        var yaziAlani = new RectangleF(yaziX, satir.Y, satir.Right - 44 - yaziX, satir.Height);
         using var bicim = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
         g.DrawString(takim.Ad, kazandi ? KazananYazisi : TakimYazisi, firca, yaziAlani, bicim);
 
@@ -213,10 +214,11 @@ public static class ElemeAgaciCizici
         using var altin = new SolidBrush(renk.Altin);
         using var yazi = new SolidBrush(renk.Yazi);
         g.DrawString("ŞAMPİYON", SampiyonEtiketi, altin, alan.X + 14, alan.Y + 10);
-        var rozet = RozetCizici.TakimLogosu(sampiyon, 34);
-        g.DrawImage(rozet, alan.X + 14, alan.Y + 34, 34, 34);
+        int rozetGenisligi = RozetCizici.Genislik(34);
+        RozetCizici.TakimCiz(g, sampiyon, new RectangleF(alan.X + 14, alan.Y + 34, rozetGenisligi, 34));
+        int yaziX = alan.X + 14 + rozetGenisligi + 8;
         using var bicim = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord };
-        g.DrawString(sampiyon.Ad, SampiyonYazisi, yazi, new RectangleF(alan.X + 56, alan.Y + 30, alan.Width - 64, 42), bicim);
+        g.DrawString(sampiyon.Ad, SampiyonYazisi, yazi, new RectangleF(yaziX, alan.Y + 30, alan.Right - 8 - yaziX, 42), bicim);
     }
 
     private static GraphicsPath YuvarlakKose(Rectangle r, int yaricap)

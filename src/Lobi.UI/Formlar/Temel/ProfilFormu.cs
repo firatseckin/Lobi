@@ -10,7 +10,7 @@ namespace Lobi.UI.Formlar;
 /// Takım ve oyuncu profili ekranlarının ortak atası: üstte avatar, başlık ve düğmeler, altında dört özet kartı,
 /// onun altında türeyen formun eklediği grup satırları. Yerleşim pencere genişliğine göre yapılır.
 /// </summary>
-public abstract class ProfilFormu : XtraForm, IYenilenebilir
+public abstract class ProfilFormu : XtraForm, IYenilenebilir, IKendiBasligi
 {
     protected const int AvatarBoyutu = 84;
     private const int Kenar = 18;
@@ -88,7 +88,7 @@ public abstract class ProfilFormu : XtraForm, IYenilenebilir
             Controls.Add(kontrol);
     }
 
-    /// <summary>Profili gösterilen kayıt silinmişse sekmeyi kapatır.</summary>
+    /// <summary>Profili gösterilen kayıt silinmişse ekranı kapatır.</summary>
     protected void KayitYoksaKapat(Action yukle)
     {
         try
@@ -113,7 +113,7 @@ public abstract class ProfilFormu : XtraForm, IYenilenebilir
             int w = Math.Max(EnAzGenislik, ClientSize.Width) - 2 * Kenar;
 
             Avatar.Location = new Point(x0, y);
-            int metinX = x0 + AvatarBoyutu + 16;
+            int metinX = x0 + Avatar.Width + 16;
             LblBaslik.Location = new Point(metinX, y - 2);
             LblAlt.Location = new Point(metinX + 2, LblBaslik.Bottom + 2);
             int baslikAlti = LblAlt.Bottom;

@@ -97,6 +97,6 @@ public class MaclarFormu : ListeFormu
     private void FiksturuAc()
     {
         if (SeciliKayit<Mac>() is { } mac)
-            FiksturFormu.Ac(MdiParent, mac.TurnuvaId);
+            FiksturFormu.Ac(ParentForm, mac.TurnuvaId);
     }
 }

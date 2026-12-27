@@ -1,80 +1,100 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Drawing.Text;
 using System.IO;
 using Lobi.Entities;
 
 namespace Lobi.UI.Yardimcilar;
 
 /// <summary>
-/// Takım logoları: kullanıcı logo yüklediyse o, yüklemediyse kısaltma ve renkten çizilen yuvarlak rozet.
-/// Aynı rozet tekrar tekrar çizilmesin diye sonuçlar önbellekte tutulur.
+/// Takım plakaları: kullanıcı logo yüklediyse o, yüklemediyse takım renginde dikdörtgen üstünde kısaltma.
+/// Boy hep yüksekliktir; genişlik <see cref="Genislik"/> ile 46:30 oranından çıkar. Logolar da aynı ölçüdeki
+/// saydam alana sığdırılır, böylece listelerde sütunlar hizalı kalır. Resimler önbellekte tutulur.
 /// </summary>
 internal static class RozetCizici
 {
+    private const float Oran = 46f / 30f;
+    private const float KoseOrani = 4f / 30f;
+    private const float YaziOrani = 18f / 30f;
+
     private static readonly Dictionary<string, Image> Onbellek = new();
 
-    public static Image TakimLogosu(Takim takim, int boyut = 64)
+    /// <summary>Verilen yükseklikteki plakanın genişliği.</summary>
+    public static int Genislik(int yukseklik) => (int)Math.Round(yukseklik * Oran);
+
+    /// <summary>Takımın logosu ya da plakası, <see cref="Genislik"/> × <paramref name="yukseklik"/> piksel.</summary>
+    public static Image TakimLogosu(Takim takim, int yukseklik = 28)
     {
-        if (takim.Logo is { Length: > 0 } logo)
-        {
-            var anahtar = $"logo|{takim.Id}|{logo.Length}|{boyut}";
-            if (!Onbellek.TryGetValue(anahtar, out var resim))
-            {
-                using var kaynak = ResimYardimcisi.ResimOlarak(logo)!;
-                resim = Olcekle(kaynak, boyut);
-                Onbellek[anahtar] = resim;
-            }
+        if (takim.Logo is not { Length: > 0 } logo)
+            return Plaka(takim.Kisaltma, takim.RozetRengi, yukseklik);
 
-            return resim;
-        }
-
-        return Ciz(takim.Kisaltma, takim.RozetRengi, boyut);
+        return OnbellektenAl($"logo|{takim.Id}|{logo.Length}|{yukseklik}", Genislik(yukseklik), yukseklik,
+            (g, alan) => LogoCiz(g, logo, alan));
     }
 
-    public static Image Ciz(string kisaltma, string renkKodu, int boyut = 64)
+    /// <summary>Kısaltma plakası resmi.</summary>
+    public static Image Plaka(string kisaltma, string renkKodu, int yukseklik = 28) =>
+        OnbellektenAl($"plaka|{kisaltma}|{renkKodu}|{yukseklik}|{Tema.KoyuMu}", Genislik(yukseklik), yukseklik,
+            (g, alan) => PlakaCiz(g, alan, kisaltma, renkKodu));
+
+    /// <summary>Oyuncunun baş harfleri, takım renginde kare karo.</summary>
+    public static Image OyuncuKarosu(string basHarfler, string renkKodu, int boyut = 32) =>
+        OnbellektenAl($"karo|{basHarfler}|{renkKodu}|{boyut}|{Tema.KoyuMu}", boyut, boyut,
+            (g, alan) => PlakaCiz(g, alan, basHarfler, renkKodu));
+
+    /// <summary>
+    /// Takımı doğrudan çizer (logo ya da plaka). Resimden farklı olarak ölçeklenen çizimlerde (eleme ağacı, PDF) keskin kalır.
+    /// </summary>
+    public static void TakimCiz(Graphics g, Takim takim, RectangleF alan)
     {
-        var anahtar = $"rozet|{kisaltma}|{renkKodu}|{boyut}";
+        if (takim.Logo is { Length: > 0 } logo)
+            LogoCiz(g, logo, alan);
+        else
+            PlakaCiz(g, alan, takim.Kisaltma, takim.RozetRengi);
+    }
+
+    /// <summary>Plakayı verilen alana çizer; yazı sığmazsa küçülür. Yazı rengi WCAG kontrastına göre seçilir.</summary>
+    public static void PlakaCiz(Graphics g, RectangleF alan, string metin, string renkKodu)
+    {
+        var renk = CizimKontrolu.Renk(renkKodu, TasarimRenkleri.Koyu.Yuzey2);
+        var durum = g.Save();
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+        float kose = Math.Max(2f, alan.Height * KoseOrani);
+        using (var yol = CizimKontrolu.Yuvarlak(alan, kose))
+        using (var zemin = new SolidBrush(renk))
+            g.FillPath(zemin, yol);
+
+        using (var ic = CizimKontrolu.Yuvarlak(RectangleF.Inflate(alan, -0.5f, -0.5f), kose - 0.5f))
+        using (var kalem = new Pen(TasarimRenkleri.Secili.KodCizgi))
+            g.DrawPath(kalem, ic);
+
+        float pay = alan.Height * 0.12f;
+        SkorYazisi.Ciz(g, metin, RectangleF.Inflate(alan, -pay, 0), alan.Height * YaziOrani, TakimRengi.UstundekiYazi(renk));
+        g.Restore(durum);
+    }
+
+    private static void LogoCiz(Graphics g, byte[] logo, RectangleF alan)
+    {
+        using var kaynak = ResimYardimcisi.ResimOlarak(logo)!;
+        float oran = Math.Min(alan.Width / kaynak.Width, alan.Height / kaynak.Height);
+        float w = kaynak.Width * oran, h = kaynak.Height * oran;
+        var eski = g.InterpolationMode;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.DrawImage(kaynak, alan.X + (alan.Width - w) / 2, alan.Y + (alan.Height - h) / 2, w, h);
+        g.InterpolationMode = eski;
+    }
+
+    private static Image OnbellektenAl(string anahtar, int genislik, int yukseklik, Action<Graphics, RectangleF> ciz)
+    {
         if (Onbellek.TryGetValue(anahtar, out var hazir))
             return hazir;
 
-        var renk = ColorTranslator.FromHtml(renkKodu);
-        var bmp = new Bitmap(boyut, boyut, PixelFormat.Format32bppArgb);
+        var bmp = new Bitmap(genislik, yukseklik, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-
-            using var zemin = new SolidBrush(renk);
-            g.FillEllipse(zemin, 1, 1, boyut - 3, boyut - 3);
-
-            // Açık renkli rozette koyu, koyu renkli rozette beyaz yazı.
-            double parlaklik = 0.299 * renk.R + 0.587 * renk.G + 0.114 * renk.B;
-            using var yazi = new SolidBrush(parlaklik > 160 ? Color.FromArgb(30, 30, 30) : Color.White);
-
-            float punto = kisaltma.Length switch
-            {
-                <= 2 => boyut * 0.38f,
-                3 => boyut * 0.30f,
-                _ => boyut * 0.23f
-            };
-            using var font = new Font("Segoe UI", punto, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var bicim = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString(kisaltma, font, yazi, new RectangleF(0, 1, boyut, boyut), bicim);
-        }
+            ciz(g, new RectangleF(0, 0, genislik, yukseklik));
 
         Onbellek[anahtar] = bmp;
-        return bmp;
-    }
-
-    private static Image Olcekle(Image kaynak, int boyut)
-    {
-        var bmp = new Bitmap(boyut, boyut, PixelFormat.Format32bppArgb);
-        using var g = Graphics.FromImage(bmp);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        double oran = Math.Min((double)boyut / kaynak.Width, (double)boyut / kaynak.Height);
-        int w = (int)(kaynak.Width * oran), h = (int)(kaynak.Height * oran);
-        g.DrawImage(kaynak, (boyut - w) / 2, (boyut - h) / 2, w, h);
         return bmp;
     }
 }

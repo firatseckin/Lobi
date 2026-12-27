@@ -20,7 +20,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>Kaynaklar\lobi.ico</ApplicationIcon>
     <Product>Lobi</Product>
-    <AssemblyTitle>Lobi - E-Spor Turnuva Yönetim Sistemi</AssemblyTitle>
+    <AssemblyTitle>Lobi - Turnuva Yönetim Sistemi</AssemblyTitle>
     <Authors>Fırat Seçkin</Authors>
     <Company>Fırat Seçkin</Company>
     <Copyright>© 2026 Fırat Seçkin</Copyright>
@@ -28,7 +28,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Kaynaklar\*.png;Kaynaklar\*.ico" LogicalName="Lobi.UI.Kaynaklar.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Kaynaklar\*.png;Kaynaklar\*.ico;Kaynaklar\*.ttf;Kaynaklar\*.txt" LogicalName="Lobi.UI.Kaynaklar.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Kaynaklar\ikonlar\*" LogicalName="Lobi.UI.Kaynaklar.ikonlar.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

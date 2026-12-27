@@ -28,274 +28,264 @@ partial class AnaForm
     /// </summary>
     private void InitializeComponent()
     {
-        components = new System.ComponentModel.Container();
-        ribbon = new DevExpress.XtraBars.Ribbon.RibbonControl();
-        bbiAnaSayfa = new DevExpress.XtraBars.BarButtonItem();
-        bbiOyunlar = new DevExpress.XtraBars.BarButtonItem();
-        bbiTakimlar = new DevExpress.XtraBars.BarButtonItem();
-        bbiOyuncular = new DevExpress.XtraBars.BarButtonItem();
-        bbiTurnuvalar = new DevExpress.XtraBars.BarButtonItem();
-        bbiMaclar = new DevExpress.XtraBars.BarButtonItem();
-        bbiPuanTablosu = new DevExpress.XtraBars.BarButtonItem();
-        bbiAiSpiker = new DevExpress.XtraBars.BarButtonItem();
-        bbiAiTahmin = new DevExpress.XtraBars.BarButtonItem();
-        bbiKarsilastir = new DevExpress.XtraBars.BarButtonItem();
-        bbiRaporlar = new DevExpress.XtraBars.BarButtonItem();
-        skinDropDownButtonItem = new DevExpress.XtraBars.SkinDropDownButtonItem();
-        skinPaletteDropDownButtonItem = new DevExpress.XtraBars.SkinPaletteDropDownButtonItem();
-        bsiDurum = new DevExpress.XtraBars.BarStaticItem();
-        bsiTarih = new DevExpress.XtraBars.BarStaticItem();
-        rpYonetim = new DevExpress.XtraBars.Ribbon.RibbonPage();
-        rpgGenel = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-        rpgKayitlar = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-        rpgTurnuva = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-        rpgYapayZeka = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-        rpgRaporlar = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-        rpGorunum = new DevExpress.XtraBars.Ribbon.RibbonPage();
-        rpgTema = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
-        ribbonStatusBar = new DevExpress.XtraBars.Ribbon.RibbonStatusBar();
-        mdiManager = new DevExpress.XtraTabbedMdi.XtraTabbedMdiManager(components);
-        ((System.ComponentModel.ISupportInitialize)ribbon).BeginInit();
-        ((System.ComponentModel.ISupportInitialize)mdiManager).BeginInit();
+        icerik = new DevExpress.XtraBars.FluentDesignSystem.FluentDesignFormContainer();
+        solPanel = new Panel();
+        altMenu = new DevExpress.XtraBars.Navigation.AccordionControl();
+        menu = new DevExpress.XtraBars.Navigation.AccordionControl();
+        ogeAnaSayfa = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        grpKayitlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeOyunlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeTakimlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeOyuncular = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        grpTurnuva = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeTurnuvalar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeMaclar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogePuanTablosu = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeKarsilastir = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        grpYapayZeka = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeAiSpiker = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeAiTahmin = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        grpRaporlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeRaporlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeAyarlar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        baslikCubugu = new DevExpress.XtraBars.FluentDesignSystem.FluentDesignFormControl();
+        bbiGeri = new DevExpress.XtraBars.BarButtonItem();
+        bsiAd = new DevExpress.XtraBars.BarStaticItem();
+        bsiAltBaslik = new DevExpress.XtraBars.BarStaticItem();
+        solPanel.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)altMenu).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)menu).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)baslikCubugu).BeginInit();
         SuspendLayout();
         // 
-        // ribbon
+        // icerik
         // 
-        ribbon.ExpandCollapseItem.Id = 0;
-        ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, bbiAnaSayfa, bbiOyunlar, bbiTakimlar, bbiOyuncular, bbiTurnuvalar, bbiMaclar, bbiPuanTablosu, bbiAiSpiker, bbiAiTahmin, bbiKarsilastir, bbiRaporlar, skinDropDownButtonItem, skinPaletteDropDownButtonItem, bsiDurum, bsiTarih });
-        ribbon.Location = new Point(0, 0);
-        ribbon.MaxItemId = 16;
-        ribbon.Name = "ribbon";
-        ribbon.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] { rpYonetim, rpGorunum });
-        ribbon.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonControlStyle.Office2019;
-        ribbon.ShowApplicationButton = DevExpress.Utils.DefaultBoolean.False;
-        ribbon.Size = new Size(1280, 158);
-        ribbon.StatusBar = ribbonStatusBar;
-        ribbon.ToolbarLocation = DevExpress.XtraBars.Ribbon.RibbonQuickAccessToolbarLocation.Hidden;
+        icerik.Dock = DockStyle.Fill;
+        icerik.Location = new Point(216, 36);
+        icerik.Name = "icerik";
+        icerik.Size = new Size(1064, 724);
+        icerik.TabIndex = 0;
         // 
-        // bbiAnaSayfa
+        // solPanel
         // 
-        bbiAnaSayfa.Caption = "Ana Sayfa";
-        bbiAnaSayfa.Id = 13;
-        bbiAnaSayfa.Name = "bbiAnaSayfa";
-        bbiAnaSayfa.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiAnaSayfa.ItemClick += bbiAnaSayfa_ItemClick;
+        solPanel.Controls.Add(menu);
+        solPanel.Controls.Add(altMenu);
+        solPanel.Dock = DockStyle.Left;
+        solPanel.Location = new Point(0, 36);
+        solPanel.Name = "solPanel";
+        solPanel.Size = new Size(216, 724);
+        solPanel.TabIndex = 1;
         // 
-        // bbiOyunlar
+        // altMenu
         // 
-        bbiOyunlar.Caption = "Oyunlar";
-        bbiOyunlar.Id = 1;
-        bbiOyunlar.Name = "bbiOyunlar";
-        bbiOyunlar.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiOyunlar.ItemClick += bbiOyunlar_ItemClick;
+        altMenu.AllowItemSelection = true;
+        altMenu.Dock = DockStyle.Bottom;
+        altMenu.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeAyarlar });
+        altMenu.Location = new Point(0, 680);
+        altMenu.Name = "altMenu";
+        altMenu.OptionsMinimizing.AllowMinimizeMode = DevExpress.Utils.DefaultBoolean.False;
+        altMenu.ScrollBarMode = DevExpress.XtraBars.Navigation.ScrollBarMode.Hidden;
+        altMenu.ShowFilterControl = DevExpress.XtraBars.Navigation.ShowFilterControl.Never;
+        altMenu.Size = new Size(216, 44);
+        altMenu.TabIndex = 1;
+        altMenu.ViewType = DevExpress.XtraBars.Navigation.AccordionControlViewType.HamburgerMenu;
+        altMenu.CustomDrawElement += menu_CustomDrawElement;
+        altMenu.ElementClick += menu_ElementClick;
         // 
-        // bbiTakimlar
+        // menu
         // 
-        bbiTakimlar.Caption = "Takımlar";
-        bbiTakimlar.Id = 2;
-        bbiTakimlar.Name = "bbiTakimlar";
-        bbiTakimlar.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiTakimlar.ItemClick += bbiTakimlar_ItemClick;
+        menu.AllowItemSelection = true;
+        menu.Dock = DockStyle.Fill;
+        menu.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeAnaSayfa, grpKayitlar, grpTurnuva, grpYapayZeka, grpRaporlar });
+        menu.ExpandElementMode = DevExpress.XtraBars.Navigation.ExpandElementMode.Multiple;
+        menu.ExpandGroupOnHeaderClick = false;
+        menu.Location = new Point(0, 0);
+        menu.Name = "menu";
+        menu.OptionsMinimizing.AllowMinimizeMode = DevExpress.Utils.DefaultBoolean.False;
+        menu.ScrollBarMode = DevExpress.XtraBars.Navigation.ScrollBarMode.Touch;
+        menu.ShowFilterControl = DevExpress.XtraBars.Navigation.ShowFilterControl.Never;
+        menu.ShowGroupExpandButtons = false;
+        menu.Size = new Size(216, 680);
+        menu.TabIndex = 0;
+        menu.ViewType = DevExpress.XtraBars.Navigation.AccordionControlViewType.HamburgerMenu;
+        menu.CustomDrawElement += menu_CustomDrawElement;
+        menu.ElementClick += menu_ElementClick;
         // 
-        // bbiOyuncular
+        // ogeAnaSayfa
         // 
-        bbiOyuncular.Caption = "Oyuncular";
-        bbiOyuncular.Id = 3;
-        bbiOyuncular.Name = "bbiOyuncular";
-        bbiOyuncular.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiOyuncular.ItemClick += bbiOyuncular_ItemClick;
+        ogeAnaSayfa.Name = "ogeAnaSayfa";
+        ogeAnaSayfa.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeAnaSayfa.Text = "Ana Sayfa";
         // 
-        // bbiTurnuvalar
+        // grpKayitlar
         // 
-        bbiTurnuvalar.Caption = "Turnuvalar";
-        bbiTurnuvalar.Id = 4;
-        bbiTurnuvalar.Name = "bbiTurnuvalar";
-        bbiTurnuvalar.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiTurnuvalar.ItemClick += bbiTurnuvalar_ItemClick;
+        grpKayitlar.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeOyunlar, ogeTakimlar, ogeOyuncular });
+        grpKayitlar.Expanded = true;
+        grpKayitlar.Name = "grpKayitlar";
+        grpKayitlar.Text = "Kayıtlar";
         // 
-        // bbiMaclar
+        // ogeOyunlar
         // 
-        bbiMaclar.Caption = "Maçlar";
-        bbiMaclar.Id = 5;
-        bbiMaclar.Name = "bbiMaclar";
-        bbiMaclar.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiMaclar.ItemClick += bbiMaclar_ItemClick;
+        ogeOyunlar.Name = "ogeOyunlar";
+        ogeOyunlar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeOyunlar.Text = "Oyunlar";
         // 
-        // bbiPuanTablosu
+        // ogeTakimlar
         // 
-        bbiPuanTablosu.Caption = "Puan Tablosu";
-        bbiPuanTablosu.Id = 6;
-        bbiPuanTablosu.Name = "bbiPuanTablosu";
-        bbiPuanTablosu.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiPuanTablosu.ItemClick += bbiPuanTablosu_ItemClick;
+        ogeTakimlar.Name = "ogeTakimlar";
+        ogeTakimlar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeTakimlar.Text = "Takımlar";
         // 
-        // bbiAiSpiker
+        // ogeOyuncular
         // 
-        bbiAiSpiker.Caption = "AI Spiker";
-        bbiAiSpiker.Id = 7;
-        bbiAiSpiker.Name = "bbiAiSpiker";
-        bbiAiSpiker.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiAiSpiker.ItemClick += bbiAiSpiker_ItemClick;
+        ogeOyuncular.Name = "ogeOyuncular";
+        ogeOyuncular.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeOyuncular.Text = "Oyuncular";
         // 
-        // bbiAiTahmin
+        // grpTurnuva
         // 
-        bbiAiTahmin.Caption = "AI Tahmin";
-        bbiAiTahmin.Id = 14;
-        bbiAiTahmin.Name = "bbiAiTahmin";
-        bbiAiTahmin.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiAiTahmin.ItemClick += bbiAiTahmin_ItemClick;
+        grpTurnuva.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeTurnuvalar, ogeMaclar, ogePuanTablosu, ogeKarsilastir });
+        grpTurnuva.Expanded = true;
+        grpTurnuva.Name = "grpTurnuva";
+        grpTurnuva.Text = "Turnuva";
         // 
-        // bbiKarsilastir
+        // ogeTurnuvalar
         // 
-        bbiKarsilastir.Caption = "Karşılaştır";
-        bbiKarsilastir.Id = 15;
-        bbiKarsilastir.Name = "bbiKarsilastir";
-        bbiKarsilastir.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiKarsilastir.ItemClick += bbiKarsilastir_ItemClick;
+        ogeTurnuvalar.Name = "ogeTurnuvalar";
+        ogeTurnuvalar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeTurnuvalar.Text = "Turnuvalar";
         // 
-        // bbiRaporlar
+        // ogeMaclar
         // 
-        bbiRaporlar.Caption = "Raporlar";
-        bbiRaporlar.Id = 8;
-        bbiRaporlar.Name = "bbiRaporlar";
-        bbiRaporlar.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
-        bbiRaporlar.ItemClick += bbiRaporlar_ItemClick;
+        ogeMaclar.Name = "ogeMaclar";
+        ogeMaclar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeMaclar.Text = "Maçlar";
         // 
-        // skinDropDownButtonItem
+        // ogePuanTablosu
         // 
-        skinDropDownButtonItem.Id = 9;
-        skinDropDownButtonItem.Name = "skinDropDownButtonItem";
+        ogePuanTablosu.Name = "ogePuanTablosu";
+        ogePuanTablosu.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogePuanTablosu.Text = "Puan Tablosu";
         // 
-        // skinPaletteDropDownButtonItem
+        // ogeKarsilastir
         // 
-        skinPaletteDropDownButtonItem.Id = 10;
-        skinPaletteDropDownButtonItem.Name = "skinPaletteDropDownButtonItem";
+        ogeKarsilastir.Name = "ogeKarsilastir";
+        ogeKarsilastir.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeKarsilastir.Text = "Karşılaştır";
         // 
-        // bsiDurum
+        // grpYapayZeka
         // 
-        bsiDurum.Caption = "Hazır";
-        bsiDurum.Id = 11;
-        bsiDurum.Name = "bsiDurum";
+        grpYapayZeka.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeAiSpiker, ogeAiTahmin });
+        grpYapayZeka.Expanded = true;
+        grpYapayZeka.Name = "grpYapayZeka";
+        grpYapayZeka.Text = "Yapay Zekâ";
         // 
-        // bsiTarih
+        // ogeAiSpiker
         // 
-        bsiTarih.Alignment = DevExpress.XtraBars.BarItemLinkAlignment.Right;
-        bsiTarih.Id = 12;
-        bsiTarih.Name = "bsiTarih";
+        ogeAiSpiker.Name = "ogeAiSpiker";
+        ogeAiSpiker.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeAiSpiker.Text = "AI Spiker";
         // 
-        // rpYonetim
+        // ogeAiTahmin
         // 
-        rpYonetim.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] { rpgGenel, rpgKayitlar, rpgTurnuva, rpgYapayZeka, rpgRaporlar });
-        rpYonetim.Name = "rpYonetim";
-        rpYonetim.Text = "Yönetim";
+        ogeAiTahmin.Name = "ogeAiTahmin";
+        ogeAiTahmin.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeAiTahmin.Text = "AI Tahmin";
         // 
-        // rpgGenel
+        // grpRaporlar
         // 
-        rpgGenel.ItemLinks.Add(bbiAnaSayfa);
-        rpgGenel.Name = "rpgGenel";
-        rpgGenel.Text = "Genel";
+        grpRaporlar.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeRaporlar });
+        grpRaporlar.Expanded = true;
+        grpRaporlar.Name = "grpRaporlar";
+        grpRaporlar.Text = "Raporlar";
         // 
-        // rpgKayitlar
+        // ogeRaporlar
         // 
-        rpgKayitlar.ItemLinks.Add(bbiOyunlar);
-        rpgKayitlar.ItemLinks.Add(bbiTakimlar);
-        rpgKayitlar.ItemLinks.Add(bbiOyuncular);
-        rpgKayitlar.Name = "rpgKayitlar";
-        rpgKayitlar.Text = "Kayıtlar";
+        ogeRaporlar.Name = "ogeRaporlar";
+        ogeRaporlar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeRaporlar.Text = "Raporlar";
         // 
-        // rpgTurnuva
+        // ogeAyarlar
         // 
-        rpgTurnuva.ItemLinks.Add(bbiTurnuvalar);
-        rpgTurnuva.ItemLinks.Add(bbiMaclar);
-        rpgTurnuva.ItemLinks.Add(bbiPuanTablosu);
-        rpgTurnuva.ItemLinks.Add(bbiKarsilastir);
-        rpgTurnuva.Name = "rpgTurnuva";
-        rpgTurnuva.Text = "Turnuva";
+        ogeAyarlar.Name = "ogeAyarlar";
+        ogeAyarlar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeAyarlar.Text = "Ayarlar";
         // 
-        // rpgYapayZeka
+        // baslikCubugu
         // 
-        rpgYapayZeka.ItemLinks.Add(bbiAiSpiker);
-        rpgYapayZeka.ItemLinks.Add(bbiAiTahmin);
-        rpgYapayZeka.Name = "rpgYapayZeka";
-        rpgYapayZeka.Text = "Yapay Zekâ";
+        baslikCubugu.FluentDesignForm = this;
+        baslikCubugu.Items.AddRange(new DevExpress.XtraBars.BarItem[] { bbiGeri, bsiAd, bsiAltBaslik });
+        baslikCubugu.Location = new Point(0, 0);
+        baslikCubugu.Name = "baslikCubugu";
+        baslikCubugu.Size = new Size(1280, 36);
+        baslikCubugu.TabIndex = 2;
+        baslikCubugu.TabStop = false;
+        baslikCubugu.TitleItemLinks.Add(bbiGeri);
+        baslikCubugu.TitleItemLinks.Add(bsiAd);
+        baslikCubugu.TitleItemLinks.Add(bsiAltBaslik);
         // 
-        // rpgRaporlar
+        // bsiAd
         // 
-        rpgRaporlar.ItemLinks.Add(bbiRaporlar);
-        rpgRaporlar.Name = "rpgRaporlar";
-        rpgRaporlar.Text = "Raporlar";
+        bsiAd.Caption = "Lobi";
+        bsiAd.Name = "bsiAd";
         // 
-        // rpGorunum
+        // bsiAltBaslik
         // 
-        rpGorunum.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] { rpgTema });
-        rpGorunum.Name = "rpGorunum";
-        rpGorunum.Text = "Görünüm";
+        bsiAltBaslik.Caption = "Turnuva Yönetim Sistemi";
+        bsiAltBaslik.Name = "bsiAltBaslik";
         // 
-        // rpgTema
+        // bbiGeri
         // 
-        rpgTema.ItemLinks.Add(skinDropDownButtonItem);
-        rpgTema.ItemLinks.Add(skinPaletteDropDownButtonItem);
-        rpgTema.Name = "rpgTema";
-        rpgTema.Text = "Tema";
-        // 
-        // ribbonStatusBar
-        // 
-        ribbonStatusBar.ItemLinks.Add(bsiDurum);
-        ribbonStatusBar.ItemLinks.Add(bsiTarih);
-        ribbonStatusBar.Location = new Point(0, 736);
-        ribbonStatusBar.Name = "ribbonStatusBar";
-        ribbonStatusBar.Ribbon = ribbon;
-        ribbonStatusBar.Size = new Size(1280, 24);
-        // 
-        // mdiManager
-        // 
-        mdiManager.MdiParent = this;
+        bbiGeri.Caption = "Geri";
+        bbiGeri.Enabled = false;
+        bbiGeri.Hint = "Önceki ekrana dön";
+        bbiGeri.Name = "bbiGeri";
+        bbiGeri.ItemClick += bbiGeri_ItemClick;
         // 
         // AnaForm
         // 
-        AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(1280, 760);
-        Controls.Add(ribbonStatusBar);
-        Controls.Add(ribbon);
-        IsMdiContainer = true;
+        ControlContainer = icerik;
+        Controls.Add(icerik);
+        Controls.Add(solPanel);
+        Controls.Add(baslikCubugu);
+        FluentDesignFormControl = baslikCubugu;
         Name = "AnaForm";
-        Ribbon = ribbon;
+        ShowText = false;
         StartPosition = FormStartPosition.CenterScreen;
-        StatusBar = ribbonStatusBar;
-        Text = "Lobi - E-Spor Turnuva Yönetim Sistemi";
+        Text = "Lobi - Turnuva Yönetim Sistemi";
         WindowState = FormWindowState.Maximized;
-        ((System.ComponentModel.ISupportInitialize)ribbon).EndInit();
-        ((System.ComponentModel.ISupportInitialize)mdiManager).EndInit();
+        solPanel.ResumeLayout(false);
+        ((System.ComponentModel.ISupportInitialize)altMenu).EndInit();
+        ((System.ComponentModel.ISupportInitialize)menu).EndInit();
+        ((System.ComponentModel.ISupportInitialize)baslikCubugu).EndInit();
         ResumeLayout(false);
-        PerformLayout();
     }
 
     #endregion
 
-    private DevExpress.XtraBars.Ribbon.RibbonControl ribbon;
-    private DevExpress.XtraBars.Ribbon.RibbonStatusBar ribbonStatusBar;
-    private DevExpress.XtraBars.Ribbon.RibbonPage rpYonetim;
-    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgGenel;
-    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgKayitlar;
-    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgTurnuva;
-    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgYapayZeka;
-    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgRaporlar;
-    private DevExpress.XtraBars.Ribbon.RibbonPage rpGorunum;
-    private DevExpress.XtraBars.Ribbon.RibbonPageGroup rpgTema;
-    private DevExpress.XtraBars.BarButtonItem bbiAnaSayfa;
-    private DevExpress.XtraBars.BarButtonItem bbiOyunlar;
-    private DevExpress.XtraBars.BarButtonItem bbiTakimlar;
-    private DevExpress.XtraBars.BarButtonItem bbiOyuncular;
-    private DevExpress.XtraBars.BarButtonItem bbiTurnuvalar;
-    private DevExpress.XtraBars.BarButtonItem bbiMaclar;
-    private DevExpress.XtraBars.BarButtonItem bbiPuanTablosu;
-    private DevExpress.XtraBars.BarButtonItem bbiAiSpiker;
-    private DevExpress.XtraBars.BarButtonItem bbiAiTahmin;
-    private DevExpress.XtraBars.BarButtonItem bbiKarsilastir;
-    private DevExpress.XtraBars.BarButtonItem bbiRaporlar;
-    private DevExpress.XtraBars.SkinDropDownButtonItem skinDropDownButtonItem;
-    private DevExpress.XtraBars.SkinPaletteDropDownButtonItem skinPaletteDropDownButtonItem;
-    private DevExpress.XtraBars.BarStaticItem bsiDurum;
-    private DevExpress.XtraBars.BarStaticItem bsiTarih;
-    private DevExpress.XtraTabbedMdi.XtraTabbedMdiManager mdiManager;
+    private DevExpress.XtraBars.FluentDesignSystem.FluentDesignFormContainer icerik;
+    private DevExpress.XtraBars.FluentDesignSystem.FluentDesignFormControl baslikCubugu;
+    private DevExpress.XtraBars.BarButtonItem bbiGeri;
+    private DevExpress.XtraBars.BarStaticItem bsiAd;
+    private DevExpress.XtraBars.BarStaticItem bsiAltBaslik;
+    private Panel solPanel;
+    private DevExpress.XtraBars.Navigation.AccordionControl altMenu;
+    private DevExpress.XtraBars.Navigation.AccordionControl menu;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeAnaSayfa;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement grpKayitlar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeOyunlar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeTakimlar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeOyuncular;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement grpTurnuva;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeTurnuvalar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeMaclar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogePuanTablosu;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeKarsilastir;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement grpYapayZeka;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeAiSpiker;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeAiTahmin;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement grpRaporlar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeRaporlar;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeAyarlar;
 }

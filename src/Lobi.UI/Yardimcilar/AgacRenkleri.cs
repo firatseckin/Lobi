@@ -12,8 +12,7 @@ public sealed record AgacRenkleri(Color Zemin, Color Kutu, Color Cerceve, Color 
         var skin = CommonSkins.GetSkin(UserLookAndFeel.Default);
         Color zemin = skin.Colors.GetColor(CommonColors.Control);
         Color yazi = skin.Colors.GetColor(CommonColors.ControlText);
-        bool koyu = zemin.GetBrightness() < 0.5f;
-        Color kutu = Karistir(zemin, koyu ? Color.White : Color.Black, koyu ? 0.07f : 0.04f);
+        Color kutu = skin.Colors.GetColor(CommonColors.Window);
         return new AgacRenkleri(zemin, kutu, Karistir(kutu, yazi, 0.18f), yazi, Karistir(yazi, zemin, 0.45f),
             MarkaRenkleri.Mor, Karistir(zemin, yazi, 0.30f), MarkaRenkleri.Altin);
     }

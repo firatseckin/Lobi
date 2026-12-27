@@ -4,7 +4,7 @@ namespace Lobi.UI.Yardimcilar;
 
 /// <summary>
 /// Herhangi bir ekranda veri değişince haber veren merkezi olay. Ana form bu olayı dinler;
-/// durum çubuğunu ve açık diğer ekranları günceller. Böylece ekranlar birbirini tanımak zorunda kalmaz.
+/// açık diğer ekranları günceller. Böylece ekranlar birbirini tanımak zorunda kalmaz.
 /// </summary>
 internal static class VeriOlaylari
 {
@@ -17,6 +17,20 @@ internal static class VeriOlaylari
 public interface IYenilenebilir
 {
     void VerileriYenile();
+}
+
+/// <summary>Başlığını kendisi çizen ekran; kabuk üstüne ayrıca ekran adını yazmaz.</summary>
+public interface IKendiBasligi
+{
+}
+
+/// <summary>
+/// Kapatılınca kaydedilmemiş metni ya da süren bir isteği kaybolabilecek ekran. Kabuk böyle bir ekranı
+/// kendiliğinden kapatmaz; uygulama kapanırken önce onu gösterir.
+/// </summary>
+public interface IYarimIs
+{
+    bool YarimIsVar { get; }
 }
 
 /// <summary>Ekranlarda gösterilen ortak metinler.</summary>

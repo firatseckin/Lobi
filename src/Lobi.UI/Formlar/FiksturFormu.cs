@@ -15,9 +15,9 @@ namespace Lobi.UI.Formlar;
 
 /// <summary>
 /// Bir turnuvanın fikstür ekranı: üstte turnuva bilgileri, solda turlara göre gruplanmış maçlar,
-/// sağda lig için puan durumu, eleme için tohum sırasıyla katılımcılar. Her turnuva kendi sekmesinde açılır.
+/// sağda lig için puan durumu, eleme için tohum sırasıyla katılımcılar. Her turnuvanın kendi ekranı vardır.
 /// </summary>
-public class FiksturFormu : XtraForm, IYenilenebilir
+public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 {
     private const int RozetBoyutu = 24;
 
@@ -44,6 +44,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         _turnuvaId = turnuvaId;
         Text = "Fikstür";
         Size = new Size(1100, 680);
+        Padding = new Padding(6, 0, 18, 18);
 
         _gvMaclar = new GridView(_izgaraMaclar);
         _izgaraMaclar.MainView = _gvMaclar;
@@ -64,9 +65,9 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         var btnSil = Buton(macButonlari, "Sonucu sil", Simgeler.Sil, btnSonuc.Right + 8);
         var btnSpiker = Buton(macButonlari, "AI Spiker", Simgeler.Mikrofon, btnSil.Right + 8);
         var btnTahmin = Buton(macButonlari, "AI Tahmin", Simgeler.YapayZeka, btnSpiker.Right + 8);
-        btnTahmin.Click += (_, _) => MacOnuFormu.Ac(MdiParent, SeciliMac()?.Id);
+        btnTahmin.Click += (_, _) => MacOnuFormu.Ac(ParentForm, SeciliMac()?.Id);
         var btnRapor = Buton(macButonlari, "PDF rapor", Simgeler.Pdf, btnTahmin.Right + 8);
-        btnRapor.Click += (_, _) => RaporlarFormu.Ac(MdiParent, _turnuvaId);
+        btnRapor.Click += (_, _) => RaporlarFormu.Ac(ParentForm, _turnuvaId);
         btnSonuc.Click += (_, _) => Islem.Guvenli(this, SeciliMacaSonucGir);
         btnSil.Click += (_, _) => Islem.Guvenli(this, SeciliMacinSonucunuSil);
         btnSpiker.Click += (_, _) => Islem.Guvenli(this, SeciliMaciSpikerdaAc);
@@ -88,12 +89,12 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         _agac.MacCiftTiklandi += (_, macId) => Islem.Guvenli(this, () => SonucIslemleri.SonucGir(this, macId, VerileriYenile));
 
         _sagGrup.Controls.Add(_puanTablosu);
-        _puanTablosu.TakimCiftTiklandi += (_, takimId) => TakimProfiliFormu.Ac(MdiParent, takimId);
+        _puanTablosu.TakimCiftTiklandi += (_, takimId) => TakimProfiliFormu.Ac(ParentForm, takimId);
         _gvTakimlar.DoubleClick += (_, _) =>
         {
             var vurus = _gvTakimlar.CalcHitInfo(_izgaraTakimlar.PointToClient(MousePosition));
             if (vurus.InRow && _gvTakimlar.GetRow(vurus.RowHandle) is KatilimciSatiri satir)
-                TakimProfiliFormu.Ac(MdiParent, satir.TakimId);
+                TakimProfiliFormu.Ac(ParentForm, satir.TakimId);
         };
         _sagGrup.Controls.Add(_izgaraTakimlar);
 
@@ -113,17 +114,10 @@ public class FiksturFormu : XtraForm, IYenilenebilir
 
     public int TurnuvaId => _turnuvaId;
 
-    /// <summary>Turnuvanın fikstür sekmesini açar; zaten açıksa ona geçer.</summary>
+    /// <summary>Turnuvanın fikstür ekranını açar; zaten açıksa ona geçer.</summary>
     public static void Ac(Form? anaForm, int turnuvaId)
     {
-        var acik = anaForm?.MdiChildren.OfType<FiksturFormu>().FirstOrDefault(f => f.TurnuvaId == turnuvaId);
-        if (acik is not null)
-        {
-            acik.Activate();
-            return;
-        }
-
-        new FiksturFormu(turnuvaId) { MdiParent = anaForm }.Show();
+        (anaForm as AnaForm)?.EkranGoster(f => f.TurnuvaId == turnuvaId, () => new FiksturFormu(turnuvaId), out _);
     }
 
     public void VerileriYenile()
@@ -133,7 +127,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         _turnuva = _servis.DetayGetir(_turnuvaId);
         if (_turnuva is null)
         {
-            // Turnuva başka bir ekrandan silindiyse sekme kapanır.
+            // Turnuva başka bir ekrandan silindiyse bu ekran kapanır.
             Close();
             return;
         }
@@ -227,7 +221,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir
         if (mac.Durum != Metinler.Durum(MacDurumu.Oynandi))
             throw new DogrulamaHatasi("AI Spiker özeti için önce bu maçın sonucunu girin.");
 
-        AiSpikerFormu.Ac(MdiParent, mac.Id);
+        AiSpikerFormu.Ac(ParentForm, mac.Id);
     }
 
     private MacSatiri? SeciliMac()
@@ -377,7 +371,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir
     {
         GridColumn sutun = gorunum.Columns.AddVisible(alan, " ");
         sutun.ColumnEdit = resim;
-        sutun.Width = RozetBoyutu + 14;
+        sutun.Width = RozetCizici.Genislik(RozetBoyutu) + 14;
         sutun.OptionsColumn.FixedWidth = true;
         sutun.OptionsColumn.AllowSort = DefaultBoolean.False;
         sutun.OptionsFilter.AllowFilter = false;

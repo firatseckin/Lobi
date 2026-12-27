@@ -42,15 +42,16 @@ public class TakimProfiliFormu : ProfilFormu
         Text = "Takım profili";
         (_kartMac, _kartOran, _kartKupa, _kartSiradaki) = (mac, oran, kupa, siradaki);
 
+        Avatar.Width = RozetCizici.Genislik(AvatarBoyutu);
         BaslikAltKontrolu = _form;
         Controls.Add(_form);
 
         Buton("Düzenle", Simgeler.Duzenle, Duzenle);
 
-        _listeKadro = Liste("Kadroda oyuncu yok", 52, 32, s => OyuncuProfiliFormu.Ac(MdiParent, s.Anahtar), 110);
-        _listeTurnuvalar = Liste("Henüz bir turnuvaya katılmadı", 52, 0, s => FiksturFormu.Ac(MdiParent, s.Anahtar), 150);
-        _listeTransferler = Liste("Transfer kaydı yok", 52, 0, s => OyuncuProfiliFormu.Ac(MdiParent, s.Anahtar), 140);
-        _listeMaclar = Liste("Henüz maç yok", 54, RozetBoyutu, s => FiksturFormu.Ac(MdiParent, s.Anahtar), 150);
+        _listeKadro = Liste("Kadroda oyuncu yok", 52, 32, s => OyuncuProfiliFormu.Ac(ParentForm, s.Anahtar), 110);
+        _listeTurnuvalar = Liste("Henüz bir turnuvaya katılmadı", 52, 0, s => FiksturFormu.Ac(ParentForm, s.Anahtar), 150);
+        _listeTransferler = Liste("Transfer kaydı yok", 52, 0, s => OyuncuProfiliFormu.Ac(ParentForm, s.Anahtar), 140);
+        _listeMaclar = Liste("Henüz maç yok", 54, RozetCizici.Genislik(RozetBoyutu), s => FiksturFormu.Ac(ParentForm, s.Anahtar), 150);
 
         SatirEkle(330,
             (Grup("Kadro", _listeKadro), 1f),
@@ -63,23 +64,16 @@ public class TakimProfiliFormu : ProfilFormu
         _kartSiradaki.Click += (_, _) =>
         {
             if (_profil?.SiradakiMac is { } mac)
-                FiksturFormu.Ac(MdiParent, mac.TurnuvaId);
+                FiksturFormu.Ac(ParentForm, mac.TurnuvaId);
         };
     }
 
     public int TakimId { get; }
 
-    /// <summary>Takımın profilini açar; zaten açıksa o sekmeye geçer.</summary>
+    /// <summary>Takımın profilini açar; zaten açıksa ona geçer.</summary>
     public static void Ac(Form? anaForm, int takimId)
     {
-        var acik = anaForm?.MdiChildren.OfType<TakimProfiliFormu>().FirstOrDefault(f => f.TakimId == takimId);
-        if (acik is not null)
-        {
-            acik.Activate();
-            return;
-        }
-
-        new TakimProfiliFormu(takimId) { MdiParent = anaForm }.Show();
+        (anaForm as AnaForm)?.EkranGoster(f => f.TakimId == takimId, () => new TakimProfiliFormu(takimId), out _);
     }
 
     public override void VerileriYenile() => KayitYoksaKapat(Yukle);
@@ -120,7 +114,7 @@ public class TakimProfiliFormu : ProfilFormu
 
         _listeKadro.DataSource = p.Kadro.Select(k => new ProfilSatiri(
             k.Oyuncu.Id,
-            RozetCizici.Ciz(BasHarfler(k.Oyuncu.Nick), takim.RozetRengi, 32),
+            RozetCizici.OyuncuKarosu(BasHarfler(k.Oyuncu.Nick), takim.RozetRengi, 32),
             $"<b>{Html(k.Oyuncu.Nick)}</b><br>{KucukSoluk(Html(k.Oyuncu.Rol ?? "Rol belirtilmedi"))}",
             k.MvpSayisi > 0 ? $"<color={AltinRenk}>★ {k.MvpSayisi} MVP</color>" : null)).ToList();
 

@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using DevExpress.LookAndFeel;
 
 namespace Lobi.UI.Yardimcilar;
 
@@ -18,12 +17,10 @@ internal abstract class CizimKontrolu : Control
     protected int O(float piksel) => (int)Math.Round(piksel * Olcek);
 
     /// <summary>Temanın yazı rengi: koyu temada açık, açık temada koyu.</summary>
-    protected static Color YaziRengi =>
-        DevExpress.Utils.Frames.FrameHelper.IsDarkSkin(UserLookAndFeel.Default)
-            ? Color.FromArgb(236, 236, 236)
-            : Color.FromArgb(32, 32, 32);
+    protected static Color YaziRengi => TasarimRenkleri.Secili.Metin;
 
-    protected static GraphicsPath Yuvarlak(RectangleF alan, float yaricap)
+    /// <summary>Köşeleri yuvarlatılmış dikdörtgen.</summary>
+    public static GraphicsPath Yuvarlak(RectangleF alan, float yaricap)
     {
         var yol = new GraphicsPath();
         float d = Math.Min(yaricap * 2, Math.Min(alan.Width, alan.Height));
@@ -108,13 +105,9 @@ internal sealed class OlasilikCubugu : CizimKontrolu
         ic.Inflate(-O(14), 0);
         string sol = $"{Etiket1}  %{Math.Round(_oran1 * 100)}";
         string sag = $"%{Math.Round((1 - _oran1) * 100)}  {Etiket2}";
-        TextRenderer.DrawText(g, sol, Yazi, ic, YaziUzerinde(Renk1), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(g, sag, Yazi, ic, YaziUzerinde(Renk2), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, sol, Yazi, ic, TakimRengi.UstundekiYazi(Renk1), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, sag, Yazi, ic, TakimRengi.UstundekiYazi(Renk2), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
     }
-
-    /// <summary>Zemin açık renkliyse koyu, koyu renkliyse beyaz yazı.</summary>
-    private static Color YaziUzerinde(Color zemin) =>
-        zemin.R * 0.299 + zemin.G * 0.587 + zemin.B * 0.114 > 160 ? Color.FromArgb(25, 25, 25) : Color.White;
 }
 
 /// <summary>Karşılaştırmada bir ölçüt: iki takımın değeri, gösterilecek metinleri ve büyük değerin mi iyi olduğu.</summary>

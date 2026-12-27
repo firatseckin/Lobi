@@ -16,7 +16,7 @@ namespace Lobi.UI.Formlar;
 /// AI Spiker ekranı: solda oynanmış maçlar, sağda seçilen maçın yapay zekâ özeti.
 /// Özet Gemini'ye arka planda yazdırılır; bu sırada arayüz donmaz.
 /// </summary>
-public class AiSpikerFormu : XtraForm, IYenilenebilir
+public class AiSpikerFormu : XtraForm, IYenilenebilir, IYarimIs
 {
     private const string TurAlani = "TurAdi";
     private const string MacAlani = "MacAdi";
@@ -120,20 +120,18 @@ public class AiSpikerFormu : XtraForm, IYenilenebilir
         };
     }
 
-    /// <summary>AI Spiker sekmesini açar (açıksa ona geçer) ve verilen maçı seçer.</summary>
+    /// <summary>AI Spiker ekranını açar (açıksa ona geçer) ve verilen maçı seçer.</summary>
     public static void Ac(Form? anaForm, int macId)
     {
-        var form = anaForm?.MdiChildren.OfType<AiSpikerFormu>().FirstOrDefault();
-        if (form is null)
-        {
-            form = new AiSpikerFormu { MdiParent = anaForm, _secilecekMacId = macId };
-            form.Show();
+        if (anaForm is not AnaForm kabuk)
             return;
-        }
 
-        form.Activate();
-        form.MaciSec(macId);
+        var form = kabuk.EkranGoster(_ => true, () => new AiSpikerFormu { _secilecekMacId = macId }, out bool yeni);
+        if (!yeni)
+            form.MaciSec(macId);
     }
+
+    public bool YarimIsVar => _degisti || _iptal is not null;
 
     public void VerileriYenile()
     {
@@ -315,7 +313,7 @@ public class AiSpikerFormu : XtraForm, IYenilenebilir
         }
         catch (OperationCanceledException)
         {
-            // Sekme kapatıldı; yapacak bir şey yok.
+            // Ekran kapatıldı; yapacak bir şey yok.
         }
         catch (YapayZekaHatasi ex)
         {

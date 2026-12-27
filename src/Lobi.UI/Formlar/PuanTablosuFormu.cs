@@ -38,13 +38,13 @@ public class PuanTablosuFormu : XtraForm, IYenilenebilir
         var etiket = new LabelControl { Text = "Turnuva", Location = new Point(14, 17) };
         _lblBilgi.Location = new Point(440, 17);
 
-        var ust = new PanelControl { Dock = DockStyle.Top, Height = 52, BorderStyle = BorderStyles.NoBorder };
+        var ust = new PanelControl { Dock = DockStyle.Top, Height = 66, BorderStyle = BorderStyles.NoBorder };
         ust.Controls.Add(etiket);
         ust.Controls.Add(_lkpTurnuva);
         ust.Controls.Add(_lblBilgi);
 
         Controls.Add(_tablo);
-        _tablo.TakimCiftTiklandi += (_, takimId) => TakimProfiliFormu.Ac(MdiParent, takimId);
+        _tablo.TakimCiftTiklandi += (_, takimId) => TakimProfiliFormu.Ac(ParentForm, takimId);
         Controls.Add(ust);
 
         Load += (_, _) => Islem.Guvenli(this, VerileriYenile);

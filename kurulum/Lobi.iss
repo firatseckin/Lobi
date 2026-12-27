@@ -1,8 +1,8 @@
-﻿; Lobi - E-Spor Turnuva Yönetim Sistemi kurulum betiği (Inno Setup 6)
+﻿; Lobi - Turnuva Yönetim Sistemi kurulum betiği (Inno Setup 6)
 ; Derlemek için: kurulum\derle.ps1  (önce uygulamayı yayınlar, sonra bu betiği derler)
 
 #define UygulamaAdi "Lobi"
-#define UygulamaTamAdi "Lobi - E-Spor Turnuva Yönetim Sistemi"
+#define UygulamaTamAdi "Lobi - Turnuva Yönetim Sistemi"
 #define Surum "1.0.0"
 #define Yayinci "Fırat SEÇKİN"
 #define ProgramDosyasi "Lobi.exe"

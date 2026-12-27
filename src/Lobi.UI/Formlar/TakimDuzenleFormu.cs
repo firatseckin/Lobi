@@ -92,6 +92,6 @@ public class TakimDuzenleFormu : DuzenlemeFormu
         var kisaltma = _txtKisaltma.Text.Trim();
         _picRozet.Image = kisaltma.Length == 0
             ? null
-            : RozetCizici.Ciz(kisaltma.ToUpperInvariant(), ResimYardimcisi.RenkKodu(_clrRenk.Color), 96);
+            : RozetCizici.Plaka(kisaltma.ToUpperInvariant(), ResimYardimcisi.RenkKodu(_clrRenk.Color), 96);
     }
 }
