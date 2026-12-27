@@ -12,13 +12,15 @@ public record IstatistikSatiri(int OyuncuId, int Deger1, int Deger2, int Deger3)
 
 /// <summary>
 /// Krallık tablosunun bir satırı. Eşit değerdeki oyuncular aynı sırayı paylaşır; <paramref name="TakimAdi"/>
-/// oyuncunun şu anki takımıdır, <paramref name="MacSayisi"/> oyuncunun verisi olan maç sayısıdır.
+/// oyuncunun şu anki takımıdır. <paramref name="MacSayisi"/> e-sporda oyuncunun verisi olan, saha sporunda
+/// takımının oynadığı maç sayısıdır (<see cref="Brans.TakimMaclariSayilir"/>).
 /// </summary>
 public record KrallikSatiri(int Sira, int OyuncuId, string Nick, string TakimAdi, decimal Deger, int MacSayisi);
 
 /// <summary>
-/// Oyuncunun istatistik özeti: verisi olan maç sayısı, alan koduna göre toplamlar ve maç başına ortalamalar
-/// (e-sporda toplamlarda ayrıca "KD" oranı bulunur). Hiç verisi yoksa sözlükler boştur.
+/// Oyuncunun istatistik özeti: maç sayısı (<see cref="KrallikSatiri"/> ile aynı kural), alan koduna göre
+/// toplamlar ve maç başına ortalamalar (e-sporda toplamlarda ayrıca "KD" oranı bulunur). Sayılacak maç
+/// yoksa sözlükler boştur.
 /// </summary>
 public record OyuncuIstatistikOzeti(
     int MacSayisi,
@@ -96,13 +98,13 @@ public class IstatistikServisi
         var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m =>
             m.Turnuva.OyunId == oyunId && (turnuvaId == null || m.TurnuvaId == turnuvaId)));
         var toplamlar = brans.Toplamlar(maclar, satirlar);
-        var macSayilari = MacSayilari(brans, maclar, satirlar);
         var oyuncuIdleri = toplamlar.Keys.ToList();
         var oyuncular = db.Oyuncular
             .Include(o => o.Takim)
             .AsNoTracking()
             .Where(o => oyuncuIdleri.Contains(o.Id))
             .ToDictionary(o => o.Id);
+        var macSayilari = MacSayilari(brans, maclar, satirlar, oyuncular.Values);
 
         var siralanan = toplamlar
             .Select(x => (OyuncuId: x.Key, Deger: x.Value[alan.Kod]))
@@ -134,15 +136,22 @@ public class IstatistikServisi
 
     internal static OyuncuIstatistikOzeti Ozet(LobiContext db, int oyuncuId)
     {
-        var oyun = db.Oyuncular.Where(o => o.Id == oyuncuId).Select(o => o.Takim.Oyun).AsNoTracking().FirstOrDefault()
+        var oyuncu = db.Oyuncular
+            .Include(o => o.Takim).ThenInclude(t => t.Oyun)
+            .AsNoTracking()
+            .FirstOrDefault(o => o.Id == oyuncuId)
             ?? throw new DogrulamaHatasi("Oyuncu bulunamadı; silinmiş olabilir.");
-        var brans = oyun.Brans;
+        var brans = oyuncu.Takim.Oyun.Brans;
+        int oyunId = oyuncu.Takim.OyunId;
 
-        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Turnuva.OyunId == oyun.Id));
-        if (!brans.Toplamlar(maclar, satirlar).TryGetValue(oyuncuId, out var toplamlar))
+        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Turnuva.OyunId == oyunId));
+        int macSayisi = MacSayilari(brans, maclar, satirlar, [oyuncu])[oyuncuId];
+        if (macSayisi == 0)
             return new OyuncuIstatistikOzeti(0, new Dictionary<string, decimal>(), new Dictionary<string, decimal>());
 
-        int macSayisi = MacSayilari(brans, maclar, satirlar)[oyuncuId];
+        // Takımı oynamış ama kendisi gol ya da asist yapmamış oyuncunun değerleri sıfırdır.
+        var toplamlar = brans.Toplamlar(maclar, satirlar).GetValueOrDefault(oyuncuId)
+            ?? brans.IstatistikAlanlari.ToDictionary(a => a.Kod, _ => 0m);
         var macBasina = brans.IstatistikAlanlari.ToDictionary(
             a => a.Kod,
             a => Math.Round(toplamlar[a.Kod] / macSayisi, 2, MidpointRounding.AwayFromZero));
@@ -176,14 +185,19 @@ public class IstatistikServisi
             db.OyuncuMacIstatistikleri.AsNoTracking().Where(i => oynananlar.Any(m => m.Id == i.MacId)).ToList());
     }
 
-    /// <summary>Oyuncu başına verisi olan maç sayısı: branşın o maçtan toplam çıkardığı oyuncular sayılır.</summary>
-    private static Dictionary<int, int> MacSayilari(Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar)
+    /// <summary>
+    /// Verilen oyuncuların maç sayıları: verisi olan maçlar ve, branş öyle sayıyorsa, takımının oynadığı
+    /// diğer maçlar. Verisi olan maçlar hep sayıldığı için transfer olan oyuncunun eski maçları kaybolmaz.
+    /// </summary>
+    private static Dictionary<int, int> MacSayilari(
+        Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar, IEnumerable<Oyuncu> oyuncular)
     {
         var macSatirlari = satirlar.ToLookup(s => s.MacId);
-        return maclar
-            .SelectMany(m => brans.Toplamlar([m], macSatirlari[m.Id].ToList()).Keys)
-            .CountBy(oyuncuId => oyuncuId)
-            .ToDictionary();
+        var verisiOlanlar = maclar.ToDictionary(m => m.Id, m => brans.Toplamlar([m], macSatirlari[m.Id].ToList()));
+
+        return oyuncular.ToDictionary(o => o.Id, o => maclar.Count(m =>
+            verisiOlanlar[m.Id].ContainsKey(o.Id)
+            || brans.TakimMaclariSayilir && (m.Takim1Id == o.TakimId || m.Takim2Id == o.TakimId)));
     }
 
     private static DogrulamaHatasi MacBulunamadi() =>

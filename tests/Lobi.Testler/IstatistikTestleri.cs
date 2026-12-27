@@ -118,8 +118,8 @@ public sealed class IstatistikTestleri : IDisposable
         var gol = _servis.Krallik(_ornek.ValorantId, "G");
 
         Assert.Equal(2, gol.Count);
-        Assert.Equal(new KrallikSatiri(1, oyuncular[0], "Anka1", "Anka", 3, 2), gol[0]);
-        Assert.Equal(new KrallikSatiri(2, oyuncular[1], "Anka2", "Anka", 1, 2), gol[1]);
+        Assert.Equal(new KrallikSatiri(1, oyuncular[0], "Anka1", "Anka", 3, 3), gol[0]);
+        Assert.Equal(new KrallikSatiri(2, oyuncular[1], "Anka2", "Anka", 1, 3), gol[1]);
         var asist = Assert.Single(_servis.Krallik(_ornek.ValorantId, "A"));
         Assert.Equal((oyuncular[1], 1m), (asist.OyuncuId, asist.Deger));
     }
@@ -239,6 +239,79 @@ public sealed class IstatistikTestleri : IDisposable
         _maclar.SonucGir(saha[1].Id, 3, 0);
         Assert.Null(_servis.MvpOnerisi(saha[1].Id)); // gol olayı yok
         Assert.Throws<DogrulamaHatasi>(() => _servis.MvpOnerisi(9999));
+    }
+
+    [Fact]
+    public void MvpOnerisi_CanliMactaOndeOlanTakimdanSecer()
+    {
+        var mac = Saha().Maclar.First();
+        var bir = Oyuncular(mac.Takim1Id);
+        var iki = Oyuncular(mac.Takim2Id);
+        _canli.CanliBaslat(mac.Id);
+        Assert.Null(_servis.MvpOnerisi(mac.Id)); // 0-0
+
+        _canli.GolEkle(mac.Id, mac.Takim1Id, bir[0], null, 3);
+        Assert.Equal(bir[0], _servis.MvpOnerisi(mac.Id));
+        _canli.GolEkle(mac.Id, mac.Takim2Id, iki[0], null, 5);
+        Assert.Null(_servis.MvpOnerisi(mac.Id)); // 1-1
+        _canli.GolEkle(mac.Id, mac.Takim2Id, iki[0], iki[1], 9);
+        Assert.Equal(iki[0], _servis.MvpOnerisi(mac.Id));
+
+        var isimsiz = Saha().Maclar.First();
+        _canli.CanliBaslat(isimsiz.Id);
+        _canli.GolEkle(isimsiz.Id, isimsiz.Takim1Id, null, null, 1);
+        Assert.Null(_servis.MvpOnerisi(isimsiz.Id)); // önde ama golü atan bilinmiyor
+
+        var espor = Espor().Maclar.First();
+        _canli.CanliBaslat(espor.Id);
+        _canli.HaritaEkle(espor.Id, "Harita 1", 13, 5);
+        Assert.Null(_servis.MvpOnerisi(espor.Id)); // e-spor istatistiği maç bitince girilir
+    }
+
+    [Fact]
+    public void SahaSporu_MacSayisiTakiminOynadigiMaclardir()
+    {
+        var ilk = Saha();
+        var ikinci = Saha();
+        int takim = _ornek.ValorantTakimIdleri[0];
+        var oyuncular = Oyuncular(takim);
+        var maclar = TakiminMaclari(ilk, takim);
+        Oyna(maclar[0], (takim, oyuncular[0], null), (takim, oyuncular[0], null), (takim, oyuncular[0], null));
+        Oyna(maclar[1]);
+        _canli.CanliBaslat(maclar[2].Id); // canlı maç henüz sayılmaz
+        Oyna(TakiminMaclari(ikinci, takim)[0], (takim, oyuncular[0], null));
+
+        Assert.Equal(3, Assert.Single(_servis.Krallik(_ornek.ValorantId, "G")).MacSayisi);
+        Assert.Equal(2, Assert.Single(_servis.Krallik(_ornek.ValorantId, "G", ilk.Id)).MacSayisi);
+
+        var golcu = _servis.OyuncuOzeti(oyuncular[0]);
+        Assert.Equal((3, 4m, 1.33m), (golcu.MacSayisi, golcu.Toplamlar["G"], golcu.MacBasina["G"]));
+
+        var golsuz = new ProfilServisi().OyuncuProfili(oyuncular[1]).IstatistikOzeti;
+        Assert.Equal((3, 0m, 0m), (golsuz.MacSayisi, golsuz.Toplamlar["G"], golsuz.MacBasina["G"]));
+        Assert.Equal((0m, 0m), (golsuz.Toplamlar["A"], golsuz.MacBasina["A"]));
+    }
+
+    [Fact]
+    public void SahaSporu_TransferOlanOyuncununGolAttigiMaclarSayilmayaDevamEder()
+    {
+        var turnuva = Saha();
+        int takim = _ornek.ValorantTakimIdleri[0];
+        var oyuncu = Oyuncular(takim)[0];
+        var maclar = TakiminMaclari(turnuva, takim);
+        Oyna(maclar[0], (takim, oyuncu, null));
+        Oyna(maclar[1], (takim, oyuncu, null));
+        using (var db = _veritabani.Context())
+        {
+            var yeni = new Takim { Ad = "Bora", Kisaltma = "BRA", OyunId = _ornek.ValorantId }; // hiç maçı yok
+            db.Takimlar.Add(yeni);
+            db.SaveChanges();
+            db.Oyuncular.Find(oyuncu)!.TakimId = yeni.Id;
+            db.SaveChanges();
+        }
+
+        Assert.Equal(2, Assert.Single(_servis.Krallik(_ornek.ValorantId, "G")).MacSayisi);
+        Assert.Equal(2, _servis.OyuncuOzeti(oyuncu).MacSayisi);
     }
 
     [Fact]

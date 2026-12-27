@@ -17,6 +17,8 @@ public sealed class SahaSporuBransi : Brans
         new("A", "Asist", YuksekIyi: true)
     ];
 
+    public override bool TakimMaclariSayilir => true;
+
     /// <summary>Gol ve asistler gol olaylarından sayılır; elle girilen satırlar kullanılmaz.</summary>
     public override Dictionary<int, Dictionary<string, decimal>> Toplamlar(
         IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar) =>

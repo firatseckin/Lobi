@@ -35,6 +35,12 @@ public abstract class Brans
     public virtual IReadOnlyList<IstatistikAlani> KrallikAlanlari => IstatistikAlanlari;
 
     /// <summary>
+    /// true ise oyuncunun maç sayısına takımının oynadığı her maç girer (kadro tutulmayan branşlar);
+    /// false ise yalnızca oyuncunun verisi olan maçlar sayılır.
+    /// </summary>
+    public virtual bool TakimMaclariSayilir => false;
+
+    /// <summary>
     /// Oyuncu başına toplamlar (oyuncuId → alan kodu → değer). Yalnızca oynanmış maçlar sayılır; bu maçlarda
     /// verisi olmayan oyuncu sözlükte yer almaz. Saha sporunda maçların olayları yüklü olmalıdır.
     /// </summary>
@@ -42,15 +48,22 @@ public abstract class Brans
         IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar);
 
     /// <summary>
-    /// Maçın MVP önerisi: kazanan takımın en iyi değerlere sahip oyuncusu. Maç oynanmadıysa, berabere
-    /// bittiyse ya da kazanan takımın verisi yoksa null. Maçın takımları, kadroları ve olayları yüklü olmalıdır.
+    /// Maçın MVP önerisi: kazanan (canlı maçta o an önde olan) takımın en iyi değerlere sahip oyuncusu.
+    /// Maç başlamadıysa, skor eşitse ya da o takımın verisi yoksa null. Maçın takımları, kadroları ve
+    /// olayları yüklü olmalıdır.
     /// </summary>
     public int? MvpOner(Mac mac, IReadOnlyList<OyuncuMacIstatistigi> satirlar)
     {
-        if (mac.Durum != MacDurumu.Oynandi || mac.Skor1 == mac.Skor2)
+        var (skor1, skor2) = mac.Durum switch
+        {
+            MacDurumu.Oynandi => (mac.Skor1!.Value, mac.Skor2!.Value),
+            MacDurumu.Canli => mac.CanliSkor,
+            _ => (0, 0)
+        };
+        if (skor1 == skor2)
             return null;
 
-        return KazananinEnIyisi(mac, mac.Skor1 > mac.Skor2 ? mac.Takim1Id : mac.Takim2Id, satirlar);
+        return KazananinEnIyisi(mac, skor1 > skor2 ? mac.Takim1Id : mac.Takim2Id, satirlar);
     }
 
     /// <summary>Kazanan takımın branşa göre en iyi oyuncusu; takımın verisi yoksa null.</summary>
