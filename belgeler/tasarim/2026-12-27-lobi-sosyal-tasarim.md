@@ -10,7 +10,9 @@ platformuna dönüştürmek. Takım bir bağlantıyla kurulur, maç canlı takip
 istatistik birikir.
 
 Hedef kullanıcı: yerel ve amatör turnuva düzenleyen herkes (kulüp, okul, internet kafe, Discord topluluğu, halı saha
-grubu). Vitrin e-spor; halı saha ikinci örnek branş.
+grubu). Lobi branştan bağımsızdır; e-spor ve halı saha ilk iki branştır. Proje e-spor turnuvalarıyla başladı, geliştirme
+sırasında amatör turnuvaların tümüne genişletildi. Uygulamanın alt başlığı **"Turnuva Yönetim Sistemi"** olur
+(pencere başlığı, açılış ekranı, kurulum sihirbazı, README ve rapor buna göre güncellenir).
 
 Slogan: **"Turnuvan tek ekranda."**
 
