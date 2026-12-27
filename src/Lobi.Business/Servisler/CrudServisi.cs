@@ -27,42 +27,51 @@ public abstract class CrudServisi<T> where T : BaseEntity
     /// <summary>Id'si 0 olan kaydı ekler, diğerini günceller.</summary>
     public void Kaydet(T varlik)
     {
-        using var db = new LobiContext();
-        var depo = new Repository<T>(db);
-
-        // Güncellemede önce kaydın kendisine özel kurallar (örn. turnuvadaki takımın oyunu değişemez),
-        // sonra ekleme ve güncellemede ortak kurallar (örn. aynı ad iki kez olamaz) denetlenir.
-        T? mevcut = null;
-        if (varlik.Id != 0)
+        // Denetim ve kayıt aynı kilit altında: aynı anda gelen iki istek kuralı (örn. kadro sınırı) aşamaz.
+        Yazma.Yap(db =>
         {
-            mevcut = depo.IdIleGetir(varlik.Id)
-                ?? throw new DogrulamaHatasi("Kayıt bulunamadı; silinmiş olabilir. Listeyi yenileyin.");
-            GuncellemedenOnceKontrol(db, mevcut, varlik);
-        }
+            var depo = new Repository<T>(db);
 
-        KaydetmedenOnceKontrol(db, varlik);
-        KayitOncesiHazirla(db, mevcut, varlik);
+            // Güncellemede önce kaydın kendisine özel kurallar (örn. turnuvadaki takımın oyunu değişemez),
+            // sonra ekleme ve güncellemede ortak kurallar (örn. aynı ad iki kez olamaz) denetlenir.
+            T? mevcut = null;
+            if (varlik.Id != 0)
+            {
+                mevcut = depo.IdIleGetir(varlik.Id)
+                    ?? throw new DogrulamaHatasi("Kayıt bulunamadı; silinmiş olabilir. Listeyi yenileyin.");
+                GuncellemedenOnceKontrol(db, mevcut, varlik);
+            }
 
-        if (mevcut is null)
-        {
-            depo.Ekle(varlik);
-            return;
-        }
+            KaydetmedenOnceKontrol(db, varlik);
+            KayitOncesiHazirla(db, mevcut, varlik);
 
-        // Yalnızca kendi sütunlarını kopyala; ilişkili nesneler (Oyun, Takım...) olduğu gibi kalır.
-        db.Entry(mevcut).CurrentValues.SetValues(varlik);
-        db.SaveChanges();
+            if (mevcut is null)
+            {
+                depo.Ekle(varlik);
+                return;
+            }
+
+            // Yalnızca kendi sütunlarını kopyala; ilişkili nesneler (Oyun, Takım...) olduğu gibi kalır.
+            db.Entry(mevcut).CurrentValues.SetValues(varlik);
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     public void Sil(int id)
     {
-        using var db = new LobiContext();
-        var depo = new Repository<T>(db);
-        var varlik = depo.IdIleGetir(id)
-            ?? throw new DogrulamaHatasi("Kayıt bulunamadı; zaten silinmiş olabilir.");
+        Yazma.Yap(db =>
+        {
+            var depo = new Repository<T>(db);
+            var varlik = depo.IdIleGetir(id)
+                ?? throw new DogrulamaHatasi("Kayıt bulunamadı; zaten silinmiş olabilir.");
 
-        SilmedenOnceKontrol(db, varlik);
-        depo.Sil(varlik);
+            SilmedenOnceKontrol(db, varlik);
+            depo.Sil(varlik);
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>Listede gösterilecek verinin sorgusu (gerekli Include'larla).</summary>

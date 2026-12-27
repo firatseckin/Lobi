@@ -150,6 +150,12 @@ namespace Lobi.DataAccess.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("AnlikSkor1")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AnlikSkor2")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Durum")
                         .IsRequired()
                         .HasMaxLength(20)

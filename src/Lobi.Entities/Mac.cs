@@ -38,6 +38,11 @@ public class Mac : BaseEntity
 
     public MacDurumu Durum { get; private set; } = MacDurumu.Planlandi;
 
+    /// <summary>Canlı e-spor maçında o an oynanan haritanın skoru (Takım 1 açısından); girilmediyse null.</summary>
+    public int? AnlikSkor1 { get; private set; }
+
+    public int? AnlikSkor2 { get; private set; }
+
     /// <summary>AI Spiker'ın bu maç için yazdığı özet.</summary>
     public string? AiOzet { get; set; }
 
@@ -116,6 +121,31 @@ public class Mac : BaseEntity
         Tarih ??= DateTime.Now;
     }
 
+    /// <summary>Yanlışlıkla başlatılan maçı planlanmış haline döndürür; olay girilmişse izin verilmez.</summary>
+    public void CanliIptal()
+    {
+        if (Durum != MacDurumu.Canli)
+            throw new DogrulamaHatasi("Yalnızca canlı bir maçın başlatılması iptal edilebilir.");
+        if (Olaylar.Count > 0)
+            throw new DogrulamaHatasi("Olay girilmiş bir maç iptal edilemez; önce olayları geri alın.");
+
+        AnlikSkoruTemizle();
+        Durum = MacDurumu.Planlandi;
+    }
+
+    /// <summary>O an oynanan haritanın skorunu yazar; harita bitip eklenince temizlenir.</summary>
+    public void AnlikHaritaSkoru(int skor1, int skor2)
+    {
+        CanliOlmali();
+        if (!OyununBransi().HaritaKullanir)
+            throw new DogrulamaHatasi("Bu branşta harita skoru girilmez; golleri girin.");
+        if (skor1 < 0 || skor2 < 0)
+            throw new DogrulamaHatasi("Harita skoru negatif olamaz.");
+
+        AnlikSkor1 = skor1;
+        AnlikSkor2 = skor2;
+    }
+
     /// <summary>
     /// Biten haritayı ekler. Haritayı yüksek skorlu takım kazanır; seri uzunluğu belliyse
     /// gereken galibiyete ulaşıldıktan sonra yeni harita eklenemez.
@@ -139,6 +169,7 @@ public class Mac : BaseEntity
                 throw new DogrulamaHatasi($"Seri bitti: BO{seri} serisinde bir takım gereken harita sayısına ulaştı.");
         }
 
+        AnlikSkoruTemizle();
         return OlayEkle(new MacOlayi
         {
             MacId = Id,
@@ -233,6 +264,7 @@ public class Mac : BaseEntity
         if (Durum == MacDurumu.Oynandi && (Skor1 != skor1 || Skor2 != skor2))
             AiOzet = null;
 
+        AnlikSkoruTemizle();
         Skor1 = skor1;
         Skor2 = skor2;
         Durum = MacDurumu.Oynandi;
@@ -293,12 +325,19 @@ public class Mac : BaseEntity
     public void SonucuSil()
     {
         Olaylar.Clear();
+        AnlikSkoruTemizle();
         Skor1 = null;
         Skor2 = null;
         Durum = MacDurumu.Planlandi;
         AiOzet = null;
         MvpOyuncuId = null;
         MvpOyuncu = null;
+    }
+
+    private void AnlikSkoruTemizle()
+    {
+        AnlikSkor1 = null;
+        AnlikSkor2 = null;
     }
 
     public override string ToString() =>

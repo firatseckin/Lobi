@@ -50,19 +50,27 @@ public class MacServisi
     /// <summary>AI tahminini maça kaydeder (tahmin de turnuvanın skor kuralına uymalıdır).</summary>
     public void TahminKaydet(int macId, int skor1, int skor2, string gerekce)
     {
-        using var db = new LobiContext();
-        var mac = db.Maclar.Include(m => m.Turnuva).FirstOrDefault(m => m.Id == macId)
-            ?? throw new DogrulamaHatasi("Maç bulunamadı; silinmiş olabilir.");
-        mac.TahminKaydet(skor1, skor2, gerekce);
-        db.SaveChanges();
+        Yazma.Yap(db =>
+        {
+            var mac = db.Maclar.Include(m => m.Turnuva).FirstOrDefault(m => m.Id == macId)
+                ?? throw new DogrulamaHatasi("Maç bulunamadı; silinmiş olabilir.");
+            mac.TahminKaydet(skor1, skor2, gerekce);
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     public void TahminiSil(int macId)
     {
-        using var db = new LobiContext();
-        var mac = db.Maclar.Find(macId) ?? throw new DogrulamaHatasi("Maç bulunamadı; silinmiş olabilir.");
-        mac.TahminiSil();
-        db.SaveChanges();
+        Yazma.Yap(db =>
+        {
+            var mac = db.Maclar.Find(macId) ?? throw new DogrulamaHatasi("Maç bulunamadı; silinmiş olabilir.");
+            mac.TahminiSil();
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>Tahmini yapılmış ve sonra oynanmış maçlarda AI'ın isabeti.</summary>
@@ -85,9 +93,19 @@ public class MacServisi
     /// <summary>Sonucu ve maçın MVP'sini birlikte kaydeder; <paramref name="mvpOyuncuId"/> null ise MVP kaldırılır.</summary>
     public SonucOzeti SonucGir(int macId, int skor1, int skor2, int? mvpOyuncuId) => SonucuKaydet(macId, skor1, skor2, mvpDegisiyor: true, mvpOyuncuId);
 
-    private SonucOzeti SonucuKaydet(int macId, int skor1, int skor2, bool mvpDegisiyor, int? mvpOyuncuId)
+    private static SonucOzeti SonucuKaydet(int macId, int skor1, int skor2, bool mvpDegisiyor, int? mvpOyuncuId)
     {
-        using var db = new LobiContext();
+        var ozet = Yazma.Yap(db => SonucuUygula(db, macId, skor1, skor2, mvpDegisiyor, mvpOyuncuId));
+        DegisiklikYayini.Bildir(DegisiklikTuru.Sonuc, macId);
+        return ozet;
+    }
+
+    /// <summary>
+    /// Sonuç kaydının kendisi; işlemi (transaction) ve yayını çağıran yönetir. Canlı maç bitirilirken
+    /// skor okunduğu kilit bırakılmadan kaydedilsin diye <see cref="CanliMacServisi"/> de kullanır.
+    /// </summary>
+    internal static SonucOzeti SonucuUygula(LobiContext db, int macId, int skor1, int skor2, bool mvpDegisiyor, int? mvpOyuncuId)
+    {
         var turnuva = TurnuvayiYukle(db, macId);
         var mac = turnuva.Maclar.First(m => m.Id == macId);
 
@@ -119,31 +137,39 @@ public class MacServisi
 
     public void SonucuSil(int macId)
     {
-        using var db = new LobiContext();
-        var turnuva = TurnuvayiYukle(db, macId);
-        var mac = turnuva.Maclar.First(m => m.Id == macId);
+        Yazma.Yap(db =>
+        {
+            var turnuva = TurnuvayiYukle(db, macId);
+            var mac = turnuva.Maclar.First(m => m.Id == macId);
 
-        if (mac.Durum != MacDurumu.Oynandi)
-            throw new DogrulamaHatasi("Bu maçın sonucu henüz girilmemiş.");
+            if (mac.Durum != MacDurumu.Oynandi)
+                throw new DogrulamaHatasi("Bu maçın sonucu henüz girilmemiş.");
 
-        if (turnuva is ElemeTurnuvasi eleme)
-            SonrakiTurlariTemizle(db, eleme, mac.Tur);
+            if (turnuva is ElemeTurnuvasi eleme)
+                SonrakiTurlariTemizle(db, eleme, mac.Tur);
 
-        // Olaylar yüklenmeden silinemez; sonuçla birlikte canlı akış da temizlenir.
-        db.Entry(mac).Collection(m => m.Olaylar).Load();
-        mac.SonucuSil();
-        turnuva.Durum = TurnuvaDurumu.DevamEdiyor;
-        db.SaveChanges();
+            // Olaylar yüklenmeden silinemez; sonuçla birlikte canlı akış da temizlenir.
+            db.Entry(mac).Collection(m => m.Olaylar).Load();
+            mac.SonucuSil();
+            turnuva.Durum = TurnuvaDurumu.DevamEdiyor;
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir(DegisiklikTuru.Sonuc, macId);
     }
 
     /// <summary>AI Spiker'ın yazdığı (ya da kullanıcının düzelttiği) özeti maça kaydeder; boş metin özeti siler.</summary>
     public void AiOzetiKaydet(int macId, string? ozet)
     {
-        using var db = new LobiContext();
-        var mac = db.Maclar.Find(macId)
-            ?? throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir.");
-        mac.AiOzet = string.IsNullOrWhiteSpace(ozet) ? null : ozet.Trim();
-        db.SaveChanges();
+        Yazma.Yap(db =>
+        {
+            var mac = db.Maclar.Find(macId)
+                ?? throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir.");
+            mac.AiOzet = string.IsNullOrWhiteSpace(ozet) ? null : ozet.Trim();
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>Lig turnuvasının güncel puan tablosu.</summary>

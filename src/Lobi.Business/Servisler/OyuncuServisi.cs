@@ -68,11 +68,15 @@ public class OyuncuServisi : CrudServisi<Oyuncu>
     /// <summary>Profil ekranından biyografiyi kaydeder; boş metin biyografiyi siler.</summary>
     public void BiyografiKaydet(int oyuncuId, string? biyografi)
     {
-        using var db = new LobiContext();
-        var oyuncu = db.Oyuncular.Find(oyuncuId)
-            ?? throw new DogrulamaHatasi("Oyuncu bulunamadı; silinmiş olabilir.");
-        oyuncu.Biyografi = biyografi;
-        db.SaveChanges();
+        Yazma.Yap(db =>
+        {
+            var oyuncu = db.Oyuncular.Find(oyuncuId)
+                ?? throw new DogrulamaHatasi("Oyuncu bulunamadı; silinmiş olabilir.");
+            oyuncu.Biyografi = biyografi;
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>Oyuna göre önerilen roller; kullanıcı listede olmayan bir rol de yazabilir.</summary>

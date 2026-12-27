@@ -60,8 +60,13 @@ public class TurnuvaServisi
     /// </summary>
     public Turnuva Olustur(TurnuvaIstegi istek)
     {
-        using var db = new LobiContext();
+        var turnuva = Yazma.Yap(db => Olustur(db, istek));
+        DegisiklikYayini.Bildir();
+        return turnuva;
+    }
 
+    private static Turnuva Olustur(LobiContext db, TurnuvaIstegi istek)
+    {
         Turnuva turnuva = istek.Format switch
         {
             TurnuvaFormati.Lig => new LigTurnuvasi { CiftDevreli = istek.CiftDevreli },
@@ -111,33 +116,41 @@ public class TurnuvaServisi
     /// </summary>
     public void BilgileriGuncelle(int id, string ad, DateTime baslangicTarihi, decimal odulHavuzu)
     {
-        using var db = new LobiContext();
-        var turnuva = db.Turnuvalar.Include(t => t.Maclar).FirstOrDefault(t => t.Id == id)
-            ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.");
-
-        turnuva.Ad = ad;
-        AdBenzersizOlmali(db, turnuva.Ad, haricId: id);
-        turnuva.OdulHavuzu = odulHavuzu;
-
-        var kayma = baslangicTarihi.Date - turnuva.BaslangicTarihi.Date;
-        if (kayma != TimeSpan.Zero)
+        Yazma.Yap(db =>
         {
-            foreach (var mac in turnuva.Maclar.Where(m => m.Durum != MacDurumu.Oynandi && m.Tarih.HasValue))
-                mac.Tarih = mac.Tarih!.Value + kayma;
-            turnuva.BaslangicTarihi = baslangicTarihi.Date;
-        }
+            var turnuva = db.Turnuvalar.Include(t => t.Maclar).FirstOrDefault(t => t.Id == id)
+                ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.");
 
-        db.SaveChanges();
+            turnuva.Ad = ad;
+            AdBenzersizOlmali(db, turnuva.Ad, haricId: id);
+            turnuva.OdulHavuzu = odulHavuzu;
+
+            var kayma = baslangicTarihi.Date - turnuva.BaslangicTarihi.Date;
+            if (kayma != TimeSpan.Zero)
+            {
+                foreach (var mac in turnuva.Maclar.Where(m => m.Durum != MacDurumu.Oynandi && m.Tarih.HasValue))
+                    mac.Tarih = mac.Tarih!.Value + kayma;
+                turnuva.BaslangicTarihi = baslangicTarihi.Date;
+            }
+
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>Turnuvayı maçları ve katılımcı kayıtlarıyla birlikte siler (takımlar silinmez).</summary>
     public void Sil(int id)
     {
-        using var db = new LobiContext();
-        var turnuva = db.Turnuvalar.Find(id)
-            ?? throw new DogrulamaHatasi("Turnuva bulunamadı; zaten silinmiş olabilir.");
-        db.Turnuvalar.Remove(turnuva);
-        db.SaveChanges();
+        Yazma.Yap(db =>
+        {
+            var turnuva = db.Turnuvalar.Find(id)
+                ?? throw new DogrulamaHatasi("Turnuva bulunamadı; zaten silinmiş olabilir.");
+            db.Turnuvalar.Remove(turnuva);
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>Bir turun maç tarihi: ilk tur başlangıç günü, sonraki her tur ertesi gün, saat 18:00.</summary>

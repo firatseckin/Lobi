@@ -18,8 +18,11 @@ public static class VeritabaniServisi
         VeritabaniYolu.EskiVeritabaniniTasi();
         using var db = new LobiContext();
         db.Database.Migrate();
+        db.WalModunuAc();
         bool eklendi = OrnekVeri.Ekle(db);
-        OrnekVeri.KariyerleriEkle(db);
+        bool kariyerEklendi = OrnekVeri.KariyerleriEkle(db);
+        if (eklendi || kariyerEklendi)
+            DegisiklikYayini.Bildir();
         return OzetOlustur(db, eklendi);
     }
 

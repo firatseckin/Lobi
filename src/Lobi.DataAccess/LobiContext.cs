@@ -1,4 +1,5 @@
 using Lobi.Entities;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lobi.DataAccess;
@@ -48,10 +49,26 @@ public class LobiContext : DbContext
 
     public DbSet<BasvuruOyuncusu> BasvuruOyunculari => Set<BasvuruOyuncusu>();
 
+    /// <summary>Veritabanı kilitliyken bir komutun hata vermeden önce bekleyeceği süre (saniye).</summary>
+    private const int KilitBeklemeSuresi = 10;
+
+    /// <summary>
+    /// WAL günlük moduna geçer: yazma sürerken okumalar beklemez. Ayar veritabanı dosyasında kalıcıdır;
+    /// uygulama açılışında bir kez çağrılır.
+    /// </summary>
+    public void WalModunuAc() => Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        if (!optionsBuilder.IsConfigured)
-            optionsBuilder.UseSqlite($"Data Source={_veritabaniYolu}");
+        if (optionsBuilder.IsConfigured)
+            return;
+
+        var baglanti = new SqliteConnectionStringBuilder
+        {
+            DataSource = _veritabaniYolu,
+            DefaultTimeout = KilitBeklemeSuresi
+        };
+        optionsBuilder.UseSqlite(baglanti.ToString());
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
