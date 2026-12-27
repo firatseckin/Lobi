@@ -46,8 +46,8 @@ public partial class AiTahminServisi
     public async Task<Tahmin> TahminYapAsync(int macId, CancellationToken iptal = default)
     {
         var k = _karsilastirma.MacIcin(macId);
-        if (k.Mac!.Durum == MacDurumu.Oynandi)
-            throw new DogrulamaHatasi("Bu maç oynandı; tahmin yalnızca oynanmamış maçlar için yapılır.");
+        if (k.Mac!.Durum != MacDurumu.Planlandi)
+            throw new DogrulamaHatasi("Bu maç başladı; tahmin yalnızca henüz başlamamış maçlar için yapılır.");
 
         string yanit = await _yapayZeka.MetinUretAsync(SistemTalimati, IstemOlustur(k), iptal).ConfigureAwait(false);
         var tahmin = Ayristir(yanit, k.Takim1.Takim.Kisaltma, k.Takim2.Takim.Kisaltma);

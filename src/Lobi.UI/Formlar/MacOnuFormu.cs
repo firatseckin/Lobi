@@ -388,10 +388,11 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
     {
         var mac = _k?.Mac;
         bool macVar = mac is not null;
-        bool oynandi = mac?.Durum == MacDurumu.Oynandi;
-        _btnTahmin.Enabled = macVar && !oynandi && _iptal is null;
+        // Tahmin yalnızca başlamamış maçta yapılır ve silinir; canlı ve oynanmış maçta yalnızca gösterilir.
+        bool basladi = macVar && mac!.Durum != MacDurumu.Planlandi;
+        _btnTahmin.Enabled = macVar && !basladi && _iptal is null;
         _btnTahmin.Text = mac?.TahminVar == true ? "Yeniden tahmin et" : "AI ile tahmin et";
-        _btnSil.Enabled = mac?.TahminVar == true && _iptal is null;
+        _btnSil.Enabled = mac?.TahminVar == true && !basladi && _iptal is null;
 
         if (mac is null)
         {
@@ -401,8 +402,8 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         }
         else if (!mac.TahminVar)
         {
-            _lblTahminSkor.Text = Soluk(oynandi ? "Bu maç için tahmin yapılmamıştı" : "Henüz tahmin yok");
-            _lblTahminDurum.Text = oynandi ? Soluk("Tahmin yalnızca oynanmamış maçlar için yapılır.") : string.Empty;
+            _lblTahminSkor.Text = Soluk(basladi ? "Bu maç için tahmin yapılmamıştı" : "Henüz tahmin yok");
+            _lblTahminDurum.Text = basladi ? Soluk("Tahmin yalnızca henüz başlamamış maçlar için yapılır.") : string.Empty;
             _memoGerekce.EditValue = null;
         }
         else

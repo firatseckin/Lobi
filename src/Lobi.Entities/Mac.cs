@@ -273,14 +273,13 @@ public class Mac : BaseEntity
 
     /// <summary>
     /// Maç öncesi AI tahminini kaydeder. Tahmin de sonuç gibi turnuvanın kuralına uymalıdır
-    /// (eleme maçında beraberlik tahmin edilemez); oynanmış maç için tahmin yapılamaz.
+    /// (eleme maçında beraberlik tahmin edilemez); yalnızca başlamamış maç için yapılabilir.
     /// </summary>
     public void TahminKaydet(int skor1, int skor2, string gerekce)
     {
         if (Turnuva is null)
             throw new InvalidOperationException("Tahmin kaydetmek için maçın turnuvası yüklenmiş olmalı.");
-        if (Durum == MacDurumu.Oynandi)
-            throw new DogrulamaHatasi("Oynanmış bir maç için tahmin yapılamaz.");
+        TahminDegistirilebilirOlmali();
 
         Turnuva.SonucuDogrula(skor1, skor2);
         TahminSkor1 = skor1;
@@ -289,12 +288,24 @@ public class Mac : BaseEntity
         TahminTarihi = DateTime.Now;
     }
 
+    /// <summary>Tahmini siler; yalnızca başlamamış maçta yapılabilir.</summary>
     public void TahminiSil()
     {
+        TahminDegistirilebilirOlmali();
+
         TahminSkor1 = null;
         TahminSkor2 = null;
         AiTahmin = null;
         TahminTarihi = null;
+    }
+
+    /// <summary>
+    /// "Kim bildi" adil kalsın diye AI tahmini maç başladıktan sonra yazılamaz, değiştirilemez ve silinemez.
+    /// </summary>
+    private void TahminDegistirilebilirOlmali()
+    {
+        if (Durum != MacDurumu.Planlandi)
+            throw new DogrulamaHatasi("AI tahmini yalnızca henüz başlamamış bir maçta yapılabilir, değiştirilebilir ya da silinebilir.");
     }
 
     /// <summary>
