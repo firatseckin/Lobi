@@ -1,0 +1,44 @@
+@startuml
+!include ortak.iuml
+title Sequence Diyagramı 1 – Maç sonucu girme
+autonumber
+
+actor Kullanıcı as K
+participant "FiksturFormu" as F
+participant "SonucFormu" as S
+participant "MacServisi" as MS
+participant "LobiContext" as DB
+participant "Mac" as M
+participant "Turnuva\n(Lig / Eleme)" as T
+participant "VeriOlaylari" as V
+
+K -> F : Maç seç, "Sonuç gir"
+F -> MS : Getir(macId)
+MS -> DB : Maç + takımlar + kadrolar
+DB --> MS : Mac
+MS --> F : Mac
+F -> S : ShowDialog()
+K -> S : Skor ve MVP gir, Kaydet
+S -> MS : SonucGir(macId, s1, s2, mvpId)
+MS -> DB : Turnuvayı maçlarıyla yükle
+MS -> T : SonucuDogrula(s1, s2)
+alt Eleme maçında beraberlik
+  T --> MS : DogrulamaHatasi
+  MS --> S : hata
+  S --> K : Alanın yanında uyarı
+else Geçerli skor
+  MS -> M : SonucGir(s1, s2)
+  MS -> M : MvpBelirle(oyuncu)
+  opt Eleme ve tur tamamlandı
+    MS -> T : SonrakiTuruOlustur(buTur)
+    T --> MS : yeni maçlar
+  end
+  MS -> MS : Şampiyonu kontrol et,\nturnuva durumunu güncelle
+  MS -> DB : SaveChanges()
+  MS --> S : SonucOzeti(yeniTur, şampiyon)
+  S --> F : DialogResult.OK
+  F -> V : Bildir()
+  V -> F : VerileriYenile() (tüm açık ekranlar)
+  F --> K : Güncel fikstür ve özet mesajı
+end
+@enduml

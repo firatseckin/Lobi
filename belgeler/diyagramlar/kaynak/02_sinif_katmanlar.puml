@@ -1,0 +1,145 @@
+@startuml
+!include ortak.iuml
+title Sınıf Diyagramı 2 – Katmanlar, servisler ve yapay zekâ
+hide empty members
+skinparam linetype ortho
+
+package "Lobi.UI  (Windows Forms + DevExpress)" as UI {
+  class AnaForm <<RibbonForm>> {
+    +EkranAc<TForm>() : void
+  }
+  interface IYenilenebilir {
+    +VerileriYenile() : void
+  }
+  class ListeFormu <<temel form>>
+  class DuzenlemeFormu <<temel form>>
+  class SonucFormu
+  class OyuncuDuzenleFormu
+  abstract class ProfilFormu <<abstract>>
+  class FiksturFormu
+  class MacOnuFormu
+  class TakimProfiliFormu
+  class OyuncuProfiliFormu
+  class RaporlarFormu
+  class TurnuvaRaporu <<XtraReport>>
+}
+
+package "Lobi.Business  (iş kuralları)" as BL {
+  abstract class "CrudServisi<T>" as Crud <<template method>> {
+    +Listele() : List<T>
+    +Getir(id) : T?
+    +Kaydet(varlik : T) : void
+    +Sil(id) : void
+    #{abstract} ListeSorgusu(db) : IQueryable<T>
+    #KaydetmedenOnceKontrol(db, varlik)
+    #KayitOncesiHazirla(db, mevcut, varlik)
+    #SilmedenOnceKontrol(db, varlik)
+  }
+  class OyunServisi
+  class TakimServisi
+  class OyuncuServisi {
+    +BiyografiKaydet(id, metin) : void
+  }
+  class TurnuvaServisi {
+    +Olustur(istek : TurnuvaIstegi) : Turnuva
+    +DetayGetir(id) : Turnuva?
+  }
+  class MacServisi {
+    +SonucGir(macId, s1, s2, mvp?) : SonucOzeti
+    +SonucuSil(macId) : void
+    +PuanDurumu(turnuvaId) : List<PuanSatiri>
+    +TahminKaydet(macId, s1, s2, gerekce) : void
+    +TahminBasarisi() : TahminBasarisi
+    +{static} Sampiyon(turnuva) : Takim?
+  }
+  class ProfilServisi {
+    +TakimProfili(id) : TakimProfili
+    +OyuncuProfili(id) : OyuncuProfili
+  }
+  class KarsilastirmaServisi {
+    +MacIcin(macId) : Karsilastirma
+    +Takimlar(t1, t2) : Karsilastirma
+  }
+  class LobiEndeksi <<static>> {
+    +{static} Hesapla(maclar) : Dictionary<int, double>
+    +{static} KazanmaOlasiligi(ra, rb) : double
+  }
+  class AiSpikerServisi {
+    +OzetUretAsync(macId) : Task<string>
+  }
+  class AiTahminServisi {
+    +TahminYapAsync(macId) : Task<Tahmin>
+    +{static} Ayristir(yanit, k1, k2) : Tahmin
+  }
+  class AiTanitimServisi {
+    +TanitimYazAsync(oyuncuId) : Task<string>
+  }
+  interface IYapayZekaServisi {
+    +SaglayiciAdi : string
+    +MetinUretAsync(talimat, istem) : Task<string>
+  }
+  class GeminiServisi {
+    -_http : HttpClient
+  }
+  class YapayZekaAyarlari {
+    +Yukle() : YapayZekaAyarlari
+    +ServisOlustur() : IYapayZekaServisi
+  }
+  class YapayZekaHatasi <<exception>>
+}
+
+package "Lobi.DataAccess  (EF Core + SQLite)" as DAL {
+  class LobiContext <<DbContext>> {
+    +Oyunlar, Takimlar, Oyuncular
+    +Turnuvalar, Maclar, TransferKayitlari
+  }
+  interface "IRepository<T>" as IRepo {
+    +TumunuGetir() : List<T>
+    +Bul(kosul) : List<T>
+    +Ekle(T) / Guncelle(T) / Sil(T)
+  }
+  class "Repository<T>" as Repo
+}
+
+package "Lobi.Entities" as ENT {
+  abstract class BaseEntity
+}
+
+Crud <|-- OyunServisi
+Crud <|-- TakimServisi
+Crud <|-- OyuncuServisi
+IRepo <|.. Repo
+IYapayZekaServisi <|.. GeminiServisi
+Crud ..> Repo : kullanır
+Repo --> LobiContext
+TurnuvaServisi --> LobiContext
+MacServisi --> LobiContext
+ProfilServisi --> LobiContext
+KarsilastirmaServisi --> ProfilServisi
+KarsilastirmaServisi ..> LobiEndeksi
+AiTahminServisi --> KarsilastirmaServisi
+AiTahminServisi --> MacServisi
+AiTanitimServisi --> ProfilServisi
+AiSpikerServisi o--> IYapayZekaServisi
+AiTahminServisi o--> IYapayZekaServisi
+AiTanitimServisi o--> IYapayZekaServisi
+YapayZekaAyarlari ..> GeminiServisi : oluşturur
+GeminiServisi ..> YapayZekaHatasi : fırlatır
+LobiContext ..> BaseEntity
+
+IYenilenebilir <|.. ListeFormu
+IYenilenebilir <|.. FiksturFormu
+IYenilenebilir <|.. ProfilFormu
+IYenilenebilir <|.. MacOnuFormu
+ProfilFormu <|-- TakimProfiliFormu
+ProfilFormu <|-- OyuncuProfiliFormu
+AnaForm o-- IYenilenebilir : MDI sekmeleri
+ListeFormu ..> Crud
+FiksturFormu ..> MacServisi
+MacOnuFormu ..> AiTahminServisi
+OyuncuProfiliFormu ..> AiTanitimServisi
+RaporlarFormu ..> TurnuvaRaporu
+DuzenlemeFormu <|-- SonucFormu
+DuzenlemeFormu <|-- OyuncuDuzenleFormu
+SonucFormu ..> MacServisi
+@enduml

@@ -1,0 +1,45 @@
+@startuml
+!include ortak.iuml
+title Sequence Diyagramı 2 – AI ile maç öncesi tahmin
+autonumber
+
+actor Kullanıcı as K
+participant "MacOnuFormu" as F
+participant "AiTahminServisi" as A
+participant "KarsilastirmaServisi" as KS
+participant "LobiEndeksi" as E
+participant "GeminiServisi\n: IYapayZekaServisi" as G
+participant "Gemini API" as API
+participant "MacServisi" as MS
+participant "Mac" as M
+
+K -> F : "AI ile tahmin et"
+F -> A : TahminYapAsync(macId)
+A -> KS : MacIcin(macId)
+KS -> KS : İki takımın profili, form,\naralarındaki maçlar, puan durumu
+KS -> E : Hesapla(oynanan maçlar)
+E --> KS : endeksler
+KS -> E : KazanmaOlasiligi(e1, e2)
+KS --> A : Karsilastirma
+A -> A : IstemOlustur(karşılaştırma)
+A -> G : MetinUretAsync(sistemTalimatı, istem)
+G -> API : HTTP POST generateContent
+API --> G : "KAZANAN / SKOR / GEREKÇE"
+G --> A : yanıt metni
+A -> A : Ayristir(yanıt)
+alt Biçim bozuk ya da elemede beraberlik
+  A --> F : YapayZekaHatasi
+  F --> K : "Lütfen tekrar deneyin"
+else Geçerli tahmin
+  A -> MS : TahminKaydet(macId, s1, s2, gerekçe)
+  MS -> M : TahminKaydet(...)
+  M -> M : Turnuva.SonucuDogrula(s1, s2)
+  MS --> A
+  A --> F : Tahmin
+  F --> K : Tahmini skor ve gerekçe
+end
+note over F, M
+  Maç oynandıktan sonra ekran tahminin tutup tutmadığını
+  (Mac.TahminKazananiBildi) ve AI'ın genel isabetini gösterir.
+end note
+@enduml

@@ -1,0 +1,25 @@
+@startuml
+!include ortak.iuml
+title Etkileşim (İletişim) Diyagramı – Oyuncunun takımını değiştirme
+left to right direction
+hide empty members
+
+object ":Kullanıcı" as K
+object ":OyuncuDuzenleFormu" as F
+object ":OyuncuServisi\n(CrudServisi<Oyuncu>)" as S
+object ":Repository<Oyuncu>" as R
+object ":LobiContext" as DB
+object ":TransferKaydi" as T
+object ":VeriOlaylari" as V
+object ":OyuncuProfiliFormu" as P
+
+K --> F : 1: yeni takımı seç, Kaydet
+F --> S : 2: Kaydet(oyuncu)
+S --> DB : 3: KaydetmedenOnceKontrol()\n(kadro sınırı, aynı oyun)
+S --> T : 4: KayitOncesiHazirla():\nnew TransferKaydi(eski, yeni, tarih)
+S --> DB : 5: TransferKayitlari.Add(kayıt)
+S --> R : 6: Guncelle(oyuncu)
+R --> DB : 7: SaveChanges()\n(oyuncu + transfer tek işlemde)
+F --> V : 8: Bildir()
+V --> P : 9: VerileriYenile()\n(kariyer dönemleri yeniden hesaplanır)
+@enduml

@@ -1,0 +1,171 @@
+@startuml
+!include ortak.iuml
+title Sınıf Diyagramı 1 – Varlıklar (Lobi.Entities)
+hide empty members
+
+
+abstract class BaseEntity <<abstract>> {
+  +Id : int
+  +OlusturmaTarihi : DateTime
+}
+
+class Oyun {
+  -_ad : string
+  -_kisaltma : string
+  +Ad : string
+  +Kisaltma : string
+  +TakimBasinaOyuncu : int
+  +Takimlar : ICollection<Takim>
+  +Turnuvalar : ICollection<Turnuva>
+}
+
+class Takim {
+  -_ad : string
+  -_kisaltma : string
+  -_rozetRengi : string
+  +Ad : string
+  +Kisaltma : string
+  +RozetRengi : string
+  +Logo : byte[]?
+  +OyunId : int
+  +Oyuncular : ICollection<Oyuncu>
+}
+
+class Oyuncu {
+  +{static} BiyografiSiniri : int = 600
+  -_nick : string
+  -_biyografi : string?
+  +Nick : string
+  +Rol : string?
+  +Biyografi : string?
+  +TakimId : int
+  +TakimaKatilmaTarihi : DateTime?
+  +Transferler : ICollection<TransferKaydi>
+}
+
+class TransferKaydi {
+  +OyuncuId : int
+  +EskiTakimId : int?
+  +EskiTakimAdi : string?
+  +YeniTakimId : int?
+  +YeniTakimAdi : string
+  +Tarih : DateTime
+  +IlkKayitMi : bool
+}
+
+abstract class Turnuva <<abstract>> {
+  -_ad : string
+  +Ad : string
+  +BaslangicTarihi : DateTime
+  +OdulHavuzu : decimal
+  +Durum : TurnuvaDurumu
+  +OyunId : int
+  +Katilimcilar : ICollection<TurnuvaTakim>
+  +Maclar : ICollection<Mac>
+  +{abstract} FormatAdi : string
+  +{abstract} TurAdi(tur : int) : string
+  +{abstract} TakimSayisiUygunMu(n : int, out neden) : bool
+  +{abstract} FiksturOlustur(takimlar) : IReadOnlyList<Mac>
+  +SonucuDogrula(skor1 : int, skor2 : int) : void
+  #FiksturOncesiKontrol(takimlar) : void
+  #MacOlustur(t1, t2, tur, eslesmeNo) : Mac
+}
+
+class LigTurnuvasi {
+  +CiftDevreli : bool
+  +GalibiyetPuani : int = 3
+  +BeraberlikPuani : int = 1
+  +FiksturOlustur(takimlar) : IReadOnlyList<Mac>
+  +PuanDurumuHesapla(takimlar, maclar) : List<PuanSatiri>
+}
+
+class ElemeTurnuvasi {
+  +FiksturOlustur(takimlar) : IReadOnlyList<Mac>
+  +SonrakiTuruOlustur(buTur) : IReadOnlyList<Mac>
+  +SonucuDogrula(skor1, skor2) : void
+  +{static} TurAdiniBul(tur, toplamTakim) : string
+}
+
+class TurnuvaTakim <<ara tablo>> {
+  +TurnuvaId : int
+  +TakimId : int
+  +Sira : int
+  +KatilimTarihi : DateTime
+}
+
+class Mac {
+  +TurnuvaId : int
+  +Takim1Id : int
+  +Takim2Id : int
+  +Tur : int
+  +EslesmeNo : int
+  +Tarih : DateTime?
+  +Skor1 : int? {readOnly}
+  +Skor2 : int? {readOnly}
+  +Durum : MacDurumu {readOnly}
+  +AiOzet : string?
+  +MvpOyuncuId : int? {readOnly}
+  +AiTahmin : string? {readOnly}
+  +TahminSkor1 / TahminSkor2 : int? {readOnly}
+  +Kazanan : Takim?
+  +TahminKazananiBildi : bool?
+  +SonucGir(skor1, skor2) : void
+  +SonucuSil() : void
+  +MvpBelirle(oyuncu : Oyuncu?) : void
+  +TahminKaydet(skor1, skor2, gerekce) : void
+  +TahminiSil() : void
+}
+
+class PuanSatiri <<hesaplanan>> {
+  +Takim : Takim
+  +Sira : int
+  +Oynanan, Galibiyet, Beraberlik, Maglubiyet : int
+  +Atilan, Yenilen : int
+  +Averaj : int
+  +Puan : int
+}
+
+enum TurnuvaDurumu {
+  Hazirlaniyor
+  DevamEdiyor
+  Tamamlandi
+}
+
+enum MacDurumu {
+  Planlandi
+  Oynandi
+}
+
+class DogrulamaHatasi <<exception>> {
+  +Alan : string?
+}
+
+BaseEntity <|-- Oyun
+BaseEntity <|-- Takim
+BaseEntity <|-- Oyuncu
+BaseEntity <|-- Turnuva
+BaseEntity <|-- Mac
+BaseEntity <|-- TransferKaydi
+Turnuva <|-- LigTurnuvasi
+Turnuva <|-- ElemeTurnuvasi
+
+Oyun "1" *-- "0..*" Takim
+Oyun "1" -- "0..*" Turnuva
+Takim "1" *-- "0..*" Oyuncu
+Oyuncu "1" *-- "0..*" TransferKaydi
+Turnuva "1" *-- "0..*" TurnuvaTakim
+Takim "1" -- "0..*" TurnuvaTakim
+Turnuva "1" *-- "0..*" Mac
+Mac "0..*" --> "2" Takim : Takim1, Takim2
+Mac "0..*" --> "0..1" Oyuncu : MVP
+TransferKaydi --> "0..1" Takim : eski / yeni
+LigTurnuvasi ..> PuanSatiri : hesaplar
+Turnuva --> TurnuvaDurumu
+Mac --> MacDurumu
+Mac ..> DogrulamaHatasi : fırlatır
+note bottom of Turnuva
+  Çok biçimlilik: fikstür, tur adları ve
+  sonuç kuralı her turnuva türünde farklı.
+  Tek tabloda saklanır (TPH, "Format" ayırıcı).
+end note
+@enduml

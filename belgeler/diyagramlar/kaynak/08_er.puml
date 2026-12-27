@@ -1,0 +1,116 @@
+@startuml
+!include ortak.iuml
+title ER Diyagramı – Lobi veritabanı (SQLite)
+hide circle
+skinparam class {
+  BackgroundColor #FBFAFF
+  BorderColor #7C5CFF
+  HeaderBackgroundColor #ECE7FF
+}
+
+entity "Oyunlar" as Oyunlar {
+  * Id : INTEGER <<PK>>
+  --
+  * Ad : TEXT(50) <<UNIQUE>>
+  * Kisaltma : TEXT(10)
+  * TakimBasinaOyuncu : INTEGER
+  * OlusturmaTarihi : TEXT
+}
+
+entity "Takimlar" as Takimlar {
+  * Id : INTEGER <<PK>>
+  --
+  * OyunId : INTEGER <<FK>>
+  * Ad : TEXT(50)  (oyun içinde benzersiz)
+  * Kisaltma : TEXT(5)
+  * RozetRengi : TEXT(7)
+  Logo : BLOB
+  * OlusturmaTarihi : TEXT
+}
+
+entity "Oyuncular" as Oyuncular {
+  * Id : INTEGER <<PK>>
+  --
+  * TakimId : INTEGER <<FK>>
+  * Nick : TEXT(30)
+  Rol : TEXT(20)
+  Biyografi : TEXT(600)
+  TakimaKatilmaTarihi : TEXT
+  * OlusturmaTarihi : TEXT
+}
+
+entity "TransferKayitlari" as Transfer {
+  * Id : INTEGER <<PK>>
+  --
+  * OyuncuId : INTEGER <<FK>>
+  EskiTakimId : INTEGER <<FK>>
+  EskiTakimAdi : TEXT(50)
+  YeniTakimId : INTEGER <<FK>>
+  * YeniTakimAdi : TEXT(50)
+  * Tarih : TEXT
+  * OlusturmaTarihi : TEXT
+}
+
+entity "Turnuvalar" as Turnuvalar {
+  * Id : INTEGER <<PK>>
+  --
+  * OyunId : INTEGER <<FK>>
+  * Format : TEXT(10)  (Lig | Eleme)
+  * Ad : TEXT(80)
+  * BaslangicTarihi : TEXT
+  * OdulHavuzu : TEXT (decimal)
+  * Durum : TEXT(20)
+  CiftDevreli : INTEGER (lig)
+  GalibiyetPuani : INTEGER (lig)
+  BeraberlikPuani : INTEGER (lig)
+  * OlusturmaTarihi : TEXT
+}
+
+entity "TurnuvaTakimlari" as TT {
+  * TurnuvaId : INTEGER <<PK, FK>>
+  * TakimId : INTEGER <<PK, FK>>
+  --
+  * Sira : INTEGER
+  * KatilimTarihi : TEXT
+}
+
+entity "Maclar" as Maclar {
+  * Id : INTEGER <<PK>>
+  --
+  * TurnuvaId : INTEGER <<FK>>
+  * Takim1Id : INTEGER <<FK>>
+  * Takim2Id : INTEGER <<FK>>
+  * Tur : INTEGER
+  * EslesmeNo : INTEGER
+  Tarih : TEXT
+  Skor1 : INTEGER
+  Skor2 : INTEGER
+  * Durum : TEXT(20)
+  AiOzet : TEXT(2000)
+  MvpOyuncuId : INTEGER <<FK>>
+  AiTahmin : TEXT(1000)
+  TahminSkor1 : INTEGER
+  TahminSkor2 : INTEGER
+  TahminTarihi : TEXT
+  * OlusturmaTarihi : TEXT
+}
+
+Oyunlar ||--o{ Takimlar : "sahip olur"
+Oyunlar ||--o{ Turnuvalar : "oynanır"
+Takimlar ||--o{ Oyuncular : "kadro"
+Oyuncular ||--o{ Transfer : "kariyer"
+Takimlar |o--o{ Transfer : "eski / yeni takım"
+Turnuvalar ||--o{ TT : "katılımcı"
+Takimlar ||--o{ TT : "katılır"
+Turnuvalar ||--o{ Maclar : "içerir"
+Takimlar ||--o{ Maclar : "Takım 1 / Takım 2"
+Oyuncular |o--o{ Maclar : "MVP"
+note right of Maclar
+  CHECK: Takim1Id <> Takim2Id
+  CHECK: Skor1, Skor2 >= 0 (ya da boş)
+end note
+note right of Turnuvalar
+  Lig ve Eleme turnuvaları tek tabloda
+  (TPH kalıtım, "Format" ayırıcı sütun)
+end note
+@enduml
