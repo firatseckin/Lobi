@@ -30,6 +30,12 @@ public class Oyun : BaseEntity
         }
     }
 
+    /// <summary>Oyunun branşı; branş seçilmeyen oyun e-spordur.</summary>
+    public BransTuru BransTuru { get; set; } = BransTuru.Espor;
+
+    /// <summary>Branşa özgü davranış (skor birimi, olay türleri, istatistik alanları).</summary>
+    public Brans Brans => Brans.Getir(BransTuru);
+
     public ICollection<Takim> Takimlar { get; set; } = new List<Takim>();
 
     public ICollection<Turnuva> Turnuvalar { get; set; } = new List<Turnuva>();

@@ -12,6 +12,7 @@ internal class OyunYapilandirma : IEntityTypeConfiguration<Oyun>
         b.Property(o => o.Ad).IsRequired().HasMaxLength(50);
         b.Property(o => o.Kisaltma).IsRequired().HasMaxLength(10);
         b.HasIndex(o => o.Ad).IsUnique();
+        b.Ignore(o => o.Brans); // Saklanan yalnızca BransTuru'dur; Brans ondan türetilir.
     }
 }
 

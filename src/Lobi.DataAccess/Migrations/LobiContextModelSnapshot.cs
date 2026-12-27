@@ -104,6 +104,9 @@ namespace Lobi.DataAccess.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("BransTuru")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Kisaltma")
                         .IsRequired()
                         .HasMaxLength(10)
