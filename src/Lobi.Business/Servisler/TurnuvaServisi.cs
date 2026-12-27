@@ -34,6 +34,17 @@ public class TurnuvaServisi
     /// <summary>Maçlar her turda bu saatte başlar (örn. 18:00).</summary>
     public const int MacSaati = 18;
 
+    /// <summary>Verilen formatın oynanabildiği takım sayıları; kayıtla kurulan turnuvanın kontenjanı bunlardan seçilir.</summary>
+    public static IReadOnlyList<int> UygunTakimSayilari(TurnuvaFormati format) =>
+        BosTurnuva(format, ciftDevreli: false).UygunTakimSayilari();
+
+    private static Turnuva BosTurnuva(TurnuvaFormati format, bool ciftDevreli) => format switch
+    {
+        TurnuvaFormati.Lig => new LigTurnuvasi { CiftDevreli = ciftDevreli },
+        TurnuvaFormati.Eleme => new ElemeTurnuvasi(),
+        _ => throw new ArgumentOutOfRangeException(nameof(format), "Bilinmeyen turnuva formatı.")
+    };
+
     public List<Turnuva> Listele()
     {
         using var db = new LobiContext();
@@ -147,12 +158,7 @@ public class TurnuvaServisi
     /// <summary>İstekteki bilgilerle henüz kaydedilmemiş, takımsız turnuvayı kurar.</summary>
     private static Turnuva YeniTurnuva(LobiContext db, TurnuvaIstegi istek)
     {
-        Turnuva turnuva = istek.Format switch
-        {
-            TurnuvaFormati.Lig => new LigTurnuvasi { CiftDevreli = istek.CiftDevreli },
-            TurnuvaFormati.Eleme => new ElemeTurnuvasi(),
-            _ => throw new ArgumentOutOfRangeException(nameof(istek), "Bilinmeyen turnuva formatı.")
-        };
+        var turnuva = BosTurnuva(istek.Format, istek.CiftDevreli);
         turnuva.Ad = istek.Ad;
         turnuva.OyunId = istek.OyunId;
         turnuva.BaslangicTarihi = istek.BaslangicTarihi.Date;

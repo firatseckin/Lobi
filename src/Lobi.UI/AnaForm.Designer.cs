@@ -42,6 +42,10 @@ partial class AnaForm
         ogeMaclar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogePuanTablosu = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogeKarsilastir = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        grpSosyal = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeBasvurular = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogePaylasim = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeDuyuru = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         grpYapayZeka = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogeAiSpiker = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogeAiTahmin = new DevExpress.XtraBars.Navigation.AccordionControlElement();
@@ -96,7 +100,7 @@ partial class AnaForm
         // 
         menu.AllowItemSelection = true;
         menu.Dock = DockStyle.Fill;
-        menu.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeAnaSayfa, grpKayitlar, grpTurnuva, grpYapayZeka, grpRaporlar });
+        menu.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeAnaSayfa, grpKayitlar, grpTurnuva, grpSosyal, grpYapayZeka, grpRaporlar });
         menu.ExpandElementMode = DevExpress.XtraBars.Navigation.ExpandElementMode.Multiple;
         menu.ExpandGroupOnHeaderClick = false;
         menu.Location = new Point(0, 0);
@@ -172,6 +176,31 @@ partial class AnaForm
         ogeKarsilastir.Name = "ogeKarsilastir";
         ogeKarsilastir.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
         ogeKarsilastir.Text = "Karşılaştır";
+        // 
+        // grpSosyal
+        // 
+        grpSosyal.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeBasvurular, ogePaylasim, ogeDuyuru });
+        grpSosyal.Expanded = true;
+        grpSosyal.Name = "grpSosyal";
+        grpSosyal.Text = "Sosyal";
+        // 
+        // ogeBasvurular
+        // 
+        ogeBasvurular.Name = "ogeBasvurular";
+        ogeBasvurular.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeBasvurular.Text = "Başvurular";
+        // 
+        // ogePaylasim
+        // 
+        ogePaylasim.Name = "ogePaylasim";
+        ogePaylasim.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogePaylasim.Text = "Paylaşım";
+        // 
+        // ogeDuyuru
+        // 
+        ogeDuyuru.Name = "ogeDuyuru";
+        ogeDuyuru.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeDuyuru.Text = "Duyuru";
         // 
         // grpYapayZeka
         // 
@@ -282,6 +311,10 @@ partial class AnaForm
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeMaclar;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogePuanTablosu;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeKarsilastir;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement grpSosyal;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeBasvurular;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogePaylasim;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeDuyuru;
     private DevExpress.XtraBars.Navigation.AccordionControlElement grpYapayZeka;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeAiSpiker;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeAiTahmin;

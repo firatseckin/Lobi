@@ -290,6 +290,10 @@ public class ProfilServisi
 
         switch (turnuva)
         {
+            case { Maclar.Count: 0 }:
+                sonuc = "Kayıtlar sürüyor"; // fikstür kayıtlar kapanınca oluşur; henüz sıra yok
+                break;
+
             case LigTurnuvasi lig:
             {
                 var tablo = lig.PuanDurumuHesapla(lig.Katilimcilar.Select(k => k.Takim), lig.Maclar);

@@ -41,10 +41,18 @@ public sealed class LobiSunucusu : IAsyncDisposable
 
     private readonly SemaphoreSlim _sira = new(1, 1);
     private readonly HizSiniri _hizSiniri;
+    private readonly IPAddress? _agAdresi;
     private WebApplication? _uygulama;
 
     /// <param name="saat">Hız sınırının saati; verilmezse sistem saati (testler için).</param>
-    public LobiSunucusu(TimeProvider? saat = null) => _hizSiniri = new HizSiniri(saat ?? TimeProvider.System);
+    /// <param name="agAdresi">
+    /// Yerel ağa açılınca bütün arayüzler yerine 127.0.0.1 ile birlikte bağlanılacak adres (testler için).
+    /// </param>
+    public LobiSunucusu(TimeProvider? saat = null, IPAddress? agAdresi = null)
+    {
+        _hizSiniri = new HizSiniri(saat ?? TimeProvider.System);
+        _agAdresi = agAdresi;
+    }
 
     /// <summary>Son başlatmada dinlenen port.</summary>
     public int Port { get; private set; }
@@ -55,6 +63,9 @@ public sealed class LobiSunucusu : IAsyncDisposable
     public string? AgAdresi { get; private set; }
 
     public bool Calisiyor => _uygulama is not null;
+
+    /// <summary>Bilgisayar telefonların erişebileceği bir ağa bağlı mı.</summary>
+    public bool AgVar => (_agAdresi ?? AgIpAdresi()) is not null;
 
     /// <summary>
     /// Sunucuyu başlatır; çalışıyorsa yeni ayarlarla yeniden başlatır. <paramref name="tercihPort"/> doluysa
@@ -91,7 +102,7 @@ public sealed class LobiSunucusu : IAsyncDisposable
 
                 _uygulama = uygulama;
                 Port = new Uri(uygulama.Urls.First()).Port;
-                AgAdresi = yerelAg && AgIpAdresi() is { } ip ? $"http://{ip}:{Port}" : null;
+                AgAdresi = yerelAg && (_agAdresi ?? AgIpAdresi()) is { } ip ? $"http://{ip}:{Port}" : null;
                 return;
             }
 
@@ -142,7 +153,9 @@ public sealed class LobiSunucusu : IAsyncDisposable
         {
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxRequestBodySize = BaglantiKesmeSiniri;
-            kestrel.Listen(yerelAg ? IPAddress.Any : IPAddress.Loopback, port);
+            kestrel.Listen(yerelAg && _agAdresi is null ? IPAddress.Any : IPAddress.Loopback, port);
+            if (yerelAg && _agAdresi is not null)
+                kestrel.Listen(_agAdresi, port);
         });
         kurucu.Services.AddRoutingCore();
         // ASP.NET'in varsayılanı '<' gibi karakterleri olduğu gibi yazar; burada kaçışlı yazılır,

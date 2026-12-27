@@ -19,6 +19,23 @@ public class OyunServisi : CrudServisi<Oyun>
             throw new DogrulamaHatasi($"\"{oyun.Ad}\" adında bir oyun zaten var.", nameof(Oyun.Ad));
     }
 
+    /// <summary>
+    /// Branş skorun ve istatistiklerin anlamını belirler: harita ya da gol girilmiş bir oyunda değiştirilirse
+    /// kayıtlı veriler okunamaz hale gelir.
+    /// </summary>
+    protected override void GuncellemedenOnceKontrol(LobiContext db, Oyun mevcut, Oyun yeni)
+    {
+        if (mevcut.BransTuru == yeni.BransTuru)
+            return;
+
+        if (db.Maclar.Any(m => m.Turnuva.OyunId == mevcut.Id
+            && (m.Durum == MacDurumu.Canli || m.Olaylar.Any() || db.OyuncuMacIstatistikleri.Any(i => i.MacId == m.Id))))
+        {
+            throw new DogrulamaHatasi(
+                "Bu oyunun maçlarına harita, gol ya da istatistik girilmiş; branşı artık değiştirilemez.", nameof(Oyun.BransTuru));
+        }
+    }
+
     protected override void SilmedenOnceKontrol(LobiContext db, Oyun oyun)
     {
         int takimSayisi = db.Takimlar.Count(t => t.OyunId == oyun.Id);

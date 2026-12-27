@@ -13,7 +13,8 @@ internal static class MenuCizici
     private static readonly Font SeciliYazi = new("Segoe UI Semibold", 10.5f);
     private static readonly Font GrupYazisi = new("Segoe UI", 9f);
 
-    public static void Ciz(CustomDrawElementEventArgs e, bool secili, float olcek)
+    /// <param name="sayi">Öğenin sağındaki rozette yazan sayı (bekleyen başvuru); 0 ise rozet yoktur.</param>
+    public static void Ciz(CustomDrawElementEventArgs e, bool secili, float olcek, int sayi = 0)
     {
         int O(float piksel) => (int)Math.Round(piksel * olcek);
 
@@ -43,12 +44,23 @@ internal static class MenuCizici
 
         var metin = new Rectangle(simgeAlani.Right + O(12), kutu.Y, kutu.Right - simgeAlani.Right - O(20), kutu.Height);
         Yaz(e.Cache, e.Element.Text, secili ? SeciliYazi : OgeYazisi, renk.Metin, metin, VertAlignment.Center);
+
+        if (sayi <= 0)
+            return;
+        string yazi = sayi > 99 ? "99+" : sayi.ToString();
+        int genislik = O(yazi.Length == 1 ? 20 : 14 + 7 * yazi.Length), yukseklik = O(20);
+        var rozet = new Rectangle(kutu.Right - O(8) - genislik, kutu.Y + (kutu.Height - yukseklik) / 2, genislik, yukseklik);
+        using var daire = CizimKontrolu.Yuvarlak(rozet, yukseklik / 2f);
+        e.Cache.FillPath(e.Cache.GetSolidBrush(renk.Mor), daire);
+        Yaz(e.Cache, yazi, GrupYazisi, renk.MorUzeri, rozet, VertAlignment.Center, StringAlignment.Center);
     }
 
-    private static void Yaz(GraphicsCache cache, string metin, Font yazi, Color renk, Rectangle alan, VertAlignment dikey)
+    private static void Yaz(GraphicsCache cache, string metin, Font yazi, Color renk, Rectangle alan, VertAlignment dikey,
+        StringAlignment yatay = StringAlignment.Near)
     {
         using var bicim = new StringFormat
         {
+            Alignment = yatay,
             FormatFlags = StringFormatFlags.NoWrap,
             Trimming = StringTrimming.EllipsisCharacter,
             LineAlignment = dikey == VertAlignment.Bottom ? StringAlignment.Far : StringAlignment.Center

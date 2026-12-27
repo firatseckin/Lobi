@@ -17,6 +17,8 @@ public class TurnuvalarFormu : ListeFormu
         Text = "Turnuvalar";
         BtnDuzenle.Text = "Bilgiler";
         ButonEkle("Fikstür", Simgeler.Takvim, FiksturuAc);
+        ButonEkle("Başvurular", Simgeler.Cizgi("inbox", MarkaRenkleri.Mor), BasvurulariAc);
+        ButonEkle("Duyuru yaz", Simgeler.Cizgi("megaphone", MarkaRenkleri.Mor), DuyuruYaz);
 
         Gorunum.Columns.AddVisible(nameof(Turnuva.Ad), "Turnuva");
         Gorunum.Columns.AddVisible(nameof(Turnuva.FormatAdi), "Format");
@@ -47,7 +49,9 @@ public class TurnuvalarFormu : ListeFormu
             if (e.Column.FieldName == TakimSayisiAlani)
                 e.Value = turnuva.Katilimcilar.Count;
             else if (e.Column.FieldName == IlerlemeAlani)
-                e.Value = $"{turnuva.Maclar.Count(m => m.Durum == MacDurumu.Oynandi)} / {turnuva.Maclar.Count}";
+                e.Value = turnuva.Maclar.Count == 0
+                    ? "Kayıtlar sürüyor"
+                    : $"{turnuva.Maclar.Count(m => m.Durum == MacDurumu.Oynandi)} / {turnuva.Maclar.Count}";
         };
         Gorunum.CustomColumnDisplayText += (_, e) =>
         {
@@ -68,8 +72,29 @@ public class TurnuvalarFormu : ListeFormu
 
         VerileriYenile();
         KaydaOdaklan(form.OlusturulanId);
-        VeriDegistiBildir();
-        FiksturFormu.Ac(ParentForm, form.OlusturulanId);
+        OlusturulaniAc(ParentForm, this, form);
+    }
+
+    /// <summary>Yeni turnuvayı ekranlara duyurur ve açar: kayıtla kurulduysa başvuruları, yoksa fikstürü.</summary>
+    internal static void OlusturulaniAc(Form? anaForm, Form kaynak, TurnuvaOlusturFormu form)
+    {
+        VeriOlaylari.Bildir(kaynak);
+        if (form.Kayitla)
+            BasvurularFormu.Ac(anaForm, form.OlusturulanId);
+        else
+            FiksturFormu.Ac(anaForm, form.OlusturulanId);
+    }
+
+    private void BasvurulariAc()
+    {
+        if (SeciliKayit<Turnuva>() is { } secili)
+            BasvurularFormu.Ac(ParentForm, secili.Id);
+    }
+
+    private void DuyuruYaz()
+    {
+        if (SeciliKayit<Turnuva>() is { } secili)
+            DuyuruFormu.Ac(ParentForm, secili.Id);
     }
 
     protected override void SeciliyiDuzenle()

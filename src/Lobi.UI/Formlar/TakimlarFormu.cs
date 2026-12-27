@@ -1,7 +1,9 @@
 using Lobi.Business.Servisler;
 using Lobi.Entities;
 using Lobi.UI.Yardimcilar;
+using DevExpress.LookAndFeel;
 using DevExpress.Utils;
+using DevExpress.Utils.Menu;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Repository;
@@ -17,12 +19,14 @@ public class TakimlarFormu : ListeFormu
     private const string RozetAlani = "Rozet";
     private const string OyuncuSayisiAlani = "OyuncuSayisi";
     private readonly TakimServisi _servis = new();
+    private readonly SimpleButton _btnDavet;
 
     public TakimlarFormu()
     {
         Text = "Takımlar";
         Gorunum.RowHeight = 40;
         ButonEkle("Profil", Simgeler.Profil, ProfilAc);
+        _btnDavet = ButonEkle("Davet et", Simgeler.Cizgi("qr-code", MarkaRenkleri.Mor), DavetEt);
 
         var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Squeeze, ShowMenu = false };
         Izgara.RepositoryItems.Add(resim);
@@ -63,6 +67,31 @@ public class TakimlarFormu : ListeFormu
     {
         if (SeciliKayit<Takim>() is { } secili)
             TakimProfiliFormu.Ac(ParentForm, secili.Id);
+    }
+
+    /// <summary>Seçili takımı, oyununda kaydı süren turnuvaya davet eder; birden çok turnuva varsa menüden seçtirir.</summary>
+    private void DavetEt()
+    {
+        if (SeciliKayit<Takim>() is not { } secili)
+            return;
+
+        var turnuvalar = new KayitServisi().KayitTurnuvalari().Where(t => t.OyunId == secili.OyunId).ToList();
+        if (turnuvalar.Count == 0)
+        {
+            throw new DogrulamaHatasi(
+                $"{secili.Oyun.Ad} için kaydı süren turnuva yok. Turnuvalar ekranından Yeni'ye basıp \"Kayıtla topla\"yı seçin, sonra takımı davet edin.");
+        }
+
+        if (turnuvalar.Count == 1)
+        {
+            BaglantiFormu.Davet(this, secili, turnuvalar[0]);
+            return;
+        }
+
+        var menu = new DXPopupMenu();
+        foreach (var turnuva in turnuvalar)
+            menu.Items.Add(new DXMenuItem(turnuva.Ad, (_, _) => Guvenli(() => BaglantiFormu.Davet(this, secili, turnuva))));
+        MenuManagerHelper.ShowMenu(menu, UserLookAndFeel.Default, null, _btnDavet, new Point(0, _btnDavet.Height));
     }
 
     protected override void YeniKayit()

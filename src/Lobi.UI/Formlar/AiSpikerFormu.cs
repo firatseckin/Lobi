@@ -255,7 +255,7 @@ public class AiSpikerFormu : XtraForm, IYenilenebilir, IYarimIs
             else
             {
                 _gosterilenMacId = mac.Id;
-                _lblMac.Text = $"<b>{mac.Takim1.Ad}  {mac.Skor1} - {mac.Skor2}  {mac.Takim2.Ad}</b>\n" +
+                _lblMac.Text = $"<b>{ProfilBilesenleri.Html(mac.Takim1.Ad)}  {mac.Skor1} - {mac.Skor2}  {ProfilBilesenleri.Html(mac.Takim2.Ad)}</b>\n" +
                                $"{mac.Turnuva.Ad}  •  {mac.Turnuva.TurAdi(mac.Tur)}  •  {mac.Turnuva.Oyun.Ad}";
                 _memo.EditValue = mac.AiOzet;
             }

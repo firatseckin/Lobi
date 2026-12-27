@@ -346,8 +346,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
             return;
 
         VerileriYenile();
-        VeriOlaylari.Bildir(this);
-        FiksturFormu.Ac(ParentForm, form.OlusturulanId);
+        TurnuvalarFormu.OlusturulaniAc(ParentForm, this, form);
     }
 
     private void Ekran<TForm>() where TForm : Form, new() => (ParentForm as AnaForm)?.EkranAc<TForm>();

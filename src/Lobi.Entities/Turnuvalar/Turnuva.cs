@@ -74,6 +74,10 @@ public abstract class Turnuva : BaseEntity
     /// <summary>Bu turnuva türünün verilen takım sayısıyla oynanıp oynanamayacağını söyler.</summary>
     public abstract bool TakimSayisiUygunMu(int takimSayisi, out string? neden);
 
+    /// <summary>Bu turnuva türünün oynanabildiği takım sayıları, küçükten büyüğe.</summary>
+    public IReadOnlyList<int> UygunTakimSayilari() =>
+        Enumerable.Range(1, EnFazlaTakim).Where(n => TakimSayisiUygunMu(n, out _)).ToList();
+
     /// <summary>
     /// Katılan takımlara göre ilk fikstürü üretir. Dönen maçlar henüz kaydedilmemiş nesnelerdir;
     /// kaydetmek iş katmanının görevidir.

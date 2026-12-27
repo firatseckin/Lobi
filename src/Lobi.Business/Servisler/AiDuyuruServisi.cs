@@ -113,7 +113,39 @@ public partial class AiDuyuruServisi
         metin = BosSatirlar().Replace(metin, "\n\n").Trim();
         metin = SinirdaKes(metin);
 
-        return string.IsNullOrWhiteSpace(baglanti) ? metin : $"{metin}\n{baglanti.Trim()}";
+        return BaglantiEkle(metin, baglanti);
+    }
+
+    /// <summary>
+    /// Paylaşılacak metin: organizatörün son hali ve altında bağlantı. Elle yazılan metin kısaltılmaz ve
+    /// işaretleri silinmez.
+    /// </summary>
+    public static string BaglantiEkle(string metin, string? baglanti)
+    {
+        metin = metin.ReplaceLineEndings("\n").Trim();
+        return string.IsNullOrWhiteSpace(baglanti) ? metin : $"{metin}\n{baglanti.Trim()}".TrimStart();
+    }
+
+    /// <summary>Turnuvanın durumuna uyan duyuru türü. Maçları yüklü olmalıdır.</summary>
+    public static DuyuruTuru OnerilenTur(Turnuva turnuva) =>
+        turnuva.Maclar.Count == 0 ? DuyuruTuru.KayitAcildi
+        : turnuva.Maclar.Any(m => m.Durum != MacDurumu.Oynandi) ? DuyuruTuru.MacGunu
+        : DuyuruTuru.Sonuc;
+
+    /// <summary>
+    /// Maç günü duyurusunun önerilen günü: bitmemiş maçı olan ilk gün (bugün ya da sonrası; hepsi gecikmişse en
+    /// yakın geçmiş gün), öyle bir gün yoksa bugün.
+    /// </summary>
+    public static DateTime SiradakiMacGunu(Turnuva turnuva, DateTime bugun)
+    {
+        var gunler = turnuva.Maclar
+            .Where(m => m.Durum != MacDurumu.Oynandi && m.Tarih is not null)
+            .Select(m => m.Tarih!.Value.Date)
+            .Distinct()
+            .Order()
+            .ToList();
+        int sira = gunler.FindIndex(g => g >= bugun.Date);
+        return sira >= 0 ? gunler[sira] : gunler.Count > 0 ? gunler[^1] : bugun.Date;
     }
 
     public static string WhatsAppBaglantisi(string metin) => "https://wa.me/?text=" + Uri.EscapeDataString(metin);

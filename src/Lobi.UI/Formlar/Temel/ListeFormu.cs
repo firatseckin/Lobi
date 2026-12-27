@@ -1,5 +1,6 @@
 using Lobi.Entities;
 using Lobi.UI.Yardimcilar;
+using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
@@ -168,7 +169,10 @@ public class ListeFormu : XtraForm, IYenilenebilir
     }
 
     /// <summary>Üst panele, öncekilerin sağına bir buton ekler.</summary>
-    protected SimpleButton ButonEkle(string yazi, string simge, Action islem)
+    protected SimpleButton ButonEkle(string yazi, string simge, Action islem) =>
+        ButonEkle(yazi, Simgeler.Getir(simge), islem);
+
+    protected SimpleButton ButonEkle(string yazi, SvgImage? simge, Action islem)
     {
         var buton = new SimpleButton
         {
@@ -176,7 +180,7 @@ public class ListeFormu : XtraForm, IYenilenebilir
             Location = new Point(_sonrakiButonX, 10),
             Size = new Size(110, 32)
         };
-        buton.ImageOptions.SvgImage = Simgeler.Getir(simge);
+        buton.ImageOptions.SvgImage = simge;
         buton.ImageOptions.SvgImageSize = new Size(16, 16);
         buton.Width = Math.Max(buton.Width, buton.CalcBestSize().Width + 28); // simgesi sonradan verilen düğmeye de yer kalsın
         buton.Click += (_, _) => Guvenli(islem);

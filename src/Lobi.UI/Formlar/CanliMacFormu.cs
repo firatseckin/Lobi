@@ -41,6 +41,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private readonly SkorSayaci _sayac2 = new();
     private readonly System.Windows.Forms.Timer _anlikZamanlayici = new() { Interval = 400 };
     private bool _anlikBekliyor;
+    private int _anlikOlaySayisi; // sayaçlardaki skorun ait olduğu haritadan önce biten harita sayısı
 
     // Gol girişi
     private readonly SimpleButton _btnTakim1 = new();
@@ -74,7 +75,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         foreach (var etiket in new[] { _lblHarita, _lblAtan, _lblAsist, _lblDakika, _lblTakim1, _lblTakim2 })
             etiket.Appearance.FontStyleDelta = FontStyle.Bold;
 
-        _btnHakem = Dugme("Hakem QR'ı", () => HakemQrFormu.Goster(this, _macId));
+        _btnHakem = Dugme("Hakem QR'ı", () => BaglantiFormu.Hakem(this, _macId));
         _btnYayin = Dugme("Yayın bağlantısı", YayinBaglantisiniDuzenle);
         _btnKaydet = Dugme("Kaydet", GirisiKaydet);
         _btnGeriAl = Dugme("Son olayı geri al", SonOlayiGeriAl);
@@ -92,6 +93,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
             {
                 // Her tıklama ayrı kayıt olmasın: kullanıcı durunca telefonlara gönderilir.
                 _anlikBekliyor = true;
+                _anlikOlaySayisi = _mac?.Olaylar.Count ?? 0;
                 _anlikZamanlayici.Stop();
                 _anlikZamanlayici.Start();
             };
@@ -205,8 +207,8 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _btnAna.Text = canli ? "Maçı bitir" : oynandi ? "Sonucu düzelt" : "Canlı başlat";
         _lblIpucu.Text = Ipucu(mac, espor);
         // E-sporda bitirme düğmesi kazanan belli olunca öne çıkar; öncesinde de basılabilir ama onay ister.
-        AnaDugme(_btnAna, "flag", !oynandi && !(canli && espor && mac.Turnuva.SeriSuruyorMu(skor1, skor2)));
-        AnaDugme(_btnKaydet, espor ? "check" : "plus", girilebilir);
+        EkranOgeleri.Boya(_btnAna, "flag", !oynandi && !(canli && espor && mac.Turnuva.SeriSuruyorMu(skor1, skor2)));
+        EkranOgeleri.Boya(_btnKaydet, espor ? "check" : "plus", girilebilir);
         Yerlestir();
     }
 
@@ -265,6 +267,13 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
             return;
 
         _lblGiris.Text = canliEspor && !mac.SeriBitti ? $"{mac.Olaylar.Count + 1}. haritayı gir" : "Haritalar";
+        // Sayaçlardaki harita bu arada telefondan bitirildiyse yazılan skor sonraki haritaya ait değildir.
+        if (_anlikBekliyor && mac.Olaylar.Count != _anlikOlaySayisi)
+        {
+            _anlikZamanlayici.Stop();
+            _anlikBekliyor = false;
+        }
+
         // Kullanıcının az önce değiştirdiği ve henüz gönderilmemiş skorun üstüne yazılmaz.
         if (!_anlikBekliyor)
         {
@@ -279,18 +288,34 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _anlikBekliyor = false;
         try
         {
-            _servis.AnlikHaritaSkoru(_macId, _sayac1.Deger, _sayac2.Deger);
+            _servis.AnlikHaritaSkoru(_macId, _sayac1.Deger, _sayac2.Deger, _anlikOlaySayisi);
         }
         catch (DogrulamaHatasi)
         {
-            // Maç ya da seri bu arada telefondan bitirildi; panel güncel hali gösterir.
+            // Harita, maç ya da seri bu arada telefondan bitirildi; panel güncel hali gösterir.
             if (!_kapandi)
-                VerileriYenile();
+                SessizYenile();
         }
         catch (Exception hata)
         {
             // Anlık skor bir sonraki tıklamada yeniden gönderilir; bunun için iletişim kutusu açılmaz.
             System.Diagnostics.Trace.TraceError($"Anlık skor gönderilemedi: {hata}");
+        }
+    }
+
+    /// <summary>
+    /// Zamanlayıcıdan ve tema değişiminden yeniler: kullanıcının başlatmadığı bu yenilemede hata penceresi açılmaz,
+    /// yakalanmayan bir hata da uygulamayı düşürmez. Panel bir sonraki değişiklikte yeniden denenir.
+    /// </summary>
+    private void SessizYenile()
+    {
+        try
+        {
+            VerileriYenile();
+        }
+        catch (Exception hata)
+        {
+            System.Diagnostics.Trace.TraceError($"Canlı panel yenilenemedi: {hata}");
         }
     }
 
@@ -361,8 +386,15 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         {
             // Ad boşsa telefon sayfasıyla aynı ad verilir.
             string ad = string.IsNullOrWhiteSpace(_cmbHarita.Text) ? $"{mac.Olaylar.Count + 1}. harita" : _cmbHarita.Text;
-            _servis.HaritaEkle(_macId, ad, _sayac1.Deger, _sayac2.Deger);
+            _servis.HaritaEkle(_macId, ad, _sayac1.Deger, _sayac2.Deger, beklenenOlaySayisi: mac.Olaylar.Count);
             _anlikBekliyor = false;
+        }
+        catch (DogrulamaHatasi hata) when (hata.Tur == HataTuru.Cakisma)
+        {
+            // Aynı harita telefondan da bitirildi: uyarı gösterilirken panel güncel olay listesiyle gelsin.
+            _anlikBekliyor = false;
+            SessizYenile();
+            throw;
         }
         finally
         {
@@ -474,18 +506,9 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
             dugme.ImageOptions.SvgImage = Simgeler.Cizgi(simge, renk.Metin);
         TakimSeciminiGoster();
         if (_mac is not null)
-            VerileriYenile();
+            SessizYenile();
         _duvar.Invalidate();
         _olaylar.Invalidate(true);
-    }
-
-    /// <summary>Düğmeyi ana (mor) ya da ikincil görünüme geçirir.</summary>
-    private static void AnaDugme(SimpleButton dugme, string simge, bool ana)
-    {
-        var renk = TasarimRenkleri.Secili;
-        dugme.Appearance.BackColor = ana ? DXSkinColors.FillColors.Primary : Color.Empty;
-        dugme.Appearance.ForeColor = ana ? renk.MorUzeri : Color.Empty;
-        dugme.ImageOptions.SvgImage = Simgeler.Cizgi(simge, ana ? renk.MorUzeri : renk.Metin);
     }
 
     private int O(int piksel) => LogicalToDeviceUnits(piksel);
@@ -580,24 +603,11 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _olaylar.Bounds = new Rectangle(p, O(48), genislik - 2 * p, Math.Max(0, yukseklik - O(48) - O(12)));
     }
 
-    private int DugmeGenisligi(SimpleButton dugme) => Math.Max(O(96), dugme.CalcBestSize().Width + O(16));
+    private static int DugmeGenisligi(SimpleButton dugme) => EkranOgeleri.Genislik(dugme);
 
-    private SimpleButton Dugme(string yazi, Action islem)
-    {
-        var dugme = new SimpleButton { Text = yazi };
-        dugme.ImageOptions.SvgImageSize = new Size(18, 18);
-        dugme.ImageOptions.SvgImageColorizationMode = SvgImageColorizationMode.None; // beyaz simge, paletin "beyazına" çevrilmesin
-        dugme.Click += (_, _) => Islem.Guvenli(this, islem);
-        return dugme;
-    }
+    private SimpleButton Dugme(string yazi, Action islem) => EkranOgeleri.Dugme(this, yazi, islem);
 
-    /// <summary>Yeri <see cref="Yerlestir"/> ile verilen, tek satırlık, dikeyde ortalı etiket.</summary>
-    private static LabelControl Etiket(string yazi = "")
-    {
-        var etiket = new LabelControl { Text = yazi, AutoSizeMode = LabelAutoSizeMode.None, AutoEllipsis = true, UseMnemonic = false };
-        etiket.Appearance.TextOptions.VAlignment = VertAlignment.Center;
-        return etiket;
-    }
+    private static LabelControl Etiket(string yazi = "") => EkranOgeleri.Etiket(yazi);
 
     /// <summary>Atan ve asist listelerindeki oyuncu.</summary>
     public sealed record OyuncuSecenegi(int Id, string Nick);

@@ -93,9 +93,15 @@ public class PuanTablosuFormu : XtraForm, IYenilenebilir
 
         int oynanan = turnuva.Maclar.Count(m => m.Durum == MacDurumu.Oynandi);
         var sampiyon = MacServisi.Sampiyon(turnuva, puanDurumu);
+        if (turnuva.Maclar.Count == 0)
+        {
+            _lblBilgi.Text = $"{turnuva.FormatAdi}  •  Kayıtlar sürüyor, fikstür kayıtlar kapanınca oluşur";
+            return;
+        }
+
         _lblBilgi.Text = $"{turnuva.FormatAdi}  •  Oynanan maç: {oynanan} / {turnuva.Maclar.Count}" +
             (sampiyon is null
-                ? "  •  " + (puanDurumu.FirstOrDefault(s => s.Oynanan > 0) is { } lider ? $"Lider: <b>{lider.TakimAdi}</b>" : "Henüz maç oynanmadı")
-                : $"  •  <color=255,193,7><b>Şampiyon: {sampiyon.Ad}</b></color>");
+                ? "  •  " + (puanDurumu.FirstOrDefault(s => s.Oynanan > 0) is { } lider ? $"Lider: <b>{ProfilBilesenleri.Html(lider.TakimAdi)}</b>" : "Henüz maç oynanmadı")
+                : $"  •  <color=255,193,7><b>Şampiyon: {ProfilBilesenleri.Html(sampiyon.Ad)}</b></color>");
     }
 }

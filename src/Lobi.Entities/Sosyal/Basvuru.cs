@@ -22,7 +22,10 @@ public class Basvuru
 
     public int TurnuvaId { get; set; }
 
-    /// <summary>Kayıtlı bir takım başvuruyorsa o takım; yeni takımsa (ya da davet edilen takım silindiyse) null.</summary>
+    /// <summary>
+    /// Başvurunun kayıtlı takımı: davet edilen takım ya da onaylanınca kurulan takım. Yeni takımın başvurusunda
+    /// onaya kadar, takım silinirse de sonrasında null.
+    /// </summary>
     public int? MevcutTakimId { get; set; }
 
     /// <summary>

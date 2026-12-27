@@ -42,6 +42,46 @@ public record DavetDurumu(
     public bool Acik => Durum is null or BasvuruDurumu.Bekliyor;
 }
 
+/// <summary>Fikstürü henüz oluşturulmamış, takımlarını kayıtla toplayan turnuva.</summary>
+/// <param name="Acik">Kayıt bağlantısı açılmış mı.</param>
+/// <param name="Bekleyen">Onay bekleyen başvuru sayısı.</param>
+public record KayitTurnuvasi(int Id, string Ad, int OyunId, string OyunAdi, bool Acik, int Bekleyen);
+
+/// <summary>Onay bekleyen başvuru; davet edilen takımda <paramref name="Kadro"/> takımın mevcut oyuncularını da içerir.</summary>
+public record BekleyenBasvuru(
+    int BasvuruId, string TakimAdi, string Kisaltma, string RozetRengi, bool Davetli, IReadOnlyList<KadroKaydi> Kadro);
+
+/// <summary>Organizatörün başvurular ekranı. <paramref name="Turnuva"/> oyunu ve onaylanan takımlarıyla yüklüdür.</summary>
+/// <param name="KayitAnahtari">Açık kayıt bağlantısının anahtarı; kayıtlar açılmadıysa null.</param>
+public record KayitOzeti(
+    Turnuva Turnuva, int Kontenjan, int KadroSiniri, string? KayitAnahtari, IReadOnlyList<BekleyenBasvuru> Bekleyenler)
+{
+    public int OnayliSayisi => Turnuva.Katilimcilar.Count;
+
+    /// <summary>Onaylanan takım sayısı fikstür için uygun mu.</summary>
+    public bool Kapatilabilir => Turnuva.TakimSayisiUygunMu(OnayliSayisi, out _);
+
+    /// <summary>Kaç yerin dolu olduğu ve fikstür için ne eksik olduğu.</summary>
+    public string DurumMetni
+    {
+        get
+        {
+            int onayli = OnayliSayisi;
+            string doluluk = onayli >= Kontenjan ? $"Bütün yerler dolu ({onayli} takım)." : $"{onayli} / {Kontenjan} yer dolu.";
+            if (Kapatilabilir)
+                return $"{doluluk} Fikstür oluşturulabilir.";
+
+            var uygun = Turnuva.UygunTakimSayilari();
+            var yollar = new List<string>();
+            if (uygun.Where(n => n > onayli && n <= Kontenjan).Select(n => (int?)n).FirstOrDefault() is int ust)
+                yollar.Add($"{ust - onayli} takım daha onaylanınca");
+            if (uygun.Where(n => n < onayli).Select(n => (int?)n).LastOrDefault() is int alt)
+                yollar.Add($"{onayli - alt} takım çıkarılınca");
+            return $"{doluluk} {string.Join(" ya da ", yollar)} fikstür oluşturulabilir.";
+        }
+    }
+}
+
 /// <summary>
 /// Bağlantıyla kayıt: kaptan başvurur ya da daveti kabul eder, oyuncular kadroya katılır, organizatör
 /// onaylar; kayıtlar kapatılınca fikstür üretilir. Kayıt, turnuva "hazırlanıyor" iken açıktır.
@@ -230,6 +270,7 @@ public class KayitServisi
             {
                 takim = YeniTakim(basvuru, turnuva.OyunId);
                 new TakimServisi().IslemIcindeEkle(db, takim);
+                basvuru.MevcutTakimId = takim.Id;
             }
 
             var oyuncular = new OyuncuServisi();
@@ -256,6 +297,32 @@ public class KayitServisi
         });
 
         DegisiklikYayini.Bildir(DegisiklikTuru.Basvuru, basvuruId);
+    }
+
+    /// <summary>
+    /// Onaylanmış takımı, fikstür oluşmadan önce turnuvadan çıkarır; yeri boşalır. Takım ve oyuncuları silinmez,
+    /// takım yeniden davet edilebilir. Başvurusu reddedilmiş sayılır, kaptanın sayfası da bunu gösterir.
+    /// </summary>
+    public void TakimiCikar(int turnuvaId, int takimId)
+    {
+        Yazma.Yap(db =>
+        {
+            var turnuva = KayittakiTurnuva(db, turnuvaId);
+            var katilimci = turnuva.Katilimcilar.FirstOrDefault(k => k.TakimId == takimId)
+                ?? throw new DogrulamaHatasi("Bu takım turnuvaya katılmıyor; daha önce çıkarılmış olabilir.", tur: HataTuru.Bulunamadi);
+
+            db.TurnuvaTakimlari.Remove(katilimci);
+            int sira = 1;
+            foreach (var kalan in turnuva.Katilimcilar.Where(k => k.TakimId != takimId).OrderBy(k => k.Sira).ToList())
+                kalan.Sira = sira++;
+
+            foreach (var basvuru in db.Basvurular.Where(b =>
+                b.TurnuvaId == turnuvaId && b.MevcutTakimId == takimId && b.Durum == BasvuruDurumu.Onaylandi))
+                basvuru.Durum = BasvuruDurumu.Reddedildi;
+            db.SaveChanges();
+        });
+
+        DegisiklikYayini.Bildir();
     }
 
     /// <summary>
@@ -346,6 +413,66 @@ public class KayitServisi
             .ThenBy(b => b.Id)
             .AsNoTracking()
             .ToList();
+    }
+
+    /// <summary>
+    /// Kaydı süren (fikstürü üretilmemiş) turnuvalar; en son oluşturulan başta. Kayıt bağlantısı henüz
+    /// açılmamış olanlar da listededir.
+    /// </summary>
+    public List<KayitTurnuvasi> KayitTurnuvalari()
+    {
+        using var db = new LobiContext();
+        return db.Turnuvalar
+            .Where(t => t.Durum == TurnuvaDurumu.Hazirlaniyor && !t.Maclar.Any())
+            .OrderByDescending(t => t.Id)
+            .Select(t => new KayitTurnuvasi(
+                t.Id,
+                t.Ad,
+                t.OyunId,
+                t.Oyun.Ad,
+                db.ErisimAnahtarlari.Any(a => a.Tur == ErisimTuru.Kayit && a.TurnuvaId == t.Id && a.Aktif),
+                db.Basvurular.Count(b => b.TurnuvaId == t.Id && b.Durum == BasvuruDurumu.Bekliyor)))
+            .ToList();
+    }
+
+    /// <summary>Başvurular ekranının verisi; turnuva silindiyse ya da fikstürü oluşturulduysa null.</summary>
+    public KayitOzeti? Ozet(int turnuvaId)
+    {
+        using var db = new LobiContext();
+        var turnuva = db.Turnuvalar
+            .Include(t => t.Oyun)
+            .Include(t => t.Katilimcilar).ThenInclude(k => k.Takim)
+            .AsNoTrackingWithIdentityResolution()
+            .FirstOrDefault(t => t.Id == turnuvaId && t.Durum == TurnuvaDurumu.Hazirlaniyor && !t.Maclar.Any());
+        if (turnuva is null)
+            return null;
+
+        var bekleyenler = db.Basvurular
+            .Include(b => b.Oyuncular)
+            .Where(b => b.TurnuvaId == turnuvaId && b.Durum == BasvuruDurumu.Bekliyor)
+            .OrderBy(b => b.Tarih).ThenBy(b => b.Id)
+            .AsNoTracking()
+            .ToList();
+        var davetliIdleri = bekleyenler.Where(b => b.Davetli).Select(b => b.MevcutTakimId).OfType<int>().ToList();
+        var mevcutKadrolar = db.Oyuncular
+            .Where(o => davetliIdleri.Contains(o.TakimId))
+            .OrderBy(o => o.Id)
+            .AsNoTracking()
+            .ToLookup(o => o.TakimId, o => new KadroKaydi(o.Nick, o.Rol));
+
+        return new KayitOzeti(
+            turnuva,
+            turnuva.Kontenjan ?? turnuva.EnFazlaTakim,
+            KadroSiniri(turnuva),
+            db.ErisimAnahtarlari
+                .Where(a => a.Tur == ErisimTuru.Kayit && a.TurnuvaId == turnuvaId && a.Aktif)
+                .Select(a => a.Anahtar)
+                .FirstOrDefault(),
+            bekleyenler.Select(b => new BekleyenBasvuru(
+                b.Id, b.TakimAdi, b.Kisaltma, b.RozetRengi, b.Davetli,
+                (b.Davetli && b.MevcutTakimId is int takimId ? mevcutKadrolar[takimId] : [])
+                    .Concat(b.Oyuncular.OrderBy(o => o.Id).Select(o => new KadroKaydi(o.Nick, o.Rol)))
+                    .ToList())).ToList());
     }
 
     /// <summary>Kaydı hâlâ açık olabilecek (fikstürü üretilmemiş) turnuvayı oyunu ve katılımcılarıyla yükler.</summary>

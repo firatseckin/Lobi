@@ -39,8 +39,16 @@ public class CanliMacServisi
         return mac;
     });
 
-    public MacOlayi HaritaEkle(int macId, string haritaAdi, int skor1, int skor2) =>
-        Degistir(macId, (_, mac) => mac.HaritaEkle(haritaAdi, skor1, skor2));
+    /// <param name="beklenenOlaySayisi">
+    /// Ekranın gösterdiği olay sayısı. Verilirse ve bu arada başka bir cihazdan olay girildiyse (ya da geri
+    /// alındıysa) kayıt reddedilir; aynı harita iki kez yazılmaz.
+    /// </param>
+    public MacOlayi HaritaEkle(int macId, string haritaAdi, int skor1, int skor2, int? beklenenOlaySayisi = null) =>
+        Degistir(macId, (_, mac) =>
+        {
+            OlaySayisiAyniOlmali(mac, beklenenOlaySayisi);
+            return mac.HaritaEkle(haritaAdi, skor1, skor2);
+        });
 
     public MacOlayi GolEkle(int macId, int takimId, int? oyuncuId, int? asistOyuncuId, int? dakika) =>
         Degistir(macId, (db, mac) =>
@@ -49,11 +57,26 @@ public class CanliMacServisi
     public void SonOlayiGeriAl(int macId) => Degistir(macId, (_, mac) => mac.SonOlayiGeriAl());
 
     /// <summary>E-spor maçında o an oynanan haritanın skorunu yazar.</summary>
-    public void AnlikHaritaSkoru(int macId, int skor1, int skor2) => Degistir(macId, (_, mac) =>
+    /// <param name="beklenenOlaySayisi">
+    /// Skorun ait olduğu haritadan önce biten harita sayısı. Verilirse ve harita bu arada bittiyse kayıt
+    /// reddedilir; biten haritanın skoru sonraki haritanınki gibi görünmez.
+    /// </param>
+    public void AnlikHaritaSkoru(int macId, int skor1, int skor2, int? beklenenOlaySayisi = null) => Degistir(macId, (_, mac) =>
     {
+        OlaySayisiAyniOlmali(mac, beklenenOlaySayisi);
         mac.AnlikHaritaSkoru(skor1, skor2);
         return mac;
     });
+
+    private static void OlaySayisiAyniOlmali(Mac mac, int? beklenen)
+    {
+        if (beklenen is int sayi && mac.Olaylar.Count != sayi)
+        {
+            throw new DogrulamaHatasi(
+                "Bu arada maça başka bir cihazdan giriş yapıldı. Güncel duruma bakıp gerekiyorsa yeniden girin.",
+                tur: HataTuru.Cakisma);
+        }
+    }
 
     /// <summary>
     /// Canlı maçı olaylardan çıkan skorla bitirir ve sonucu <see cref="MacServisi.SonucGir(int, int, int, int?)"/>

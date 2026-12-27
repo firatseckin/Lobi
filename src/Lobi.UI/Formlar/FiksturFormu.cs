@@ -39,6 +39,8 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private readonly ElemeAgaciPaneli _agac = new() { Dock = DockStyle.Fill };
     private readonly SimpleButton _btnCanli;
     private readonly SimpleButton _btnHakem;
+    private readonly SimpleButton _btnBasvurular;
+    private readonly SimpleButton[] _macDugmeleri;
     private Turnuva? _turnuva;
     private bool _ilkYukleme = true;
 
@@ -71,13 +73,21 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(2, 3, 0, 3)
         };
+        // Kaydı süren turnuvada maç yoktur: maç düğmeleri yerine Başvurular görünür.
+        _btnBasvurular = Buton(macButonlari, "Başvurular", Simgeler.Cizgi("inbox", MarkaRenkleri.Mor), () => BasvurularFormu.Ac(ParentForm, _turnuvaId));
         _btnCanli = Buton(macButonlari, "Canlı başlat", Simgeler.Cizgi("flag", MarkaRenkleri.Mor), MaciCanliAc);
         _btnHakem = Buton(macButonlari, "Hakem QR'ı", Simgeler.Cizgi("qr-code", MarkaRenkleri.Mor), HakemQriniGoster);
-        Buton(macButonlari, "Yayın bağlantısı", Simgeler.Cizgi("link", MarkaRenkleri.Mor), YayinBaglantisiniDuzenle);
-        Buton(macButonlari, "Sonuç gir", Simgeler.Getir(Simgeler.Onayla), SeciliMacaSonucGir);
-        Buton(macButonlari, "Sonucu sil", Simgeler.Getir(Simgeler.Sil), SeciliMacinSonucunuSil);
-        Buton(macButonlari, "AI Spiker", Simgeler.Getir(Simgeler.Mikrofon), SeciliMaciSpikerdaAc);
-        Buton(macButonlari, "AI Tahmin", Simgeler.Getir(Simgeler.YapayZeka), () => MacOnuFormu.Ac(ParentForm, SeciliMac()?.Id));
+        _macDugmeleri =
+        [
+            _btnCanli,
+            _btnHakem,
+            Buton(macButonlari, "Yayın bağlantısı", Simgeler.Cizgi("link", MarkaRenkleri.Mor), YayinBaglantisiniDuzenle),
+            Buton(macButonlari, "Sonuç gir", Simgeler.Getir(Simgeler.Onayla), SeciliMacaSonucGir),
+            Buton(macButonlari, "Sonucu sil", Simgeler.Getir(Simgeler.Sil), SeciliMacinSonucunuSil),
+            Buton(macButonlari, "AI Spiker", Simgeler.Getir(Simgeler.Mikrofon), SeciliMaciSpikerdaAc),
+            Buton(macButonlari, "AI Tahmin", Simgeler.Getir(Simgeler.YapayZeka), () => MacOnuFormu.Ac(ParentForm, SeciliMac()?.Id))
+        ];
+        Buton(macButonlari, "Duyuru yaz", Simgeler.Cizgi("megaphone", MarkaRenkleri.Mor), () => DuyuruFormu.Ac(ParentForm, _turnuvaId));
         Buton(macButonlari, "PDF rapor", Simgeler.Getir(Simgeler.Pdf), () => RaporlarFormu.Ac(ParentForm, _turnuvaId));
         _gvMaclar.FocusedRowChanged += (_, _) => CanliDugmeleriniGuncelle();
 
@@ -150,13 +160,17 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
         Text = $"Fikstür: {t.Ad}";
         _lblBaslik.Text = t.Ad;
+        bool fiksturVar = t.Maclar.Count > 0;
         int oynanan = t.Maclar.Count(m => m.Durum == MacDurumu.Oynandi);
         _lblBilgi.Text =
             $"<b>{t.Oyun.Ad}</b>  •  {t.FormatAdi}  •  {t.Katilimcilar.Count} takım  •  " +
             $"{t.BaslangicTarihi:dd MMMM yyyy}  •  Ödül: {t.OdulHavuzu.ToString(Metinler.ParaBicimi)}  •  " +
-            $"{Metinler.Durum(t.Durum)}  •  Oynanan maç: {oynanan} / {t.Maclar.Count}" +
-            (sampiyon is null ? string.Empty : $"  •  <color=255,193,7><b>Şampiyon: {sampiyon.Ad}</b></color>");
+            (fiksturVar ? $"{Metinler.Durum(t.Durum)}  •  Oynanan maç: {oynanan} / {t.Maclar.Count}" : "Kayıtlar sürüyor, fikstür kayıtlar kapanınca oluşur") +
+            (sampiyon is null ? string.Empty : $"  •  <color=255,193,7><b>Şampiyon: {ProfilBilesenleri.Html(sampiyon.Ad)}</b></color>");
         BasligiYerlestir();
+        _btnBasvurular.Visible = !fiksturVar;
+        foreach (var dugme in _macDugmeleri)
+            dugme.Visible = fiksturVar;
 
         _izgaraMaclar.DataSource = t.Maclar
             .OrderBy(m => m.Tur).ThenBy(m => m.EslesmeNo)
@@ -187,9 +201,10 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
         if (t is ElemeTurnuvasi eleme)
         {
             _agac.Goster(eleme);
-            _sekmeAgac.PageVisible = true;
-            _sekmeler.ShowTabHeader = DefaultBoolean.True;
-            if (_ilkYukleme)
+            // Fikstür yokken ağaç boştur; Başvurular düğmesinin durduğu liste sekmesi görünür.
+            _sekmeAgac.PageVisible = fiksturVar;
+            _sekmeler.ShowTabHeader = fiksturVar ? DefaultBoolean.True : DefaultBoolean.False;
+            if (_ilkYukleme && fiksturVar)
                 _sekmeler.SelectedTabPage = _sekmeAgac;
         }
         else
@@ -197,7 +212,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
             _sekmeAgac.PageVisible = false;
             _sekmeler.ShowTabHeader = DefaultBoolean.False;
         }
-        _ilkYukleme = false;
+        _ilkYukleme = !fiksturVar; // fikstür oluşunca ağaç bir kez kendiliğinden öne gelsin
 
         _puanTablosu.Visible = ligMi;
         _izgaraTakimlar.Visible = !ligMi;
@@ -232,7 +247,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private void HakemQriniGoster()
     {
         if (SeciliMac() is { } mac)
-            HakemQrFormu.Goster(this, mac.Id);
+            BaglantiFormu.Hakem(this, mac.Id);
     }
 
     private void YayinBaglantisiniDuzenle()

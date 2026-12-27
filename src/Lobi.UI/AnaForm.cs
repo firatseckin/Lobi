@@ -7,6 +7,7 @@ using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using Lobi.Business;
+using Lobi.Business.Servisler;
 using Lobi.UI.Formlar;
 using Lobi.UI.Yardimcilar;
 
@@ -33,6 +34,8 @@ public partial class AnaForm : FluentDesignForm
     private readonly System.Windows.Forms.Timer _webZamanlayici = new();
     private EkranKaydi? _etkin;
     private AccordionControlElement? _tiklananOge;
+    private Bildirimler? _bildirimler;
+    private int _bekleyenBasvuru; // menüdeki Başvurular öğesinin rozeti
     private bool _kapaniyor;
 
     public AnaForm()
@@ -50,6 +53,9 @@ public partial class AnaForm : FluentDesignForm
             [ogeMaclar] = ("calendar-days", EkranAc<MaclarFormu>),
             [ogePuanTablosu] = ("list-ordered", EkranAc<PuanTablosuFormu>),
             [ogeKarsilastir] = ("scale", () => MacOnuFormu.Ac(this)),
+            [ogeBasvurular] = ("inbox", EkranAc<BasvurularFormu>),
+            [ogePaylasim] = ("qr-code", EkranAc<PaylasimFormu>),
+            [ogeDuyuru] = ("megaphone", EkranAc<DuyuruFormu>),
             [ogeAiSpiker] = ("mic", EkranAc<AiSpikerFormu>),
             [ogeAiTahmin] = ("sparkles", () => MacOnuFormu.Ac(this)),
             [ogeRaporlar] = ("file-text", EkranAc<RaporlarFormu>),
@@ -61,7 +67,7 @@ public partial class AnaForm : FluentDesignForm
         var calismaAlani = Screen.PrimaryScreen?.WorkingArea.Size ?? enAz;
         MinimumSize = new Size(Math.Min(enAz.Width, calismaAlani.Width), Math.Min(enAz.Height, calismaAlani.Height));
         solPanel.Width = LogicalToDeviceUnits(216);
-        altMenu.Height = LogicalToDeviceUnits(48);
+        altMenu.Height = LogicalToDeviceUnits(42); // 1366x768 ekranda üstteki menü kaydırmadan sığsın
         foreach (var oge in _menu.Keys)
             oge.ImageOptions.SvgImageSize = new Size(18, 18); // satır yüksekliği simgeden hesaplanır
 
@@ -84,9 +90,16 @@ public partial class AnaForm : FluentDesignForm
             VeriOlaylari.Degisti -= VeriDegisti;
             DegisiklikYayini.Degisti -= WebdenDegisti;
             _webZamanlayici.Dispose();
+            _bildirimler?.Dispose();
         };
 
-        Load += (_, _) => EkranAc<AnaSayfaFormu>();
+        Load += (_, _) =>
+        {
+            // Bildirimler, bu andan önceki maç olaylarını yeni saymamak için uygulama açılırken kurulur.
+            Islem.Guvenli(this, () => _bildirimler = new Bildirimler(this));
+            BekleyenBasvurulariSay();
+            EkranAc<AnaSayfaFormu>();
+        };
     }
 
     /// <summary>Bir ekranı içerik alanında açar; zaten açıksa ona geçer.</summary>
@@ -126,6 +139,9 @@ public partial class AnaForm : FluentDesignForm
         MaclarFormu => ogeMaclar,
         PuanTablosuFormu => ogePuanTablosu,
         MacOnuFormu => ogeKarsilastir,
+        BasvurularFormu => ogeBasvurular,
+        PaylasimFormu => ogePaylasim,
+        DuyuruFormu => ogeDuyuru,
         AiSpikerFormu => ogeAiSpiker,
         RaporlarFormu => ogeRaporlar,
         AyarlarFormu => ogeAyarlar,
@@ -240,25 +256,46 @@ public partial class AnaForm : FluentDesignForm
             else
                 kayit.Bayat = true;
         }
+
+        BekleyenBasvurulariSay();
+    }
+
+    /// <summary>Menüdeki Başvurular rozetini günceller; sayılamazsa eski sayı kalır.</summary>
+    private void BekleyenBasvurulariSay()
+    {
+        try
+        {
+            _bekleyenBasvuru = new KayitServisi().KayitTurnuvalari().Sum(t => t.Bekleyen);
+            menu.Invalidate();
+        }
+        catch (Exception hata)
+        {
+            System.Diagnostics.Trace.TraceError($"Bekleyen başvurular sayılamadı: {hata}");
+        }
     }
 
     /// <summary>
     /// Telefondan gelen bir değişiklik kaydedilince web sunucusunun iş parçacığında çalışır; yalnızca arayüze
-    /// haber bırakır. Masaüstünün kendi değişiklikleri <see cref="VeriOlaylari"/> ile zaten yansır.
+    /// haber bırakır. Masaüstünün kendi değişiklikleri <see cref="VeriOlaylari"/> ile zaten yansır; bildirimler
+    /// yalnızca hangi maç olayının görüldüğünü bilmek için onları da alır.
     /// </summary>
     private void WebdenDegisti(Degisiklik degisiklik)
     {
         // Taraftar oyları ve tepkiler sık gelir ve açık ekranların hiçbirinde sürekli gösterilmez.
-        if (!degisiklik.Webden || degisiklik.Tur == DegisiklikTuru.Oy)
+        bool yansit = degisiklik.Webden && degisiklik.Tur != DegisiklikTuru.Oy;
+        if (!yansit && degisiklik.Tur != DegisiklikTuru.MacOlayi)
             return;
 
         try
         {
             BeginInvoke(() =>
             {
-                if (!_kapaniyor && !_webZamanlayici.Enabled)
+                if (_kapaniyor)
+                    return;
+                _bildirimler?.Isle(degisiklik);
+                if (yansit && !_webZamanlayici.Enabled)
                 {
-                    _webZamanlayici.Interval = _etkin?.Form is CanliMacFormu ? PanelBeklemeMs : EkranBeklemeMs;
+                    _webZamanlayici.Interval = _etkin?.Form is CanliMacFormu or BasvurularFormu ? PanelBeklemeMs : EkranBeklemeMs;
                     _webZamanlayici.Start();
                 }
             });
@@ -277,6 +314,7 @@ public partial class AnaForm : FluentDesignForm
     private void WebDegisikliginiYansit()
     {
         _webZamanlayici.Stop();
+        BekleyenBasvurulariSay();
         foreach (var kayit in _ekranlar)
             kayit.Bayat = true;
         // Rapor önizlemesi her golde baştan üretilip ilk sayfaya dönmesin; yeniden açılınca yenilenir.
@@ -370,7 +408,7 @@ public partial class AnaForm : FluentDesignForm
     }
 
     private void menu_CustomDrawElement(object sender, CustomDrawElementEventArgs e) =>
-        MenuCizici.Ciz(e, _etkin?.Oge == e.Element, DeviceDpi / 96f);
+        MenuCizici.Ciz(e, _etkin?.Oge == e.Element, DeviceDpi / 96f, e.Element == ogeBasvurular ? _bekleyenBasvuru : 0);
 
     private void TemayiUygula()
     {
