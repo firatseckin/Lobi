@@ -1112,18 +1112,51 @@ const hakem = {
   },
 };
 
-/** Hakem isteği. Yanıt kaybolduysa listenin son hali okunmadan düğme açılmaz: aynı olay iki kez yazılmasın. */
-async function hakemGonder(uc, govde) {
-  const y = await gonder(`${HAKEM}/${uc}`, govde, { hedef: HAKEM });
-  if (y.belirsiz) {
-    const son = await oku(HAKEM, K);
-    if (son.sonuc === "yeni") veri.set(kimlik(HAKEM), son.json);
-    yerel.hata = son.sonuc === "yeni"
-      ? "Bağlantı bir an koptu. Kaydın listede yoksa tekrar dene."
-      : "Bağlantı yok. Gelince listeye bak, kaydın yoksa tekrar dene.";
-  } else {
-    yerel.hata = y.ok ? null : y.mesaj;
+/** Yanıtı kaybolan istek sunucuda işlenmiş mi: istekten önceki ve sonraki hal karşılaştırılır. */
+function hakemIslendi(uc, govde, once, sonra) {
+  if (uc === "baslat") return sonra.mac.durum !== "planlandi";
+  if (uc === "geri-al") {
+    const geriAlinan = once.olaylar[once.olaylar.length - 1];
+    return !!geriAlinan && !sonra.olaylar.some(o => o.id === geriAlinan.id);
   }
+  // Bilgisayardan aynı anda girilen başka bir olay bizimki sanılmasın diye içeriğe de bakılır.
+  return sonra.olaylar.some(o => !once.olaylar.some(e => e.id === o.id) && (uc === "gol"
+    ? o.takimId === govde.takimId && (o.oyuncu?.id ?? null) === govde.oyuncuId
+      && (o.asist?.id ?? null) === govde.asistOyuncuId && o.dakika === govde.dakika
+    : o.haritaAdi === govde.haritaAdi && o.skor1 === govde.skor1 && o.skor2 === govde.skor2));
+}
+
+/**
+ * Hakem isteği. Yanıt kaybolduysa listenin son hali okunmadan düğme açılmaz: olay iki kez yazılmasın ya da
+ * geri alınmasın. İstek işlenmişse yanıt gelmiş gibi başarılı sayılır.
+ */
+async function hakemGonder(uc, govde) {
+  const once = oku1(HAKEM);
+  const y = await gonder(`${HAKEM}/${uc}`, govde, { hedef: HAKEM });
+  if (!y.belirsiz) {
+    yerel.hata = y.ok ? null : y.mesaj;
+    return y;
+  }
+
+  const oneri = { baslat: "maç başlamadıysa", "geri-al": "olay hâlâ listedeyse" }[uc] ?? "kaydın listede yoksa";
+  let son = await oku(HAKEM, K);
+  while (son.sonuc === "yok") {
+    yerel.hata = `Bağlantı yok. Gelince ${oneri} tekrar dene.`;
+    ciz();
+    await new Promise(bitti => setTimeout(bitti, YOKLAMA));
+    son = await oku(HAKEM, K);
+  }
+  if (son.sonuc === "red") {
+    yerel.hata = son.mesaj;
+    return y;
+  }
+
+  veri.set(kimlik(HAKEM), son.json);
+  if (hakemIslendi(uc, govde, once, son.json)) {
+    yerel.hata = null;
+    return { ok: true, json: son.json };
+  }
+  yerel.hata = `Bağlantı bir an koptu; ${oneri} tekrar dene.`;
   return y;
 }
 
