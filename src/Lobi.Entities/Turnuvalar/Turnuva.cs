@@ -9,6 +9,7 @@ public abstract class Turnuva : BaseEntity
 {
     private string _ad = string.Empty;
     private decimal _odulHavuzu;
+    private int? _seriUzunlugu;
 
     public string Ad
     {
@@ -31,6 +32,18 @@ public abstract class Turnuva : BaseEntity
     }
 
     public TurnuvaDurumu Durum { get; set; } = TurnuvaDurumu.Hazirlaniyor;
+
+    /// <summary>E-spor serisi: BO1, BO3 ya da BO5; null ise harita sayısı sınırsızdır (maçı organizatör bitirir).</summary>
+    public int? SeriUzunlugu
+    {
+        get => _seriUzunlugu;
+        set
+        {
+            if (value is not (null or 1 or 3 or 5))
+                throw new DogrulamaHatasi("Seri uzunluğu BO1, BO3 ya da BO5 olabilir.", nameof(SeriUzunlugu));
+            _seriUzunlugu = value;
+        }
+    }
 
     public int OyunId { get; set; }
 

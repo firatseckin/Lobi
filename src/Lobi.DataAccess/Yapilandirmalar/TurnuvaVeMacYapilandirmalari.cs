@@ -89,5 +89,58 @@ internal class MacYapilandirma : IEntityTypeConfiguration<Mac>
             .OnDelete(DeleteBehavior.SetNull);
 
         b.HasIndex(m => new { m.TurnuvaId, m.Tur });
+
+        b.Property(m => m.YayinBaglantisi).HasMaxLength(Mac.YayinBaglantisiSiniri);
+        b.Ignore(m => m.CanliSkor);
+    }
+}
+
+internal class MacOlayiYapilandirma : IEntityTypeConfiguration<MacOlayi>
+{
+    public void Configure(EntityTypeBuilder<MacOlayi> b)
+    {
+        b.ToTable("MacOlaylari");
+        b.Property(o => o.Tur).HasConversion<string>().HasMaxLength(10);
+        b.Property(o => o.HaritaAdi).HasMaxLength(40);
+
+        b.HasOne<Mac>()
+            .WithMany(m => m.Olaylar)
+            .HasForeignKey(o => o.MacId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<Takim>()
+            .WithMany()
+            .HasForeignKey(o => o.TakimId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Oyuncu silinirse gol skorda kalır, yalnızca adı boşalır.
+        b.HasOne<Oyuncu>()
+            .WithMany()
+            .HasForeignKey(o => o.OyuncuId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasOne<Oyuncu>()
+            .WithMany()
+            .HasForeignKey(o => o.AsistOyuncuId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal class OyuncuMacIstatistigiYapilandirma : IEntityTypeConfiguration<OyuncuMacIstatistigi>
+{
+    public void Configure(EntityTypeBuilder<OyuncuMacIstatistigi> b)
+    {
+        b.ToTable("OyuncuMacIstatistikleri");
+        b.HasKey(i => new { i.MacId, i.OyuncuId });
+
+        b.HasOne<Mac>()
+            .WithMany()
+            .HasForeignKey(i => i.MacId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<Oyuncu>()
+            .WithMany()
+            .HasForeignKey(i => i.OyuncuId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

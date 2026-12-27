@@ -122,7 +122,7 @@ public class TurnuvaServisi
         var kayma = baslangicTarihi.Date - turnuva.BaslangicTarihi.Date;
         if (kayma != TimeSpan.Zero)
         {
-            foreach (var mac in turnuva.Maclar.Where(m => m.Durum == MacDurumu.Planlandi && m.Tarih.HasValue))
+            foreach (var mac in turnuva.Maclar.Where(m => m.Durum != MacDurumu.Oynandi && m.Tarih.HasValue))
                 mac.Tarih = mac.Tarih!.Value + kayma;
             turnuva.BaslangicTarihi = baslangicTarihi.Date;
         }

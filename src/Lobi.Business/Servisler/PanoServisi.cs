@@ -86,8 +86,10 @@ public class PanoServisi
             .ToList();
 
         var yaklasan = maclar
-            .Where(x => x.Mac.Durum == MacDurumu.Planlandi && x.Turnuva.Durum != TurnuvaDurumu.Tamamlandi)
-            .OrderBy(x => x.Mac.Tarih ?? DateTime.MaxValue).ThenBy(x => x.Mac.Tur).ThenBy(x => x.Mac.EslesmeNo)
+            .Where(x => x.Mac.Durum != MacDurumu.Oynandi && x.Turnuva.Durum != TurnuvaDurumu.Tamamlandi)
+            // Canlı maçlar listenin başında durur; kısa listede kesilip kaybolmazlar.
+            .OrderByDescending(x => x.Mac.Durum == MacDurumu.Canli)
+            .ThenBy(x => x.Mac.Tarih ?? DateTime.MaxValue).ThenBy(x => x.Mac.Tur).ThenBy(x => x.Mac.EslesmeNo)
             .Take(listeUzunlugu)
             .Select(x => PanoMaciOlustur(x.Turnuva, x.Mac, takimlar))
             .ToList();

@@ -254,7 +254,9 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
                 $"{m.Takim1.Kisaltma} vs {m.Takim2.Kisaltma}  •  {m.Turnuva.TurAdi(m.Tur)}",
                 m.Turnuva.Ad,
                 m.Tarih?.ToString("dd MMM HH:mm", Turkce) ?? "-",
-                m.Durum == MacDurumu.Oynandi ? $"Oynandı {m.Skor1}-{m.Skor2}" : m.TahminVar ? "Tahmin var" : "Oynanacak"))
+                m.Durum == MacDurumu.Oynandi ? $"Oynandı {m.Skor1}-{m.Skor2}"
+                    : m.Durum == MacDurumu.Canli ? Metinler.Durum(m.Durum)
+                    : m.TahminVar ? "Tahmin var" : "Oynanacak"))
             .ToList();
 
         _secimGuncelleniyor = true;

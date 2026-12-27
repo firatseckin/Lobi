@@ -129,6 +129,8 @@ public class MacServisi
         if (turnuva is ElemeTurnuvasi eleme)
             SonrakiTurlariTemizle(db, eleme, mac.Tur);
 
+        // Olaylar yüklenmeden silinemez; sonuçla birlikte canlı akış da temizlenir.
+        db.Entry(mac).Collection(m => m.Olaylar).Load();
         mac.SonucuSil();
         turnuva.Durum = TurnuvaDurumu.DevamEdiyor;
         db.SaveChanges();
@@ -194,7 +196,7 @@ public class MacServisi
 
     /// <summary>
     /// Eleme turnuvasında verilen turdan sonraki turları siler; sonucu değişen maçın kazananı
-    /// ileride oynamış olabileceği için oynanmış bir maç varsa değişikliğe izin vermez.
+    /// ileride oynamış olabileceği için oynanmış ya da canlı bir maç varsa değişikliğe izin vermez.
     /// </summary>
     private static void SonrakiTurlariTemizle(LobiContext db, ElemeTurnuvasi eleme, int tur)
     {
@@ -207,6 +209,14 @@ public class MacServisi
             throw new DogrulamaHatasi(
                 $"Bu maçın kazananı {eleme.TurAdi(tur + 1)} turunda oynadı. Kazananı değiştirmek ya da sonucu " +
                 "silmek için önce sonraki turların sonuçlarını silin.");
+        }
+
+        // Canlı maç henüz oynanmamış sayılır, ama silinirse ekrandan ve olaylarıyla birlikte kaybolur.
+        if (sonrakiler.Any(m => m.Durum == MacDurumu.Canli))
+        {
+            throw new DogrulamaHatasi(
+                $"Bu maçın kazananının yer aldığı {eleme.TurAdi(tur + 1)} turunda canlı bir maç var. Kazananı " +
+                "değiştirmek ya da sonucu silmek için önce o maçı bitirip sonucunu silin.");
         }
 
         foreach (var mac in sonrakiler)

@@ -75,6 +75,10 @@ namespace Lobi.DataAccess.Migrations
                     b.Property<int>("TurnuvaId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("YayinBaglantisi")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MvpOyuncuId");
@@ -91,6 +95,58 @@ namespace Lobi.DataAccess.Migrations
 
                             t.HasCheckConstraint("CK_Maclar_SkorNegatifOlamaz", "(Skor1 IS NULL OR Skor1 >= 0) AND (Skor2 IS NULL OR Skor2 >= 0)");
                         });
+                });
+
+            modelBuilder.Entity("Lobi.Entities.MacOlayi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AsistOyuncuId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Dakika")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HaritaAdi")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("HaritaSkor1")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HaritaSkor2")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MacId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("OyuncuId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TakimId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Tur")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Zaman")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AsistOyuncuId");
+
+                    b.HasIndex("MacId");
+
+                    b.HasIndex("OyuncuId");
+
+                    b.HasIndex("TakimId");
+
+                    b.ToTable("MacOlaylari", (string)null);
                 });
 
             modelBuilder.Entity("Lobi.Entities.Oyun", b =>
@@ -159,6 +215,30 @@ namespace Lobi.DataAccess.Migrations
                     b.HasIndex("TakimId");
 
                     b.ToTable("Oyuncular", (string)null);
+                });
+
+            modelBuilder.Entity("Lobi.Entities.OyuncuMacIstatistigi", b =>
+                {
+                    b.Property<int>("MacId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OyuncuId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Deger1")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Deger2")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Deger3")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("MacId", "OyuncuId");
+
+                    b.HasIndex("OyuncuId");
+
+                    b.ToTable("OyuncuMacIstatistikleri", (string)null);
                 });
 
             modelBuilder.Entity("Lobi.Entities.Takim", b =>
@@ -273,6 +353,9 @@ namespace Lobi.DataAccess.Migrations
                     b.Property<int>("OyunId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("SeriUzunlugu")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OyunId");
@@ -362,6 +445,31 @@ namespace Lobi.DataAccess.Migrations
                     b.Navigation("Turnuva");
                 });
 
+            modelBuilder.Entity("Lobi.Entities.MacOlayi", b =>
+                {
+                    b.HasOne("Lobi.Entities.Oyuncu", null)
+                        .WithMany()
+                        .HasForeignKey("AsistOyuncuId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Lobi.Entities.Mac", null)
+                        .WithMany("Olaylar")
+                        .HasForeignKey("MacId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lobi.Entities.Oyuncu", null)
+                        .WithMany()
+                        .HasForeignKey("OyuncuId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Lobi.Entities.Takim", null)
+                        .WithMany()
+                        .HasForeignKey("TakimId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Lobi.Entities.Oyuncu", b =>
                 {
                     b.HasOne("Lobi.Entities.Takim", "Takim")
@@ -371,6 +479,21 @@ namespace Lobi.DataAccess.Migrations
                         .IsRequired();
 
                     b.Navigation("Takim");
+                });
+
+            modelBuilder.Entity("Lobi.Entities.OyuncuMacIstatistigi", b =>
+                {
+                    b.HasOne("Lobi.Entities.Mac", null)
+                        .WithMany()
+                        .HasForeignKey("MacId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lobi.Entities.Oyuncu", null)
+                        .WithMany()
+                        .HasForeignKey("OyuncuId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Lobi.Entities.Takim", b =>
@@ -437,6 +560,11 @@ namespace Lobi.DataAccess.Migrations
                     b.Navigation("Takim");
 
                     b.Navigation("Turnuva");
+                });
+
+            modelBuilder.Entity("Lobi.Entities.Mac", b =>
+                {
+                    b.Navigation("Olaylar");
                 });
 
             modelBuilder.Entity("Lobi.Entities.Oyun", b =>

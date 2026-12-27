@@ -179,7 +179,7 @@ public class TurnuvaRaporu : XtraReport
                     mac.Takim1.Ad,
                     oynandi ? $"{mac.Skor1} - {mac.Skor2}" : "vs",
                     mac.Takim2.Ad,
-                    !oynandi ? "Planlandı" : mac.Skor1 == mac.Skor2 ? "Berabere" : $"Kazanan: {(mac.Skor1 > mac.Skor2 ? mac.Takim1.Kisaltma : mac.Takim2.Kisaltma)}"
+                    !oynandi ? Metinler.Durum(mac.Durum) : mac.Skor1 == mac.Skor2 ? "Berabere" : $"Kazanan: {(mac.Skor1 > mac.Skor2 ? mac.Takim1.Kisaltma : mac.Takim2.Kisaltma)}"
                 });
             }
 

@@ -32,6 +32,10 @@ public class LobiContext : DbContext
 
     public DbSet<Mac> Maclar => Set<Mac>();
 
+    public DbSet<MacOlayi> MacOlaylari => Set<MacOlayi>();
+
+    public DbSet<OyuncuMacIstatistigi> OyuncuMacIstatistikleri => Set<OyuncuMacIstatistigi>();
+
     public DbSet<TransferKaydi> TransferKayitlari => Set<TransferKaydi>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

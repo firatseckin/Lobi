@@ -34,6 +34,7 @@ internal static class Metinler
     {
         MacDurumu.Planlandi => "Planlandı",
         MacDurumu.Oynandi => "Oynandı",
+        MacDurumu.Canli => "Canlı",
         _ => durum.ToString()
     };
 

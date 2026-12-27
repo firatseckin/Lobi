@@ -3,6 +3,14 @@ namespace Lobi.Entities;
 /// <summary>Bir turnuvada iki takım arasındaki maç.</summary>
 public class Mac : BaseEntity
 {
+    /// <summary>Yayın bağlantısının en fazla uzunluğu (karakter).</summary>
+    public const int YayinBaglantisiSiniri = 300;
+
+    /// <summary>Gol dakikasının üst sınırı (uzatmalar dahil bolca yeter).</summary>
+    public const int DakikaSiniri = 200;
+
+    private string? _yayinBaglantisi;
+
     public int TurnuvaId { get; set; }
 
     public Turnuva Turnuva { get; set; } = null!;
@@ -68,6 +76,147 @@ public class Mac : BaseEntity
         : null;
 
     public bool BerabereMi => Durum == MacDurumu.Oynandi && Skor1 == Skor2;
+
+    /// <summary>Maçın yayın adresi (http:// ya da https://); yayın yoksa null.</summary>
+    public string? YayinBaglantisi
+    {
+        get => _yayinBaglantisi;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                _yayinBaglantisi = null;
+                return;
+            }
+
+            var adres = value.Trim();
+            if (!adres.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                && !adres.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                throw new DogrulamaHatasi("Yayın bağlantısı http:// ya da https:// ile başlamalı.", nameof(YayinBaglantisi));
+            if (adres.Length > YayinBaglantisiSiniri)
+                throw new DogrulamaHatasi($"Yayın bağlantısı en fazla {YayinBaglantisiSiniri} karakter olabilir.", nameof(YayinBaglantisi));
+            _yayinBaglantisi = adres;
+        }
+    }
+
+    /// <summary>Canlı maçta girilen harita ve gol olayları.</summary>
+    public ICollection<MacOlayi> Olaylar { get; set; } = new List<MacOlayi>();
+
+    /// <summary>Olaylardan çıkan skor: kazanılan harita ya da atılan gol sayısı. Olaylar yüklü olmalıdır.</summary>
+    public (int Skor1, int Skor2) CanliSkor =>
+        (Olaylar.Count(o => o.TakimId == Takim1Id), Olaylar.Count(o => o.TakimId == Takim2Id));
+
+    /// <summary>Planlanmış maçı canlıya alır.</summary>
+    public void CanliBaslat()
+    {
+        if (Durum != MacDurumu.Planlandi)
+            throw new DogrulamaHatasi("Yalnızca henüz başlamamış bir maç canlı başlatılabilir.");
+
+        Durum = MacDurumu.Canli;
+        Tarih ??= DateTime.Now;
+    }
+
+    /// <summary>
+    /// Biten haritayı ekler. Haritayı yüksek skorlu takım kazanır; seri uzunluğu belliyse
+    /// gereken galibiyete ulaşıldıktan sonra yeni harita eklenemez.
+    /// </summary>
+    public MacOlayi HaritaEkle(string haritaAdi, int skor1, int skor2)
+    {
+        CanliOlmali();
+        if (!OyununBransi().HaritaKullanir)
+            throw new DogrulamaHatasi("Bu branşta harita girilmez; golleri girin.");
+
+        var ad = Dogrula.BosOlamaz(haritaAdi, "Harita adı", 40);
+        if (skor1 < 0 || skor2 < 0)
+            throw new DogrulamaHatasi("Harita skoru negatif olamaz.");
+        if (skor1 == skor2)
+            throw new DogrulamaHatasi("Harita berabere bitemez, bir takım kazanmalı.");
+
+        if (Turnuva.SeriUzunlugu is int seri)
+        {
+            var (kazanilan1, kazanilan2) = CanliSkor;
+            if (Math.Max(kazanilan1, kazanilan2) > seri / 2)
+                throw new DogrulamaHatasi($"Seri bitti: BO{seri} serisinde bir takım gereken harita sayısına ulaştı.");
+        }
+
+        return OlayEkle(new MacOlayi
+        {
+            MacId = Id,
+            Tur = OlayTuru.Harita,
+            TakimId = skor1 > skor2 ? Takim1Id : Takim2Id,
+            HaritaAdi = ad,
+            HaritaSkor1 = skor1,
+            HaritaSkor2 = skor2
+        });
+    }
+
+    /// <summary>
+    /// Golü <paramref name="takimId"/> takımına yazar. Atan ve asist yapan biliniyorsa o takımın oyuncusu
+    /// olmalıdır (kendi kalesine golde atan boş bırakılır).
+    /// </summary>
+    public MacOlayi GolEkle(int takimId, Oyuncu? atan, Oyuncu? asist, int? dakika)
+    {
+        CanliOlmali();
+        if (!OyununBransi().GolOlayiKullanir)
+            throw new DogrulamaHatasi("Bu branşta gol girilmez; biten haritaları girin.");
+
+        if (takimId != Takim1Id && takimId != Takim2Id)
+            throw new DogrulamaHatasi("Gol yazılan takım bu maçta oynamıyor.");
+        TakiminOyuncusuOlmali(atan, takimId);
+        TakiminOyuncusuOlmali(asist, takimId);
+        if (atan is not null && asist is not null && atan.Id == asist.Id)
+            throw new DogrulamaHatasi("Asisti yapan, golü atan oyuncu olamaz.");
+        if (dakika is < 0 or > DakikaSiniri)
+            throw new DogrulamaHatasi($"Dakika 0 ile {DakikaSiniri} arasında olmalı.");
+
+        return OlayEkle(new MacOlayi
+        {
+            MacId = Id,
+            Tur = OlayTuru.Gol,
+            TakimId = takimId,
+            OyuncuId = atan?.Id,
+            AsistOyuncuId = asist?.Id,
+            Dakika = dakika
+        });
+    }
+
+    /// <summary>En son eklenen olayı kaldırır ve döndürür.</summary>
+    public MacOlayi SonOlayiGeriAl()
+    {
+        CanliOlmali();
+
+        // Kaydedilmiş olaylarda kimlik sırası ekleme sırasıdır; henüz kaydedilmemişler (Id 0) en yenilerdir.
+        var son = Olaylar.OrderBy(o => o.Id == 0 ? int.MaxValue : o.Id).LastOrDefault()
+            ?? throw new DogrulamaHatasi("Geri alınacak olay yok.");
+        Olaylar.Remove(son);
+        return son;
+    }
+
+    private void CanliOlmali()
+    {
+        if (Durum != MacDurumu.Canli)
+            throw new DogrulamaHatasi("Olay girmek için maç canlı olmalı.");
+    }
+
+    private Brans OyununBransi() =>
+        Turnuva?.Oyun?.Brans
+        ?? throw new InvalidOperationException("Olay girmek için maçın turnuvası ve oyunu yüklenmiş olmalı.");
+
+    private void TakiminOyuncusuOlmali(Oyuncu? oyuncu, int takimId)
+    {
+        if (oyuncu is null)
+            return;
+        if (oyuncu.TakimId != Takim1Id && oyuncu.TakimId != Takim2Id)
+            throw new DogrulamaHatasi($"{oyuncu.Nick} bu maçtaki takımlardan birinde oynamıyor.");
+        if (oyuncu.TakimId != takimId)
+            throw new DogrulamaHatasi($"{oyuncu.Nick} golün yazıldığı takımda oynamıyor.");
+    }
+
+    private MacOlayi OlayEkle(MacOlayi olay)
+    {
+        Olaylar.Add(olay);
+        return olay;
+    }
 
     /// <summary>
     /// Sonucu turnuvanın kurallarına göre doğrulayıp kaydeder. Kural, turnuvanın türüne göre değişir:
@@ -137,9 +286,13 @@ public class Mac : BaseEntity
         MvpOyuncu = oyuncu;
     }
 
-    /// <summary>Girilmiş sonucu ve ona bağlı AI özetini ve MVP'yi siler.</summary>
+    /// <summary>
+    /// Girilmiş sonucu ve ona bağlı AI özetini, MVP'yi ve canlı olayları siler.
+    /// Olayların veritabanından da silinmesi için <see cref="Olaylar"/> yüklü olmalıdır.
+    /// </summary>
     public void SonucuSil()
     {
+        Olaylar.Clear();
         Skor1 = null;
         Skor2 = null;
         Durum = MacDurumu.Planlandi;

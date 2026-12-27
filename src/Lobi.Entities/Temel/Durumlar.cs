@@ -10,5 +10,8 @@ public enum TurnuvaDurumu
 public enum MacDurumu
 {
     Planlandi,
-    Oynandi
+    Oynandi,
+
+    /// <summary>Maç sürüyor: sonucu henüz yok, oynanmamış sayılır. Mevcut değerler kaymasın diye sonda.</summary>
+    Canli
 }
