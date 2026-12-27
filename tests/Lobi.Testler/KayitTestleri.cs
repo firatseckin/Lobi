@@ -187,6 +187,74 @@ public sealed class KayitTestleri : IDisposable
         Assert.Equal(BasvuruDurumu.Bekliyor, Assert.Single(_kayit.Basvurular(turnuva.Id)).Durum);
     }
 
+    [Theory]
+    [InlineData("Çınar")]
+    [InlineData("çınar")]
+    [InlineData("ÇINAR")]
+    public void Basvuru_TurkceHarfliAyniTakimAdiReddedilir(string ad)
+    {
+        var turnuva = KayitliTurnuva();
+        string kayit = _kayit.KayitlariAc(turnuva.Id);
+
+        Assert.Throws<DogrulamaHatasi>(() => Basvur(kayit, ad, "XYZ"));
+
+        Assert.Empty(_kayit.Basvurular(turnuva.Id));
+    }
+
+    [Theory]
+    [InlineData("Çakal", "Çakal")]
+    [InlineData("Çakal", "çakal")]
+    [InlineData("ÇIĞ", "Çığ")]
+    [InlineData("Liquid", "LIQUID")]
+    public void Onay_AyniAdliIkinciBasvuruReddedilir(string birinciAd, string ikinciAd)
+    {
+        var turnuva = KayitliTurnuva();
+        string kayit = _kayit.KayitlariAc(turnuva.Id);
+        var birinci = Basvur(kayit, birinciAd, "AAA");
+        var ikinci = Basvur(kayit, ikinciAd, "BBB");
+        _kayit.Onayla(birinci.BasvuruId);
+
+        Assert.Throws<DogrulamaHatasi>(() => _kayit.Onayla(ikinci.BasvuruId));
+
+        Assert.Single(_turnuvalar.DetayGetir(turnuva.Id)!.Katilimcilar);
+        Assert.Equal(5, _takimlar.Listele().Count(t => t.OyunId == _ornek.LolId));
+        Assert.Equal(BasvuruDurumu.Bekliyor, _kayit.Basvurular(turnuva.Id).Single(b => b.Id == ikinci.BasvuruId).Durum);
+    }
+
+    [Theory]
+    [InlineData("Çakal")]
+    [InlineData("çakal")]
+    public void Masaustu_TurkceHarfliAyniTakimAdiReddedilir(string ikinciAd)
+    {
+        YeniTakim("Çakal", "CKL");
+
+        Assert.Throws<DogrulamaHatasi>(() => YeniTakim(ikinciAd, "CK2"));
+
+        Assert.Equal(5, _takimlar.Listele().Count(t => t.OyunId == _ornek.LolId));
+    }
+
+    [Theory]
+    [InlineData("Çınar1")]
+    [InlineData("çınar1")]
+    [InlineData("ÇINAR1")]
+    public void TurkceHarfliAyniNickReddedilir(string nick)
+    {
+        // Masaüstü: takımda "Çınar1" var.
+        Assert.Throws<DogrulamaHatasi>(() => new OyuncuServisi().Kaydet(new Oyuncu { Nick = nick, TakimId = Takim(0) }));
+
+        // Telefon: davet edilen takımın kadrosu ve yeni başvurunun kadrosu.
+        var turnuva = KayitliTurnuva();
+        string davet = _kayit.TakimDavetEt(turnuva.Id, Takim(0));
+        _kayit.DaveteKatil(davet);
+        Assert.Throws<DogrulamaHatasi>(() => _kayit.OyuncuKatil(davet, nick, null));
+
+        string yeni = Basvur(_kayit.KayitlariAc(turnuva.Id), "Yıldız", "YLD").TakimDavetAnahtari;
+        _kayit.OyuncuKatil(yeni, "Çınar1", null);
+        Assert.Throws<DogrulamaHatasi>(() => _kayit.OyuncuKatil(yeni, nick, null));
+
+        Assert.Equal(5, _takimlar.Getir(Takim(0))!.Oyuncular.Count);
+    }
+
     [Fact]
     public void Davet_KullanilmisAnahtarTekrarKullanilamaz()
     {

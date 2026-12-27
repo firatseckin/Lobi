@@ -133,15 +133,9 @@ public class KayitServisi
                 new TakimServisi().IslemIcindeEkle(db, takim);
             }
 
-            var kadro = takim.Oyuncular.Select(o => o.Nick).ToList();
             var oyuncular = new OyuncuServisi();
             foreach (var aday in basvuru.Oyuncular.OrderBy(o => o.Id))
-            {
-                // Servisin SQL karşılaştırması Türkçe harflerde büyük/küçük ayırdığı için burada da bakılır.
-                NickBenzersizOlmali(kadro, aday.Nick);
                 oyuncular.IslemIcindeEkle(db, new Oyuncu { Nick = aday.Nick, Rol = aday.Rol, TakimId = takim.Id });
-                kadro.Add(aday.Nick);
-            }
 
             db.TurnuvaTakimlari.Add(new TurnuvaTakim { TurnuvaId = turnuva.Id, TakimId = takim.Id, Sira = sira });
             basvuru.Durum = BasvuruDurumu.Onaylandi;
@@ -313,7 +307,7 @@ public class KayitServisi
 
     private static void NickBenzersizOlmali(IEnumerable<string> kadro, string nick)
     {
-        if (kadro.Contains(nick, StringComparer.OrdinalIgnoreCase))
+        if (AdKarsilastirma.Iceriyor(kadro, nick))
             throw new DogrulamaHatasi($"Kadroda \"{nick}\" nickli bir oyuncu zaten var.", nameof(Oyuncu.Nick));
     }
 

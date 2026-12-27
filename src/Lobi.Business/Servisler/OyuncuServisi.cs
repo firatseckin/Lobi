@@ -24,8 +24,8 @@ public class OyuncuServisi : CrudServisi<Oyuncu>
             .FirstOrDefault(t => t.Id == oyuncu.TakimId)
             ?? throw new DogrulamaHatasi("Oyuncunun takımını seçin.", nameof(Oyuncu.TakimId));
 
-        var nick = oyuncu.Nick.ToLowerInvariant(); // Türkçe "I" sorunu olmasın diye kültürden bağımsız
-        if (db.Oyuncular.Any(o => o.Id != oyuncu.Id && o.TakimId == oyuncu.TakimId && o.Nick.ToLower() == nick))
+        var digerNickler = db.Oyuncular.Where(o => o.Id != oyuncu.Id && o.TakimId == oyuncu.TakimId).Select(o => o.Nick);
+        if (AdKarsilastirma.Iceriyor(digerNickler, oyuncu.Nick))
             throw new DogrulamaHatasi($"{takim.Ad} takımında \"{oyuncu.Nick}\" nickli bir oyuncu zaten var.", nameof(Oyuncu.Nick));
 
         int sinir = takim.Oyun.TakimBasinaOyuncu + YedekSiniri;

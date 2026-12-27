@@ -25,8 +25,8 @@ public class TakimServisi : CrudServisi<Takim>
         if (!db.Oyunlar.Any(o => o.Id == takim.OyunId))
             throw new DogrulamaHatasi("Takımın oynadığı oyunu seçin.", nameof(Takim.OyunId));
 
-        var ad = takim.Ad.ToLowerInvariant(); // Türkçe "I" sorunu olmasın diye kültürden bağımsız
-        if (db.Takimlar.Any(t => t.Id != takim.Id && t.OyunId == takim.OyunId && t.Ad.ToLower() == ad))
+        var digerAdlar = db.Takimlar.Where(t => t.Id != takim.Id && t.OyunId == takim.OyunId).Select(t => t.Ad);
+        if (AdKarsilastirma.Iceriyor(digerAdlar, takim.Ad))
             throw new DogrulamaHatasi($"Bu oyunda \"{takim.Ad}\" adında bir takım zaten var.", nameof(Takim.Ad));
 
         if (db.Takimlar.Any(t => t.Id != takim.Id && t.OyunId == takim.OyunId && t.Kisaltma == takim.Kisaltma))
