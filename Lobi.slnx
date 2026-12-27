@@ -5,4 +5,7 @@
     <Project Path="src/Lobi.Entities/Lobi.Entities.csproj" />
     <Project Path="src/Lobi.UI/Lobi.UI.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lobi.Testler/Lobi.Testler.csproj" />
+  </Folder>
 </Solution>

@@ -9,8 +9,32 @@ public static class VeritabaniYolu
     // Proje Aralık 2026'da ArenaHub adıyla başladı; o sürümün oluşturduğu veritabanı dosyası.
     private const string EskiDosyaAdi = "arenahub.db";
 
+    private static string? _geciciYol;
+
     /// <summary>Uygulamanın çalıştığı klasördeki lobi.db dosyası (repoya yüklenmez).</summary>
-    public static string Varsayilan => Path.Combine(AppContext.BaseDirectory, DosyaAdi);
+    public static string Varsayilan => _geciciYol ?? Path.Combine(AppContext.BaseDirectory, DosyaAdi);
+
+    /// <summary>
+    /// Dönen nesne kapatılana kadar <see cref="Varsayilan"/> verilen yolu döndürür (testler için).
+    /// Geçersiz kılma tüm uygulamayı etkiler; iç içe kullanılırsa ters sırayla kapatılmalıdır.
+    /// </summary>
+    public static IDisposable Gecici(string yol)
+    {
+        var onceki = _geciciYol;
+        _geciciYol = yol;
+        return new Kapsam(() => _geciciYol = onceki);
+    }
+
+    private sealed class Kapsam(Action geriAl) : IDisposable
+    {
+        private Action? _geriAl = geriAl;
+
+        public void Dispose()
+        {
+            _geriAl?.Invoke();
+            _geriAl = null;
+        }
+    }
 
     /// <summary>
     /// Eski adla oluşturulmuş veritabanı varsa ve yenisi henüz yoksa dosyaları yeni adına taşır;

@@ -25,8 +25,33 @@ public sealed class YapayZekaAyarlari
 
     public string Model { get; set; } = VarsayilanModel;
 
+    private static string? _geciciDosyaYolu;
+
     public static string VarsayilanDosyaYolu =>
+        _geciciDosyaYolu ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lobi", "ayarlar.json");
+
+    /// <summary>
+    /// Dönen nesne kapatılana kadar <see cref="VarsayilanDosyaYolu"/> verilen yolu döndürür (testler için).
+    /// Geçersiz kılma tüm uygulamayı etkiler; iç içe kullanılırsa ters sırayla kapatılmalıdır.
+    /// </summary>
+    public static IDisposable Gecici(string dosyaYolu)
+    {
+        var onceki = _geciciDosyaYolu;
+        _geciciDosyaYolu = dosyaYolu;
+        return new Kapsam(() => _geciciDosyaYolu = onceki);
+    }
+
+    private sealed class Kapsam(Action geriAl) : IDisposable
+    {
+        private Action? _geriAl = geriAl;
+
+        public void Dispose()
+        {
+            _geriAl?.Invoke();
+            _geriAl = null;
+        }
+    }
 
     public bool AnahtarVar => !string.IsNullOrWhiteSpace(ApiAnahtari);
 
