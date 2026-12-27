@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="DevExpress.Win.Design" Version="26.1.7" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
   </ItemGroup>
 
   <PropertyGroup>

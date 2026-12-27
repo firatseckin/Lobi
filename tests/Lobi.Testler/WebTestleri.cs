@@ -609,13 +609,45 @@ public sealed class WebTestleri : IAsyncLifetime
         var mac = Lig(_ornek.LolId, _ornek.LolTakimIdleri).Maclar.First();
         var yol = $"/api/mac/{mac.Id}/tepki?k={_erisim.TakipAnahtari()}";
 
-        for (int i = 0; i < 30; i++)
+        for (int i = 0; i < 100; i++)
             Assert.Equal(HttpStatusCode.OK, (await Gonder(yol, new { emoji = "👏" }, $"c{i}", ilerlet: false)).Durum);
 
-        Hata(await Gonder(yol, new { emoji = "👏" }, "c30", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
+        Hata(await Gonder(yol, new { emoji = "👏" }, "c100", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
         // Tünelden gelen istekte gerçek adres CF-Connecting-IP başlığındadır.
-        var tunelden = await Gonder(yol, new { emoji = "👏" }, "c31", ilerlet: false, tunelAdresi: "203.0.113.7");
+        var tunelden = await Gonder(yol, new { emoji = "👏" }, "c101", ilerlet: false, tunelAdresi: "203.0.113.7");
         Assert.Equal(HttpStatusCode.OK, tunelden.Durum);
+    }
+
+    [Fact]
+    public async Task HizSiniri_HakemIstekleriAdresTavaninaSayilmaz()
+    {
+        var mac = Lig(_ornek.LolId, _ornek.LolTakimIdleri).Maclar.First();
+        var takip = $"/api/mac/{mac.Id}/tepki?k={_erisim.TakipAnahtari()}";
+        var hakem = _erisim.HakemAnahtari(mac.Id);
+        var anlik = $"/api/hakem/anlik?k={hakem}";
+        var skor = new { skor1 = 1, skor2 = 0 };
+        await Gonder($"/api/hakem/baslat?k={hakem}");
+        _saat.Ilerlet();
+
+        // Hakemin istekleri sayaçta yer tutmaz: ardından aynı adresten yine 100 istek geçer.
+        for (int i = 0; i < 10; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Gonder(anlik, skor, $"h{i}", ilerlet: false)).Durum);
+        for (int i = 0; i < 100; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Gonder(takip, new { emoji = "👏" }, $"c{i}", ilerlet: false)).Durum);
+        Hata(await Gonder(takip, new { emoji = "👏" }, "c100", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
+
+        // Tavan doluyken de hakem gol girebilir; cihaz başına 5 sınırı onun için de geçerlidir.
+        for (int i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Gonder(anlik, skor, "hakem", ilerlet: false)).Durum);
+        Hata(await Gonder(anlik, skor, "hakem", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
+
+        // Ayrıcalık geçerli hakem anahtarınındır: uydurma, takip ya da kapatılmış anahtar tavana takılır.
+        _erisim.Iptal(hakem);
+        foreach (var anahtar in new[] { "uydurma", _erisim.TakipAnahtari(), hakem })
+        {
+            Hata(await Gonder($"/api/hakem/anlik?k={anahtar}", skor, "baska", ilerlet: false),
+                HttpStatusCode.TooManyRequests, "Çok hızlı");
+        }
     }
 
     [Fact]

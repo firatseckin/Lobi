@@ -222,7 +222,7 @@ public sealed class LobiSunucusu : IAsyncDisposable
     {
         if (HttpMethods.IsPost(istek.Request.Method))
         {
-            if (!_hizSiniri.IzinVer(istek.Request.Headers["X-Cihaz"], IstemciAdresi(istek)))
+            if (!_hizSiniri.IzinVer(istek.Request.Headers["X-Cihaz"], IstemciAdresi(istek), !HakemIstegi(istek)))
             {
                 istek.Response.Headers.RetryAfter = "1";
                 throw new WebHatasi(StatusCodes.Status429TooManyRequests,
@@ -236,6 +236,10 @@ public sealed class LobiSunucusu : IAsyncDisposable
 
         return sonraki(istek);
     }
+
+    /// <summary>Hakem ucuna geçerli (açık) bir hakem anahtarıyla gelen istek mi.</summary>
+    private static bool HakemIstegi(HttpContext istek) =>
+        istek.Request.Path.StartsWithSegments("/api/hakem") && Ortak.HakemAnahtariGecerli(istek);
 
     /// <summary>
     /// Hız sınırında sayılacak adres. Tünelden gelen istek bu bilgisayardan bağlanır ve telefonun adresini

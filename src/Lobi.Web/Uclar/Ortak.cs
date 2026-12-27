@@ -34,6 +34,10 @@ internal static class Ortak
     public static ErisimAnahtari Yetki(HttpContext istek, ErisimTuru tur) =>
         new ErisimServisi().Coz(Anahtar(istek), tur) ?? throw Gecersiz();
 
+    /// <summary>İstekteki anahtar açık bir hakem anahtarı mı (hız sınırı için; yetkiyi uç denetler).</summary>
+    public static bool HakemAnahtariGecerli(HttpContext istek) =>
+        new ErisimServisi().Coz(Anahtar(istek), ErisimTuru.Hakem) is not null;
+
     /// <summary>
     /// Anahtar beklenen türdeyse (kapalı olsa da) metnini döndürür; yoksa 403. Kapalı bağlantıda ne
     /// denileceğine <see cref="KayitServisi"/> karar verir.
