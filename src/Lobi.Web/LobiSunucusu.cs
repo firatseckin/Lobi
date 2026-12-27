@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using Lobi.Business;
@@ -15,6 +17,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Net.Http.Headers;
 
 namespace Lobi.Web;
 
@@ -267,21 +270,35 @@ public sealed class LobiSunucusu : IAsyncDisposable
         var dosyalar = derleme.GetManifestResourceNames()
             .Select(ad => (Ad: ad, Yol: ad.Replace('\\', '/')))
             .Where(x => x.Yol.StartsWith(kok, StringComparison.Ordinal))
-            .ToDictionary(x => x.Yol[kok.Length..], x => x.Ad);
+            .ToDictionary(x => x.Yol[kok.Length..], x => (x.Ad, Etiket: Etiket(derleme, x.Ad)));
         var turler = new FileExtensionContentTypeProvider();
 
         uygulama.MapFallback("{**yol}", (HttpContext istek, string? yol) =>
         {
             yol = string.IsNullOrEmpty(yol) ? "index.html" : yol;
-            if (!HttpMethods.IsGet(istek.Request.Method) || !dosyalar.TryGetValue(yol, out var ad))
+            if (!HttpMethods.IsGet(istek.Request.Method) || !dosyalar.TryGetValue(yol, out var dosya))
                 throw new WebHatasi(StatusCodes.Status404NotFound, "Aradığınız sayfa bulunamadı.");
 
-            istek.Response.Headers.CacheControl = "no-cache";
+            // Yazı tipi, ikon ve logo telefonda bir gün saklanır. Sayfa ve kodu her açılışta sorulur ama
+            // değişmediyse (ETag) yeniden indirilmez.
+            istek.Response.Headers.CacheControl =
+                yol.StartsWith("yazi/", StringComparison.Ordinal)
+                || yol.StartsWith("ikonlar/", StringComparison.Ordinal)
+                || yol.EndsWith(".png", StringComparison.Ordinal)
+                    ? "public, max-age=86400"
+                    : "no-cache";
             var tur = turler.TryGetContentType(yol, out var bulunan) ? bulunan : "application/octet-stream";
             if (tur.StartsWith("text/", StringComparison.Ordinal))
                 tur += "; charset=utf-8";
-            return Results.Stream(derleme.GetManifestResourceStream(ad)!, tur);
+            return Results.Stream(derleme.GetManifestResourceStream(dosya.Ad)!, tur, entityTag: dosya.Etiket);
         });
+    }
+
+    /// <summary>Gömülü dosyanın içeriğinden üretilen ETag.</summary>
+    private static EntityTagHeaderValue Etiket(Assembly derleme, string ad)
+    {
+        using var akis = derleme.GetManifestResourceStream(ad)!;
+        return new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(akis), 0, 8)}\"");
     }
 
     /// <summary>Ağ geçidi olan ilk etkin arayüzün IPv4 adresi.</summary>

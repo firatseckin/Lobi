@@ -3,9 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#110d1c">
+  <meta name="referrer" content="no-referrer">
   <title>Lobi</title>
+  <link rel="icon" href="logo.png">
+  <link rel="preload" href="yazi/Archivo-degisken.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="yazi.css">
+  <link rel="stylesheet" href="mobil.css">
+  <link rel="stylesheet" href="stil.css">
+  <script src="takim-rengi.js" defer></script>
+  <script src="uygulama.js" type="module"></script>
 </head>
 <body>
-  <p>Lobi: telefon sayfası hazırlanıyor.</p>
+  <div id="kopuk" class="baglanti" role="status" hidden>Bağlantı bekleniyor</div>
+  <div id="sayfa"></div>
+  <div id="bildirim" role="status"></div>
+  <noscript>Lobi’yi görmek için tarayıcında JavaScript açık olmalı.</noscript>
 </body>
 </html>

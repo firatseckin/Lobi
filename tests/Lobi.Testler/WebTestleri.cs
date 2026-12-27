@@ -762,6 +762,44 @@ public sealed class WebTestleri : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sayfa_DegismeyenDosyaYenidenIndirilmez()
+    {
+        using var yazi = await _istemci.GetAsync("/yazi/Archivo-degisken.woff2");
+        using var ikon = await _istemci.GetAsync("/ikonlar/star.svg");
+        using var sayfa = await _istemci.GetAsync("/");
+
+        Assert.Equal("font/woff2", yazi.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("image/svg+xml", ikon.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(TimeSpan.FromDays(1), yazi.Headers.CacheControl?.MaxAge);
+        Assert.Equal(TimeSpan.FromDays(1), ikon.Headers.CacheControl?.MaxAge);
+        Assert.True(sayfa.Headers.CacheControl?.NoCache);
+        Assert.NotEqual(yazi.Headers.ETag, ikon.Headers.ETag);
+
+        // Sayfa her açılışta sorulur; elindeki güncelse gövdesiz 304 alır.
+        using var tekrar = new HttpRequestMessage(HttpMethod.Get, "/");
+        tekrar.Headers.IfNoneMatch.Add(sayfa.Headers.ETag!);
+        using var yanit = await _istemci.SendAsync(tekrar);
+        Assert.Equal(HttpStatusCode.NotModified, yanit.StatusCode);
+        Assert.Empty(await yanit.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task Davet_KarekoduYalnizcaDavetAnahtariylaVerilir()
+    {
+        var kayit = _kayit.KayitlariAc(KayitliTurnuva(_ornek.LolId).Id);
+        var davet = _kayit.BasvuruOlustur(kayit, new BasvuruIstegi("Karekod", "KRK", "#112233")).TakimDavetAnahtari;
+
+        using var qr = await _istemci.GetAsync($"/api/takim-davet/qr?k={davet}&adres=https://ornek.trycloudflare.com");
+        Assert.Equal(HttpStatusCode.OK, qr.StatusCode);
+        Assert.Equal("image/svg+xml", qr.Content.Headers.ContentType?.MediaType);
+        Assert.StartsWith("<svg", await qr.Content.ReadAsStringAsync());
+
+        Hata(await Al($"/api/takim-davet/qr?k={kayit}&adres=https://ornek.com"), HttpStatusCode.Forbidden, "Bağlantı geçersiz");
+        foreach (var adres in new[] { "", "ornek", "javascript:alert(1)", "https://" + new string('a', 201) })
+            Hata(await Al($"/api/takim-davet/qr?k={davet}&adres={adres}"), HttpStatusCode.BadRequest, "İstek okunamadı");
+    }
+
+    [Fact]
     public async Task Sunucu_YalnizcaYerelAdreseBaglanirDoluPortuAtlarVeDurur()
     {
         Assert.True(_sunucu.Calisiyor);

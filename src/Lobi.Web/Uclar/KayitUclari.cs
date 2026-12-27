@@ -1,9 +1,11 @@
+using System.Text;
 using Lobi.Business.Servisler;
 using Lobi.Entities;
 using Lobi.Web.Modeller;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using QRCoder;
 
 namespace Lobi.Web.Uclar;
 
@@ -32,6 +34,19 @@ internal static class KayitUclari
             return Ortak.Guncelse(istek, surum => DavetSayfasi(anahtar, surum));
         });
 
+        // Kaptanın ekranındaki karekod. Dışarıdan görünen adresi (tünel, yerel ağ) yalnızca telefon bilir.
+        uclar.MapGet("/api/takim-davet/qr", (HttpContext istek, string? adres) =>
+        {
+            var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.TakimDaveti);
+            if (adres is not { Length: <= 200 }
+                || !Uri.TryCreate(adres, UriKind.Absolute, out var kok)
+                || kok.Scheme is not ("http" or "https"))
+                throw new WebHatasi(StatusCodes.Status400BadRequest, Ortak.Okunamadi);
+
+            return Results.Text(
+                Karekod($"{kok.GetLeftPart(UriPartial.Authority)}/?k={anahtar}#/takim"), "image/svg+xml");
+        });
+
         uclar.MapPost("/api/takim-davet", async (HttpContext istek) =>
         {
             var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.TakimDaveti);
@@ -46,6 +61,27 @@ internal static class KayitUclari
             new KayitServisi().DaveteKatil(anahtar);
             return Results.Json(DavetSayfasi(anahtar, Ortak.Surum));
         });
+    }
+
+    /// <summary>Metnin karekodu: beyaz zeminde siyah kareler, standart boş kenarıyla.</summary>
+    private static string Karekod(string metin)
+    {
+        using var uretici = new QRCodeGenerator();
+        using var veri = uretici.CreateQrCode(metin, QRCodeGenerator.ECCLevel.M);
+        var kareler = veri.ModuleMatrix;
+        var yol = new StringBuilder();
+        for (int satir = 0; satir < kareler.Count; satir++)
+        {
+            for (int sutun = 0; sutun < kareler.Count; sutun++)
+            {
+                if (kareler[satir][sutun])
+                    yol.Append($"M{sutun} {satir}h1v1h-1z");
+            }
+        }
+
+        return $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {kareler.Count} {kareler.Count}\" " +
+            $"shape-rendering=\"crispEdges\"><path fill=\"#fff\" d=\"M0 0h{kareler.Count}v{kareler.Count}H0z\"/>" +
+            $"<path d=\"{yol}\"/></svg>";
     }
 
     private static KayitYaniti KayitSayfasi(string anahtar, long surum)
