@@ -36,7 +36,7 @@ public class TaraftarServisi
         OyVer(macId, cihaz, OyTuru.Kazanan, (_, mac, oy) =>
         {
             if (mac.Durum != MacDurumu.Planlandi)
-                throw new DogrulamaHatasi("Maç başladı; kazanan oylaması kapandı.");
+                throw new DogrulamaHatasi("Maç başladı; kazanan oylaması kapandı.", tur: HataTuru.Cakisma);
             if (takimId != mac.Takim1Id && takimId != mac.Takim2Id)
                 throw new DogrulamaHatasi("Seçilen takım bu maçta oynamıyor.");
 
@@ -48,7 +48,7 @@ public class TaraftarServisi
         OyVer(macId, cihaz, OyTuru.Mvp, (db, mac, oy) =>
         {
             if (mac.Durum != MacDurumu.Oynandi)
-                throw new DogrulamaHatasi("MVP oylaması maç bitince açılır.");
+                throw new DogrulamaHatasi("MVP oylaması maç bitince açılır.", tur: HataTuru.Cakisma);
 
             var oyuncu = db.Oyuncular.Find(oyuncuId)
                 ?? throw new DogrulamaHatasi("Seçilen oyuncu bulunamadı; silinmiş olabilir.");
@@ -99,6 +99,29 @@ public class TaraftarServisi
             .FirstOrDefault();
 
         return lider is null ? null : new TaraftarMvp(lider.Key.Id, lider.Key.Nick, lider.Count(), secilenler.Count);
+    }
+
+    /// <summary>Taraftarın MVP oylarının dağılımı (oyuncu kimliği → oy sayısı); oy almayan oyuncu yer almaz.</summary>
+    public IReadOnlyDictionary<int, int> MvpOylari(int macId)
+    {
+        using var db = new LobiContext();
+        return db.TaraftarOylari
+            .Where(o => o.MacId == macId && o.Tur == OyTuru.Mvp && o.OyuncuId != null)
+            .Select(o => o.OyuncuId!.Value)
+            .ToList()
+            .GroupBy(id => id)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    /// <summary>
+    /// İki takımın maça girerkenki Lobi endeksi. Oynanmış maçta yalnızca işlem sırasında (tarih, kimlik)
+    /// bu maçtan önce gelen maçlar sayılır (sonradan oynananlar "maç öncesi"ni değiştirmez); henüz
+    /// oynanmamış maçta oyundaki bütün sonuçlar sayılır.
+    /// </summary>
+    public (double Puan1, double Puan2) MacOncesiEndeks(int macId)
+    {
+        using var db = new LobiContext();
+        return EndeksPuanlari(db, MaciBul(db, macId));
     }
 
     /// <summary>Her tepkinin kaç kez gönderildiği; hiç gönderilmeyen de 0 olarak yer alır.</summary>
@@ -156,7 +179,8 @@ public class TaraftarServisi
 
     private static Mac MaciBul(LobiContext db, int macId) =>
         db.Maclar.Include(m => m.Turnuva).AsNoTracking().FirstOrDefault(m => m.Id == macId)
-        ?? throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.");
+        ?? throw new DogrulamaHatasi(
+            "Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.", tur: HataTuru.Bulunamadi);
 
     private static TaraftarTahmini KazananOylariniSay(LobiContext db, Mac mac)
     {
@@ -168,23 +192,29 @@ public class TaraftarServisi
         return new TaraftarTahmini(secimler.Count(t => t == mac.Takim1Id), secimler.Count(t => t == mac.Takim2Id));
     }
 
-    /// <summary>
-    /// Maç öncesindeki Lobi endeksine göre favori: 1 birinci takım, -1 ikinci takım, 0 eşit. Yalnızca
-    /// endeksin işlem sırasında (tarih, kimlik) bu maçtan önce gelen maçlar sayılır; sonradan oynanan
-    /// sonuçlar favoriyi değiştirmez.
-    /// </summary>
+    /// <summary>Maç öncesindeki Lobi endeksine göre favori: 1 birinci takım, -1 ikinci takım, 0 eşit.</summary>
     private static int EndeksFavorisi(LobiContext db, Mac mac)
     {
-        var sira = (mac.Tarih ?? DateTime.MinValue, mac.Id);
-        var oncekiler = db.Maclar
+        var (puan1, puan2) = EndeksPuanlari(db, mac);
+        return Math.Sign(puan1 - puan2);
+    }
+
+    /// <summary>Kuralı <see cref="MacOncesiEndeks"/> anlatır; maçın turnuvası yüklü olmalıdır.</summary>
+    private static (double Puan1, double Puan2) EndeksPuanlari(LobiContext db, Mac mac)
+    {
+        IEnumerable<Mac> sayilanlar = db.Maclar
             .Where(m => m.Turnuva.OyunId == mac.Turnuva.OyunId && m.Durum == MacDurumu.Oynandi)
             .AsNoTracking()
-            .AsEnumerable()
-            .Where(m => (m.Tarih ?? DateTime.MinValue, m.Id).CompareTo(sira) < 0);
-        var puanlar = LobiEndeksi.Hesapla(oncekiler);
+            .AsEnumerable();
+        if (mac.Durum == MacDurumu.Oynandi)
+        {
+            var sira = (mac.Tarih ?? DateTime.MinValue, mac.Id);
+            sayilanlar = sayilanlar.Where(m => (m.Tarih ?? DateTime.MinValue, m.Id).CompareTo(sira) < 0);
+        }
 
-        return Math.Sign(
-            puanlar.GetValueOrDefault(mac.Takim1Id, LobiEndeksi.BaslangicPuani)
-            - puanlar.GetValueOrDefault(mac.Takim2Id, LobiEndeksi.BaslangicPuani));
+        var puanlar = LobiEndeksi.Hesapla(sayilanlar);
+        return (
+            puanlar.GetValueOrDefault(mac.Takim1Id, LobiEndeksi.BaslangicPuani),
+            puanlar.GetValueOrDefault(mac.Takim2Id, LobiEndeksi.BaslangicPuani));
     }
 }

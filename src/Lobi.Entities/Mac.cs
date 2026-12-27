@@ -115,7 +115,7 @@ public class Mac : BaseEntity
     public void CanliBaslat()
     {
         if (Durum != MacDurumu.Planlandi)
-            throw new DogrulamaHatasi("Yalnızca henüz başlamamış bir maç canlı başlatılabilir.");
+            throw new DogrulamaHatasi("Yalnızca henüz başlamamış bir maç canlı başlatılabilir.", tur: HataTuru.Cakisma);
 
         Durum = MacDurumu.Canli;
         Tarih ??= DateTime.Now;
@@ -141,6 +141,7 @@ public class Mac : BaseEntity
             throw new DogrulamaHatasi("Bu branşta harita skoru girilmez; golleri girin.");
         if (skor1 < 0 || skor2 < 0)
             throw new DogrulamaHatasi("Harita skoru negatif olamaz.");
+        SeriSurmeli();
 
         AnlikSkor1 = skor1;
         AnlikSkor2 = skor2;
@@ -162,12 +163,7 @@ public class Mac : BaseEntity
         if (skor1 == skor2)
             throw new DogrulamaHatasi("Harita berabere bitemez, bir takım kazanmalı.");
 
-        if (Turnuva.SeriUzunlugu is int seri)
-        {
-            var (kazanilan1, kazanilan2) = CanliSkor;
-            if (Math.Max(kazanilan1, kazanilan2) > seri / 2)
-                throw new DogrulamaHatasi($"Seri bitti: BO{seri} serisinde bir takım gereken harita sayısına ulaştı.");
-        }
+        SeriSurmeli();
 
         AnlikSkoruTemizle();
         return OlayEkle(new MacOlayi
@@ -218,15 +214,41 @@ public class Mac : BaseEntity
 
         // Kaydedilmiş olaylarda kimlik sırası ekleme sırasıdır; henüz kaydedilmemişler (Id 0) en yenilerdir.
         var son = Olaylar.OrderBy(o => o.Id == 0 ? int.MaxValue : o.Id).LastOrDefault()
-            ?? throw new DogrulamaHatasi("Geri alınacak olay yok.");
+            ?? throw new DogrulamaHatasi("Geri alınacak olay yok.", tur: HataTuru.Cakisma);
         Olaylar.Remove(son);
         return son;
+    }
+
+    /// <summary>
+    /// Seri uzunluğu belliyse ve bir takım gereken harita sayısına ulaştıysa true.
+    /// Turnuva ve olaylar yüklü olmalıdır.
+    /// </summary>
+    public bool SeriBitti
+    {
+        get
+        {
+            if (Turnuva?.SeriUzunlugu is not int seri)
+                return false;
+
+            var (kazanilan1, kazanilan2) = CanliSkor;
+            return Math.Max(kazanilan1, kazanilan2) > seri / 2;
+        }
+    }
+
+    private void SeriSurmeli()
+    {
+        if (SeriBitti)
+        {
+            throw new DogrulamaHatasi(
+                $"Seri bitti: BO{Turnuva.SeriUzunlugu} serisinde bir takım gereken harita sayısına ulaştı.",
+                tur: HataTuru.Cakisma);
+        }
     }
 
     private void CanliOlmali()
     {
         if (Durum != MacDurumu.Canli)
-            throw new DogrulamaHatasi("Olay girmek için maç canlı olmalı.");
+            throw new DogrulamaHatasi("Olay girmek için maç canlı olmalı.", tur: HataTuru.Cakisma);
     }
 
     private Brans OyununBransi() =>

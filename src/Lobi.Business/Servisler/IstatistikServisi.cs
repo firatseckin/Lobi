@@ -17,6 +17,12 @@ public record IstatistikSatiri(int OyuncuId, int Deger1, int Deger2, int Deger3)
 /// </summary>
 public record KrallikSatiri(int Sira, int OyuncuId, string Nick, string TakimAdi, decimal Deger, int MacSayisi);
 
+/// <summary>Harita kazanma oranı tablosunun bir satırı: takımın kazandığı ve oynadığı harita sayısı.</summary>
+public record HaritaOraniSatiri(int Sira, int TakimId, int Kazanilan, int Oynanan)
+{
+    public int Yuzde => (int)Math.Round(100.0 * Kazanilan / Oynanan);
+}
+
 /// <summary>
 /// Oyuncunun istatistik özeti: maç sayısı (<see cref="KrallikSatiri"/> ile aynı kural), alan koduna göre
 /// toplamlar ve maç başına ortalamalar (e-sporda toplamlarda ayrıca "KD" oranı bulunur). Sayılacak maç
@@ -106,11 +112,97 @@ public class IstatistikServisi
             .ToDictionary(o => o.Id);
         var macSayilari = MacSayilari(brans, maclar, satirlar, oyuncular.Values);
 
-        var siralanan = toplamlar
+        // Yükseği iyi olan alanda sıfır listeye girmez; death gibi alanda ise sıfır en iyi değerdir.
+        var degerler = toplamlar
             .Select(x => (OyuncuId: x.Key, Deger: x.Value[alan.Kod]))
-            // Yükseği iyi olan alanda sıfır listeye girmez; death gibi alanda ise sıfır en iyi değerdir.
-            .Where(x => !alan.YuksekIyi || x.Deger > 0)
-            .OrderBy(x => alan.YuksekIyi ? -x.Deger : x.Deger)
+            .Where(x => !alan.YuksekIyi || x.Deger > 0);
+        return Sirala(degerler, alan.YuksekIyi, oyuncular, macSayilari, ilk);
+    }
+
+    /// <summary>
+    /// Kim kaç maçta MVP seçildi (organizatörün resmi MVP'si); <see cref="KrallikSatiri.Deger"/> MVP sayısıdır.
+    /// </summary>
+    public List<KrallikSatiri> MvpKralligi(int oyunId, int? turnuvaId = null)
+    {
+        using var db = new LobiContext();
+        var brans = db.Oyunlar.AsNoTracking().FirstOrDefault(o => o.Id == oyunId)?.Brans
+            ?? throw new DogrulamaHatasi("Oyun bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
+
+        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m =>
+            m.Turnuva.OyunId == oyunId && (turnuvaId == null || m.TurnuvaId == turnuvaId)));
+        var sayilar = maclar
+            .Where(m => m.MvpOyuncuId is not null)
+            .GroupBy(m => m.MvpOyuncuId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+        var idler = sayilar.Keys.ToList();
+        var oyuncular = db.Oyuncular
+            .Include(o => o.Takim)
+            .AsNoTracking()
+            .Where(o => idler.Contains(o.Id))
+            .ToDictionary(o => o.Id);
+        // İstatistiği girilmemiş e-spor maçında da MVP seçilebildiği için maç sayısı MVP sayısından az olamaz.
+        var macSayilari = MacSayilari(brans, maclar, satirlar, oyuncular.Values)
+            .ToDictionary(x => x.Key, x => Math.Max(x.Value, sayilar[x.Key]));
+
+        return Sirala(
+            sayilar.Select(x => (x.Key, (decimal)x.Value)), yuksekIyi: true, oyuncular, macSayilari, int.MaxValue);
+    }
+
+    /// <summary>
+    /// Turnuvadaki takımların harita kazanma oranı; e-sporda maç skoru kazanılan harita sayısıdır. Harita
+    /// oynamamış takım listede yer almaz; harita kullanmayan branşta liste boştur.
+    /// </summary>
+    public List<HaritaOraniSatiri> HaritaOranlari(int turnuvaId)
+    {
+        using var db = new LobiContext();
+        var turnuva = db.Turnuvalar
+            .Include(t => t.Oyun)
+            .Include(t => t.Katilimcilar).ThenInclude(k => k.Takim)
+            .Include(t => t.Maclar)
+            .AsSplitQuery()
+            .AsNoTracking()
+            .FirstOrDefault(t => t.Id == turnuvaId)
+            ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
+        if (!turnuva.Oyun.Brans.HaritaKullanir)
+            return new List<HaritaOraniSatiri>();
+
+        var oynananlar = turnuva.Maclar.Where(m => m.Durum == MacDurumu.Oynandi).ToList();
+        var siralanan = turnuva.Katilimcilar
+            .Select(k => (
+                k.Takim,
+                Kazanilan: oynananlar.Sum(m =>
+                    m.Takim1Id == k.TakimId ? m.Skor1!.Value : m.Takim2Id == k.TakimId ? m.Skor2!.Value : 0),
+                Oynanan: oynananlar.Where(m => m.Takim1Id == k.TakimId || m.Takim2Id == k.TakimId)
+                    .Sum(m => m.Skor1!.Value + m.Skor2!.Value)))
+            .Where(x => x.Oynanan > 0)
+            .OrderByDescending(x => (double)x.Kazanilan / x.Oynanan)
+            .ThenByDescending(x => x.Kazanilan)
+            .ThenBy(x => x.Takim.Ad, StringComparer.CurrentCulture);
+
+        var tablo = new List<HaritaOraniSatiri>();
+        foreach (var x in siralanan)
+        {
+            var onceki = tablo.Count > 0 ? tablo[^1] : null;
+            // Aynı oran (çapraz çarpımla, yuvarlamadan) aynı sırayı paylaşır.
+            int sira = onceki is not null && (long)onceki.Kazanilan * x.Oynanan == (long)x.Kazanilan * onceki.Oynanan
+                ? onceki.Sira
+                : tablo.Count + 1;
+            tablo.Add(new HaritaOraniSatiri(sira, x.Takim.Id, x.Kazanilan, x.Oynanan));
+        }
+
+        return tablo;
+    }
+
+    /// <summary>Değerleri sıraya dizer; eşit değerdeki oyuncular aynı sırayı paylaşır.</summary>
+    private static List<KrallikSatiri> Sirala(
+        IEnumerable<(int OyuncuId, decimal Deger)> degerler,
+        bool yuksekIyi,
+        IReadOnlyDictionary<int, Oyuncu> oyuncular,
+        IReadOnlyDictionary<int, int> macSayilari,
+        int ilk)
+    {
+        var siralanan = degerler
+            .OrderBy(x => yuksekIyi ? -x.Deger : x.Deger)
             .ThenBy(x => macSayilari[x.OyuncuId])
             .ThenBy(x => oyuncular[x.OyuncuId].Nick, StringComparer.CurrentCulture)
             .ThenBy(x => x.OyuncuId)
@@ -125,6 +217,24 @@ public class IstatistikServisi
         }
 
         return tablo;
+    }
+
+    /// <summary>
+    /// Oyuncunun tek maçtaki değerleri (alan kodu → değer). Maç oynanmadıysa ya da oyuncunun o maçta
+    /// verisi yoksa null.
+    /// </summary>
+    public IReadOnlyDictionary<string, decimal>? MacDegerleri(int macId, int oyuncuId)
+    {
+        using var db = new LobiContext();
+        var brans = db.Maclar
+            .Include(m => m.Turnuva).ThenInclude(t => t.Oyun)
+            .AsNoTracking()
+            .FirstOrDefault(m => m.Id == macId)
+            ?.Turnuva.Oyun.Brans
+            ?? throw MacBulunamadi();
+
+        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Id == macId));
+        return brans.Toplamlar(maclar, satirlar).GetValueOrDefault(oyuncuId);
     }
 
     /// <summary>Oyuncunun şu anki takımının oyunundaki istatistik özeti.</summary>

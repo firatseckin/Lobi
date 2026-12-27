@@ -11,6 +11,38 @@ public record BasvuruIstegi(string TakimAdi, string Kisaltma, string RozetRengi)
 public record BasvuruSonucu(int BasvuruId, string TakimDavetAnahtari);
 
 /// <summary>
+/// Kayıt bağlantısının gösterdiği turnuva. <paramref name="Turnuva"/> oyunu ve katılımcılarıyla yüklüdür;
+/// kayıt kapalıysa <paramref name="KapaliNedeni"/> doludur.
+/// </summary>
+public record KayitDurumu(Turnuva Turnuva, int Kontenjan, int TakimSayisi, int KadroSiniri, string? KapaliNedeni)
+{
+    public bool Acik => KapaliNedeni is null;
+
+    public int KalanYer => Math.Max(0, Kontenjan - TakimSayisi);
+}
+
+/// <summary>Kadrodaki bir oyuncunun nicki ve rolü.</summary>
+public record KadroKaydi(string Nick, string? Rol);
+
+/// <summary>
+/// Takım davet bağlantısının gösterdiği durum. <paramref name="Durum"/> null ise kayıtlı takıma gönderilen
+/// davet henüz kabul edilmemiştir. <paramref name="Turnuva"/> oyunuyla yüklüdür.
+/// </summary>
+public record DavetDurumu(
+    Turnuva Turnuva,
+    string TakimAdi,
+    string Kisaltma,
+    string RozetRengi,
+    bool Davetli,
+    BasvuruDurumu? Durum,
+    IReadOnlyList<KadroKaydi> Kadro,
+    int KadroSiniri)
+{
+    /// <summary>Bağlantıyla hâlâ bir şey yapılabiliyor mu (davet kabulü ya da kadroya katılma).</summary>
+    public bool Acik => Durum is null or BasvuruDurumu.Bekliyor;
+}
+
+/// <summary>
 /// Bağlantıyla kayıt: kaptan başvurur ya da daveti kabul eder, oyuncular kadroya katılır, organizatör
 /// onaylar; kayıtlar kapatılınca fikstür üretilir. Kayıt, turnuva "hazırlanıyor" iken açıktır.
 /// </summary>
@@ -22,6 +54,72 @@ public record BasvuruSonucu(int BasvuruId, string TakimDavetAnahtari);
 public class KayitServisi
 {
     private const string GecersizDavet = "Davet bağlantısı geçersiz.";
+    private const string KayitKapandi = "Kayıtlar kapandı; bu bağlantıyla artık başvurulamıyor.";
+    private const string DavetKapandi = "Bu davet bağlantısı kapandı; kadroyu artık yalnızca organizatör değiştirebilir.";
+    private const string DavetIptal = "Bu davet iptal edilmiş ya da kayıtlar kapanmış.";
+
+    /// <summary>Kayıt sayfasının bilgisi; kapalı bağlantıda da döner (neden kapalı olduğu söylenebilsin).</summary>
+    public KayitDurumu KayitBilgisi(string kayitAnahtari)
+    {
+        using var db = new LobiContext();
+        var kayit = AnahtarBul(db, kayitAnahtari, ErisimTuru.Kayit, "Kayıt bağlantısı geçersiz.");
+        var turnuva = OyunuVeKatilimcilariyla(db, kayit.TurnuvaId);
+
+        string? kapali = !kayit.Aktif ? KayitKapandi
+            : turnuva.Durum != TurnuvaDurumu.Hazirlaniyor || db.Maclar.Any(m => m.TurnuvaId == turnuva.Id)
+                ? "Kayıtlar kapalı: bu turnuvanın fikstürü oluşturulmuş."
+                : null;
+        return new KayitDurumu(
+            turnuva,
+            turnuva.Kontenjan ?? turnuva.EnFazlaTakim,
+            turnuva.Katilimcilar.Count,
+            KadroSiniri(turnuva),
+            kapali);
+    }
+
+    /// <summary>
+    /// Davet sayfasının bilgisi. Sonuçlanmış başvurunun bağlantısı kapalıdır ama sonucu ve kadroyu
+    /// göstermeye devam eder; sonuçlanmadan kapatılan (iptal edilen) bağlantı hiçbir şey göstermez.
+    /// </summary>
+    public DavetDurumu DavetBilgisi(string davetAnahtari)
+    {
+        using var db = new LobiContext();
+        var davet = AnahtarBul(db, davetAnahtari, ErisimTuru.TakimDaveti, GecersizDavet);
+        var basvuru = davet.BasvuruId is int basvuruId
+            ? db.Basvurular.Include(b => b.Oyuncular).AsNoTracking().First(b => b.Id == basvuruId)
+            : null;
+
+        if (!davet.Aktif && basvuru is null)
+            throw new DogrulamaHatasi(DavetIptal, tur: HataTuru.Cakisma);
+        if (!davet.Aktif && basvuru?.Durum == BasvuruDurumu.Bekliyor)
+            throw new DogrulamaHatasi(DavetKapandi, tur: HataTuru.Cakisma);
+
+        var turnuva = OyunuVeKatilimcilariyla(db, davet.TurnuvaId ?? basvuru?.TurnuvaId);
+        int? takimId = basvuru is null ? davet.TakimId : basvuru.MevcutTakimId;
+        var takim = takimId is null
+            ? null
+            : db.Takimlar.Include(t => t.Oyuncular).AsNoTracking().FirstOrDefault(t => t.Id == takimId);
+        if (basvuru is null && takim is null)
+            throw new DogrulamaHatasi("Davet edilen takım bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
+
+        // Onaylanan davette yeni oyuncular takımın kadrosuna girmiştir; beklerken ikisi ayrı durur.
+        var kadro = new List<KadroKaydi>();
+        bool takimKadrosu = basvuru is null || basvuru.Davetli && basvuru.Durum != BasvuruDurumu.Reddedildi;
+        if (takimKadrosu && takim is not null)
+            kadro.AddRange(takim.Oyuncular.OrderBy(o => o.Id).Select(o => new KadroKaydi(o.Nick, o.Rol)));
+        if (basvuru is not null && !(basvuru.Davetli && basvuru.Durum == BasvuruDurumu.Onaylandi))
+            kadro.AddRange(basvuru.Oyuncular.OrderBy(o => o.Id).Select(o => new KadroKaydi(o.Nick, o.Rol)));
+
+        return new DavetDurumu(
+            turnuva,
+            basvuru?.TakimAdi ?? takim!.Ad,
+            basvuru?.Kisaltma ?? takim!.Kisaltma,
+            basvuru?.RozetRengi ?? takim!.RozetRengi,
+            basvuru?.Davetli ?? true,
+            basvuru?.Durum,
+            kadro,
+            KadroSiniri(turnuva));
+    }
 
     /// <summary>Turnuvanın kayıt bağlantısının anahtarını döndürür; yoksa üretir.</summary>
     public string KayitlariAc(int turnuvaId) =>
@@ -37,7 +135,7 @@ public class KayitServisi
         {
             var kayit = AnahtarBul(db, kayitAnahtari, ErisimTuru.Kayit, "Kayıt bağlantısı geçersiz.");
             if (!kayit.Aktif || kayit.TurnuvaId is not int turnuvaId)
-                throw new DogrulamaHatasi("Kayıtlar kapandı; bu bağlantıyla artık başvurulamıyor.");
+                throw new DogrulamaHatasi(KayitKapandi, tur: HataTuru.Cakisma);
 
             var turnuva = KayittakiTurnuva(db, turnuvaId);
             var basvuru = new Basvuru
@@ -71,16 +169,15 @@ public class KayitServisi
     {
         int oyuncuId = Yazma.Yap(db =>
         {
-            const string kapali = "Bu davet bağlantısı kapandı; kadroyu artık yalnızca organizatör değiştirebilir.";
             var davet = AnahtarBul(db, takimDavetAnahtari, ErisimTuru.TakimDaveti, GecersizDavet);
             if (!davet.Aktif)
-                throw new DogrulamaHatasi(kapali);
+                throw new DogrulamaHatasi(DavetKapandi, tur: HataTuru.Cakisma);
             if (davet.BasvuruId is not int basvuruId)
-                throw new DogrulamaHatasi("Kadroya oyuncu eklemeden önce kaptan daveti kabul etmeli.");
+                throw new DogrulamaHatasi("Kadroya oyuncu eklemeden önce kaptan daveti kabul etmeli.", tur: HataTuru.Cakisma);
 
             var basvuru = db.Basvurular.Include(b => b.Oyuncular).First(b => b.Id == basvuruId);
             if (basvuru.Durum != BasvuruDurumu.Bekliyor)
-                throw new DogrulamaHatasi(kapali);
+                throw new DogrulamaHatasi(DavetKapandi, tur: HataTuru.Cakisma);
 
             var turnuva = KayittakiTurnuva(db, basvuru.TurnuvaId);
             var oyuncu = new BasvuruOyuncusu { Nick = nick, Rol = rol };
@@ -92,11 +189,12 @@ public class KayitServisi
             kadro.AddRange(basvuru.Oyuncular.Select(o => o.Nick));
             NickBenzersizOlmali(kadro, oyuncu.Nick);
 
-            int sinir = turnuva.Oyun.TakimBasinaOyuncu + OyuncuServisi.YedekSiniri;
+            int sinir = KadroSiniri(turnuva);
             if (kadro.Count >= sinir)
                 throw new DogrulamaHatasi(
                     $"Kadro dolu: {turnuva.Oyun.Ad} takımlarında en fazla {sinir} oyuncu olabilir " +
-                    $"({turnuva.Oyun.TakimBasinaOyuncu} asıl + {OyuncuServisi.YedekSiniri} yedek).");
+                    $"({turnuva.Oyun.TakimBasinaOyuncu} asıl + {OyuncuServisi.YedekSiniri} yedek).",
+                    tur: HataTuru.Cakisma);
 
             basvuru.Oyuncular.Add(oyuncu);
             db.SaveChanges();
@@ -119,7 +217,8 @@ public class KayitServisi
 
             int kontenjan = turnuva.Kontenjan ?? turnuva.EnFazlaTakim;
             if (turnuva.Katilimcilar.Count >= kontenjan)
-                throw new DogrulamaHatasi($"Kontenjan dolu ({kontenjan} takım); başvuru beklemede kalıyor.");
+                throw new DogrulamaHatasi(
+                    $"Kontenjan dolu ({kontenjan} takım); başvuru beklemede kalıyor.", tur: HataTuru.Cakisma);
             int sira = turnuva.Katilimcilar.Select(k => k.Sira).DefaultIfEmpty().Max() + 1;
 
             Takim takim;
@@ -183,9 +282,9 @@ public class KayitServisi
             if (davet.TakimId is not int takimId || davet.TurnuvaId is not int turnuvaId)
                 throw new DogrulamaHatasi(GecersizDavet);
             if (davet.BasvuruId is not null)
-                throw new DogrulamaHatasi("Bu davet daha önce kullanılmış.");
+                throw new DogrulamaHatasi("Bu davet daha önce kullanılmış.", tur: HataTuru.Cakisma);
             if (!davet.Aktif)
-                throw new DogrulamaHatasi("Bu davet iptal edilmiş ya da kayıtlar kapanmış.");
+                throw new DogrulamaHatasi(DavetIptal, tur: HataTuru.Cakisma);
 
             var turnuva = KayittakiTurnuva(db, turnuvaId);
             var takim = DavetEdilebilirTakim(db, turnuva, takimId);
@@ -258,10 +357,10 @@ public class KayitServisi
             .Include(t => t.Maclar)
             .AsSplitQuery()
             .FirstOrDefault(t => t.Id == turnuvaId)
-            ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.");
+            ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
 
         if (turnuva.Durum != TurnuvaDurumu.Hazirlaniyor || turnuva.Maclar.Count > 0)
-            throw new DogrulamaHatasi("Kayıtlar kapalı: bu turnuvanın fikstürü oluşturulmuş.");
+            throw new DogrulamaHatasi("Kayıtlar kapalı: bu turnuvanın fikstürü oluşturulmuş.", tur: HataTuru.Cakisma);
 
         return turnuva;
     }
@@ -278,15 +377,28 @@ public class KayitServisi
         if (takim.OyunId != turnuva.OyunId)
             throw new DogrulamaHatasi("Turnuvaya yalnızca turnuvanın oyunundaki takımlar katılabilir.");
         if (turnuva.Katilimcilar.Any(k => k.TakimId == takim.Id))
-            throw new DogrulamaHatasi($"{takim.Ad} zaten bu turnuvaya katılıyor.");
+            throw new DogrulamaHatasi($"{takim.Ad} zaten bu turnuvaya katılıyor.", tur: HataTuru.Cakisma);
 
         return takim;
     }
 
+    private static Turnuva OyunuVeKatilimcilariyla(LobiContext db, int? turnuvaId) =>
+        db.Turnuvalar
+            .Include(t => t.Oyun)
+            .Include(t => t.Katilimcilar)
+            .AsNoTracking()
+            .FirstOrDefault(t => t.Id == turnuvaId)
+        ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
+
+    private static int KadroSiniri(Turnuva turnuva) => turnuva.Oyun.TakimBasinaOyuncu + OyuncuServisi.YedekSiniri;
+
     private static void BekleyenKabulOlmamali(LobiContext db, Turnuva turnuva, Takim takim)
     {
         if (db.Basvurular.Any(b => b.TurnuvaId == turnuva.Id && b.MevcutTakimId == takim.Id && b.Durum == BasvuruDurumu.Bekliyor))
-            throw new DogrulamaHatasi($"{takim.Ad} daveti kabul etti; başvurusu onay bekliyor.");
+        {
+            throw new DogrulamaHatasi(
+                $"{takim.Ad} daveti kabul etti; başvurusu onay bekliyor.", tur: HataTuru.Cakisma);
+        }
     }
 
     private static Basvuru BekleyenBasvuru(LobiContext db, int basvuruId)
@@ -295,7 +407,7 @@ public class KayitServisi
             ?? throw new DogrulamaHatasi("Başvuru bulunamadı; turnuvası silinmiş olabilir.");
 
         if (basvuru.Durum != BasvuruDurumu.Bekliyor)
-            throw new DogrulamaHatasi("Bu başvuru zaten sonuçlandırılmış.");
+            throw new DogrulamaHatasi("Bu başvuru zaten sonuçlandırılmış.", tur: HataTuru.Cakisma);
 
         return basvuru;
     }
@@ -308,7 +420,10 @@ public class KayitServisi
     private static void NickBenzersizOlmali(IEnumerable<string> kadro, string nick)
     {
         if (AdKarsilastirma.Iceriyor(kadro, nick))
-            throw new DogrulamaHatasi($"Kadroda \"{nick}\" nickli bir oyuncu zaten var.", nameof(Oyuncu.Nick));
+        {
+            throw new DogrulamaHatasi(
+                $"Kadroda \"{nick}\" nickli bir oyuncu zaten var.", nameof(Oyuncu.Nick), HataTuru.Cakisma);
+        }
     }
 
     private static Takim YeniTakim(Basvuru basvuru, int oyunId) => new()

@@ -184,6 +184,20 @@ public sealed class CanliMacServisiTestleri : IDisposable
     }
 
     [Fact]
+    public void AnlikSkor_SeriBittiktenSonraReddedilir()
+    {
+        var mac = CanliEsporMaci(seriUzunlugu: 3);
+        _servis.HaritaEkle(mac.Id, "Harita 1", 13, 8);
+        _servis.AnlikHaritaSkoru(mac.Id, 1, 0); // Seri 1-0'da sürüyor.
+        _servis.HaritaEkle(mac.Id, "Harita 2", 13, 9);
+
+        var hata = Assert.Throws<DogrulamaHatasi>(() => _servis.AnlikHaritaSkoru(mac.Id, 1, 0));
+
+        Assert.Contains("Seri bitti", hata.Message);
+        Assert.Null(_servis.Durum(mac.Id).AnlikSkor1);
+    }
+
+    [Fact]
     public void Durum_ElleGirilenSonucuGosterir()
     {
         var macId = Saha(TurnuvaFormati.Lig).Maclar.First().Id;

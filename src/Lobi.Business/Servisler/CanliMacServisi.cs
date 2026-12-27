@@ -126,7 +126,7 @@ public class CanliMacServisi
         ?? throw MacBulunamadi();
 
     private static DogrulamaHatasi MacBulunamadi() =>
-        new("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.");
+        new("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.", tur: HataTuru.Bulunamadi);
 
     private static Oyuncu? OyuncuBul(LobiContext db, int? oyuncuId) =>
         oyuncuId is int id

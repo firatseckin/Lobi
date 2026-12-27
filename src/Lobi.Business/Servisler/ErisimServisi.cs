@@ -53,6 +53,28 @@ public class ErisimServisi
             .FirstOrDefault(a => a.Anahtar == anahtar && a.Tur == beklenen && a.Aktif);
     }
 
+    /// <summary>
+    /// Türü tutan anahtarı açık ya da kapalı döndürür; yoksa null. Kapalı bağlantıda "neden kapalı"
+    /// diyebilmek isteyen ekranlar içindir; yetki için <see cref="Coz"/> kullanılır.
+    /// </summary>
+    public ErisimAnahtari? Bul(string anahtar, ErisimTuru beklenen)
+    {
+        using var db = new LobiContext();
+        return db.ErisimAnahtarlari
+            .AsNoTracking()
+            .FirstOrDefault(a => a.Anahtar == anahtar && a.Tur == beklenen);
+    }
+
+    /// <summary>Kayıt bağlantısı açık olan turnuvaların kimlikleri (anahtarların kendisi dönmez).</summary>
+    public HashSet<int> AcikKayitTurnuvalari()
+    {
+        using var db = new LobiContext();
+        return db.ErisimAnahtarlari
+            .Where(a => a.Tur == ErisimTuru.Kayit && a.Aktif && a.TurnuvaId != null)
+            .Select(a => a.TurnuvaId!.Value)
+            .ToHashSet();
+    }
+
     /// <summary>Bağlantıyı kapatır.</summary>
     public void Iptal(string anahtar)
     {
