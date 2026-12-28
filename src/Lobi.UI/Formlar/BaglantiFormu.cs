@@ -21,19 +21,22 @@ public class BaglantiFormu : XtraForm
 
     private readonly WebYayini _yayin;
     private readonly ErisimTuru _tur;
-    private readonly string _anahtar;
+    private readonly Func<string>? _yenile;
     private readonly string _baslik;
     private readonly string? _mesaj;
     private readonly QrGorunumu _qr = new();
     private readonly TextEdit _txtAdres = new();
     private readonly SimpleButton _btnKopyala;
     private readonly SimpleButton _btnWhatsApp;
+    private string _anahtar;
 
     /// <param name="baslik">Karekodun üstündeki ad (maç, takım).</param>
     /// <param name="mesaj">WhatsApp'ta bağlantının üstüne yazılacak metin; null ise paylaş düğmesi yoktur.</param>
-    internal BaglantiFormu(string pencere, string baslik, string aciklama, ErisimTuru tur, string anahtar, string? mesaj, WebYayini yayin)
+    /// <param name="yenile">Eski bağlantıyı kapatıp yeni anahtarı döndürür; null ise yenileme düğmesi yoktur.</param>
+    internal BaglantiFormu(string pencere, string baslik, string aciklama, ErisimTuru tur, string anahtar, string? mesaj,
+        WebYayini yayin, Func<string>? yenile = null)
     {
-        (_yayin, _tur, _anahtar, _baslik, _mesaj) = (yayin, tur, anahtar, baslik, mesaj);
+        (_yayin, _tur, _anahtar, _baslik, _mesaj, _yenile) = (yayin, tur, anahtar, baslik, mesaj, yenile);
         Text = pencere;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
@@ -69,6 +72,14 @@ public class BaglantiFormu : XtraForm
         y += YayinPaneli.Yukseklik - 20 + 8;
         if (mesaj is not null)
             Yerlestir(_btnWhatsApp, Kenar, y, 190, 36);
+        if (yenile is not null)
+        {
+            var btnYenile = Dugme(this, "Bağlantıyı yenile", BaglantiyiYenile);
+            btnYenile.ToolTip = "Kod istemediğin birinin eline geçtiyse: eski kod çalışmaz olur.";
+            Boya(btnYenile, "refresh-cw");
+            Yerlestir(btnYenile, Kenar, y, 190, 36);
+        }
+
         Yerlestir(btnKapat, Kenar + ic - 100, y, 100, 36);
         ClientSize = LogicalToDeviceUnits(new Size(Genislik, y + 36 + 18));
         BaglantiyiGoster();
@@ -84,7 +95,8 @@ public class BaglantiFormu : XtraForm
 
         using var form = new BaglantiFormu("Hakem QR'ı", $"{mac.Takim1.Ad} - {mac.Takim2.Ad}",
             "Hakem bu kodu okutunca maçın skorunu telefonundan girer. Bağlantı yalnızca bu maç içindir.",
-            ErisimTuru.Hakem, new ErisimServisi().HakemAnahtari(macId), mesaj: null, WebYayini.Ortak);
+            ErisimTuru.Hakem, new ErisimServisi().HakemAnahtari(macId), mesaj: null, WebYayini.Ortak,
+            yenile: () => new ErisimServisi().HakemAnahtariniYenile(macId));
         form.ShowDialog(sahip);
     }
 
@@ -114,6 +126,17 @@ public class BaglantiFormu : XtraForm
         _btnWhatsApp.Enabled = telefon is not null;
         Boya(_btnKopyala, null);
         Boya(_btnWhatsApp, "message-circle");
+    }
+
+    private void BaglantiyiYenile()
+    {
+        if (XtraMessageBox.Show(this,
+                "Eski kodu okutmuş telefon artık skor giremez; hakemin yeni kodu okutması gerekir.\n\nBağlantı yenilensin mi?",
+                "Bağlantıyı yenile", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+
+        _anahtar = _yenile!();
+        BaglantiyiGoster();
     }
 
     private void Kopyala()

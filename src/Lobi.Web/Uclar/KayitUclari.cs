@@ -14,24 +14,39 @@ internal static class KayitUclari
 {
     public static void KayitUclariniEkle(this IEndpointRouteBuilder uclar)
     {
-        uclar.MapGet("/api/kayit", (HttpContext istek) =>
+        uclar.MapGet("/api/kayit", async (HttpContext istek) =>
         {
             var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.Kayit);
-            return Ortak.Guncelse(istek, surum => KayitSayfasi(anahtar, surum));
+            return await Ortak.Guncelse(istek, $"kayit/{anahtar}", Ortak.IcerikSurumu, surum => KayitSayfasi(anahtar, surum));
         });
 
-        uclar.MapPost("/api/kayit", async (HttpContext istek) =>
+        uclar.MapPost("/api/kayit", async (HttpContext istek, BasvuruSiniri sinir) =>
         {
             var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.Kayit);
             var basvuru = await Ortak.Govde<BasvuruIstegi>(istek);
-            var sonuc = new KayitServisi().BasvuruOlustur(anahtar, basvuru);
-            return Results.Json(new BasvuruYaniti(sonuc.BasvuruId, sonuc.TakimDavetAnahtari));
+            var cihaz = Ortak.Cihaz(istek);
+            if (!sinir.YerAyir(cihaz))
+            {
+                throw new WebHatasi(StatusCodes.Status429TooManyRequests,
+                    $"Bir dakikada en fazla {BasvuruSiniri.DakikadaEnFazla} takım kaydedebilirsin. Biraz bekleyip yeniden dene.");
+            }
+
+            try
+            {
+                var sonuc = new KayitServisi().BasvuruOlustur(anahtar, basvuru);
+                return Results.Json(new BasvuruYaniti(sonuc.BasvuruId, sonuc.TakimDavetAnahtari));
+            }
+            catch
+            {
+                sinir.GeriVer(cihaz);
+                throw;
+            }
         });
 
-        uclar.MapGet("/api/takim-davet", (HttpContext istek) =>
+        uclar.MapGet("/api/takim-davet", async (HttpContext istek) =>
         {
             var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.TakimDaveti);
-            return Ortak.Guncelse(istek, surum => DavetSayfasi(anahtar, surum));
+            return await Ortak.Guncelse(istek, $"davet/{anahtar}", Ortak.IcerikSurumu, surum => DavetSayfasi(anahtar, surum));
         });
 
         // Kaptanın ekranındaki karekod. Dışarıdan görünen adresi (tünel, yerel ağ) yalnızca telefon bilir.
@@ -52,14 +67,14 @@ internal static class KayitUclari
             var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.TakimDaveti);
             var oyuncu = await Ortak.Govde<KadroIstegi>(istek);
             new KayitServisi().OyuncuKatil(anahtar, oyuncu.Nick, oyuncu.Rol);
-            return Results.Json(DavetSayfasi(anahtar, Ortak.Surum));
+            return Results.Json(DavetSayfasi(anahtar, Ortak.IcerikSurumu()));
         });
 
         uclar.MapPost("/api/davet/katil", (HttpContext istek) =>
         {
             var anahtar = Ortak.BilinenAnahtar(istek, ErisimTuru.TakimDaveti);
             new KayitServisi().DaveteKatil(anahtar);
-            return Results.Json(DavetSayfasi(anahtar, Ortak.Surum));
+            return Results.Json(DavetSayfasi(anahtar, Ortak.IcerikSurumu()));
         });
     }
 

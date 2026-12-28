@@ -423,7 +423,16 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
     private void SonOlayiGeriAl()
     {
-        _servis.SonOlayiGeriAl(_macId);
+        try
+        {
+            _servis.SonOlayiGeriAl(_macId, _mac?.Olaylar.MaxBy(o => o.Id)?.Id);
+        }
+        catch (DogrulamaHatasi hata) when (hata.Tur == HataTuru.Cakisma)
+        {
+            SessizYenile(); // bu arada telefondan olay girildi: uyarı güncel listenin üstünde görünsün
+            throw;
+        }
+
         Degisti();
     }
 

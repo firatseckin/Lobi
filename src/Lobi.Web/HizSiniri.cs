@@ -5,72 +5,114 @@ namespace Lobi.Web;
 /// <see cref="CihazSiniri"/> istek gönderebilir; cihaz kimliğini istemci seçtiği için aynı adresten de
 /// toplamda en fazla <see cref="AdresSiniri"/> istek kabul edilir. Reddedilen istek sayılmaz.
 /// Bir sınıftaki telefonlar tek dış adresi paylaşır: geçerli hakem anahtarıyla gelen istek adres tavanına
-/// girmez, gol girişi taraftar tepkilerine takılmaz.
+/// girmez, gol girişi taraftar tepkilerine takılmaz. Onun tavanı anahtarın kendisidir (<see cref="HakemSiniri"/>).
 /// </summary>
 public sealed class HizSiniri(TimeProvider saat)
 {
     public const int CihazSiniri = 5;
     public const int AdresSiniri = 100;
+    public const int HakemSiniri = 10;
 
-    private const int SupurmeEsigi = 500;
-    private const int KimlikSiniri = 64;
-    private static readonly TimeSpan Pencere = TimeSpan.FromSeconds(1);
-
-    private readonly Dictionary<string, Queue<long>> _istekler = new();
+    private readonly KayanSayac _sayac = new(saat, TimeSpan.FromSeconds(1));
     private readonly object _kilit = new();
 
     /// <summary>
-    /// İstek sınırın altındaysa sayar ve true döner. <paramref name="adresTavani"/> false ise yalnızca cihaz
-    /// sınırı uygulanır ve istek adresin sayacına yazılmaz.
+    /// İstek sınırın altındaysa sayar ve true döner. <paramref name="hakemAnahtari"/> geçerli bir hakem
+    /// anahtarıysa istek adresin değil o anahtarın sayacına yazılır.
     /// </summary>
-    public bool IzinVer(string? cihaz, string adres, bool adresTavani = true)
+    public bool IzinVer(string? cihaz, string adres, string? hakemAnahtari = null)
     {
+        var (tavanAdi, tavan) = hakemAnahtari is null ? ("a:" + adres, AdresSiniri) : ("h:" + hakemAnahtari, HakemSiniri);
         cihaz = cihaz?.Trim();
-        var cihazAnahtari = string.IsNullOrEmpty(cihaz)
-            ? "i:" + adres
-            : "c:" + cihaz[..Math.Min(cihaz.Length, KimlikSiniri)];
+        var cihazAdi = string.IsNullOrEmpty(cihaz) ? "i:" + adres : "c:" + KayanSayac.Kisalt(cihaz);
 
         lock (_kilit)
         {
-            if (_istekler.Count > SupurmeEsigi)
-                Supur();
-
-            // Adres tavanı önce: dolmuşsa uydurma cihaz kimlikleri bellekte yer açmaz.
-            var adresinki = adresTavani ? Sayac("a:" + adres) : null;
-            if (adresinki?.Count >= AdresSiniri)
-                return false;
-            var cihazinki = Sayac(cihazAnahtari);
-            if (cihazinki.Count >= CihazSiniri)
+            // Tavan önce: dolmuşsa uydurma cihaz kimlikleri bellekte yer açmaz.
+            if (_sayac.Say(tavanAdi) >= tavan || _sayac.Say(cihazAdi) >= CihazSiniri)
                 return false;
 
-            long simdi = saat.GetTimestamp();
-            adresinki?.Enqueue(simdi);
-            cihazinki.Enqueue(simdi);
+            _sayac.Ekle(tavanAdi);
+            _sayac.Ekle(cihazAdi);
+            return true;
+        }
+    }
+}
+
+/// <summary>
+/// Bir telefonun dakikada gönderebileceği takım başvurusu. Yalnızca kabul edilen başvurular sayılır; adı
+/// alınmış diye reddedilen kaptan hakkını kaybetmez. Aynı adresteki başka telefonlar etkilenmez.
+/// </summary>
+public sealed class BasvuruSiniri(TimeProvider saat)
+{
+    public const int DakikadaEnFazla = 3;
+
+    private readonly KayanSayac _sayac = new(saat, TimeSpan.FromMinutes(1));
+    private readonly object _kilit = new();
+
+    /// <summary>Yer varsa ayırır; başvuru kaydedilemezse <see cref="GeriVer"/> çağrılmalıdır.</summary>
+    public bool YerAyir(string cihaz)
+    {
+        cihaz = KayanSayac.Kisalt(cihaz.Trim());
+        lock (_kilit)
+        {
+            if (_sayac.Say(cihaz) >= DakikadaEnFazla)
+                return false;
+            _sayac.Ekle(cihaz);
             return true;
         }
     }
 
-    private Queue<long> Sayac(string anahtar)
+    public void GeriVer(string cihaz)
     {
-        if (!_istekler.TryGetValue(anahtar, out var zamanlar))
-            _istekler[anahtar] = zamanlar = new Queue<long>();
-        Eskit(zamanlar);
-        return zamanlar;
+        lock (_kilit)
+            _sayac.SonunuSil(KayanSayac.Kisalt(cihaz.Trim()));
+    }
+}
+
+/// <summary>Ada göre, son <paramref name="pencere"/> içindeki olayları sayar. Kilitlemek çağırana aittir.</summary>
+internal sealed class KayanSayac(TimeProvider saat, TimeSpan pencere)
+{
+    private const int SupurmeEsigi = 500;
+    private const int KimlikSiniri = 64;
+
+    private readonly Dictionary<string, List<long>> _olaylar = new();
+
+    /// <summary>İstemcinin seçtiği kimlik bellekte bundan uzun yer tutmaz.</summary>
+    public static string Kisalt(string kimlik) => kimlik[..Math.Min(kimlik.Length, KimlikSiniri)];
+
+    public int Say(string ad)
+    {
+        if (!_olaylar.TryGetValue(ad, out var anlar))
+            return 0;
+        Eskit(anlar);
+        return anlar.Count;
     }
 
-    private void Eskit(Queue<long> zamanlar)
+    public void Ekle(string ad)
     {
-        while (zamanlar.TryPeek(out var an) && saat.GetElapsedTime(an) >= Pencere)
-            zamanlar.Dequeue();
+        if (_olaylar.Count > SupurmeEsigi)
+            Supur();
+        if (!_olaylar.TryGetValue(ad, out var anlar))
+            _olaylar[ad] = anlar = new List<long>();
+        anlar.Add(saat.GetTimestamp());
     }
+
+    public void SonunuSil(string ad)
+    {
+        if (_olaylar.TryGetValue(ad, out var anlar) && anlar.Count > 0)
+            anlar.RemoveAt(anlar.Count - 1);
+    }
+
+    private void Eskit(List<long> anlar) => anlar.RemoveAll(an => saat.GetElapsedTime(an) >= pencere);
 
     private void Supur()
     {
-        foreach (var (anahtar, zamanlar) in _istekler)
+        foreach (var (ad, anlar) in _olaylar)
         {
-            Eskit(zamanlar);
-            if (zamanlar.Count == 0)
-                _istekler.Remove(anahtar);
+            Eskit(anlar);
+            if (anlar.Count == 0)
+                _olaylar.Remove(ad);
         }
     }
 }

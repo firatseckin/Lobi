@@ -134,7 +134,9 @@ public sealed class WebTestleri : IAsyncLifetime
 
         foreach (var yol in new[] { "/api/ozet", $"/api/turnuva/{mac.TurnuvaId}", $"/api/mac/{mac.Id}" })
         {
-            var ayni = await Al($"{yol}?k={k}&v={surum}");
+            // Her adresin sürümü kendine aittir; telefon onu yalnızca aynı adrese geri gönderir.
+            long eldeki = (await Al($"{yol}?k={k}")).Json.GetProperty("surum").GetInt64();
+            var ayni = await Al($"{yol}?k={k}&v={eldeki}");
             Assert.Equal(HttpStatusCode.NoContent, ayni.Durum);
             Assert.Empty(ayni.Metin);
         }
@@ -511,13 +513,14 @@ public sealed class WebTestleri : IAsyncLifetime
 
         Assert.Equal((1, 1), (iki.Json.GetProperty("mac").GetProperty("skor1").GetInt32(), iki.Json.GetProperty("mac").GetProperty("skor2").GetInt32()));
         Hata(await Gonder($"/api/hakem/gol?k={k}", new { takimId = mac.Takim2Id, oyuncuId = kadro[0] }), HttpStatusCode.BadRequest, "takımda oynamıyor");
-        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "x", skor1 = 1, skor2 = 0 }), HttpStatusCode.BadRequest, "harita girilmez");
+        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "x", skor1 = 1, skor2 = 0, olaySayisi = 2 }), HttpStatusCode.BadRequest, "harita girilmez");
 
-        var geri = await Gonder($"/api/hakem/geri-al?k={k}");
+        int SonOlay(Yanit y) => y.Json.GetProperty("olaylar").EnumerateArray().Last().GetProperty("id").GetInt32();
+        var geri = await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = SonOlay(iki) });
         Assert.Equal((1, 0), (geri.Json.GetProperty("mac").GetProperty("skor1").GetInt32(), geri.Json.GetProperty("mac").GetProperty("skor2").GetInt32()));
         Assert.Equal(1, geri.Json.GetProperty("olaylar").GetArrayLength());
-        await Gonder($"/api/hakem/geri-al?k={k}");
-        Hata(await Gonder($"/api/hakem/geri-al?k={k}"), HttpStatusCode.Conflict, "Geri alınacak olay yok");
+        await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = SonOlay(geri) });
+        Hata(await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = SonOlay(geri) }), HttpStatusCode.Conflict, "Geri alınacak olay yok");
         Hata(await Gonder($"/api/hakem/baslat?k={k}"), HttpStatusCode.Conflict, "henüz başlamamış");
     }
 
@@ -529,20 +532,20 @@ public sealed class WebTestleri : IAsyncLifetime
         var takip = _erisim.TakipAnahtari();
         await Gonder($"/api/hakem/baslat?k={k}");
 
-        var anlik = await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 7, skor2 = 5 });
+        var anlik = await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 7, skor2 = 5, olaySayisi = 0 });
 
         Assert.Equal(HttpStatusCode.OK, anlik.Durum);
         var bilgi = (await Al($"/api/mac/{mac.Id}?k={takip}")).Json.GetProperty("mac");
         Assert.Equal((7, 5), (bilgi.GetProperty("anlikSkor1").GetInt32(), bilgi.GetProperty("anlikSkor2").GetInt32()));
         Assert.Equal(3, bilgi.GetProperty("seriUzunlugu").GetInt32());
 
-        await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Mirage", skor1 = 13, skor2 = 9 });
-        var seri = await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Nuke", skor1 = 13, skor2 = 7 });
+        await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Mirage", skor1 = 13, skor2 = 9, olaySayisi = 0 });
+        var seri = await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Nuke", skor1 = 13, skor2 = 7, olaySayisi = 1 });
 
         Assert.True(seri.Json.GetProperty("seriBitti").GetBoolean());
         Assert.Equal(JsonValueKind.Null, seri.Json.GetProperty("mac").GetProperty("anlikSkor1").ValueKind);
-        Hata(await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 1, skor2 = 0 }), HttpStatusCode.Conflict, "Seri bitti");
-        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Inferno", skor1 = 13, skor2 = 7 }), HttpStatusCode.Conflict, "Seri bitti");
+        Hata(await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 1, skor2 = 0, olaySayisi = 2 }), HttpStatusCode.Conflict, "Seri bitti");
+        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Inferno", skor1 = 13, skor2 = 7, olaySayisi = 2 }), HttpStatusCode.Conflict, "Seri bitti");
     }
 
     [Fact]
@@ -553,10 +556,10 @@ public sealed class WebTestleri : IAsyncLifetime
         _maclar.SonucGir(mac.Id, 2, 0);
 
         Hata(await Gonder($"/api/hakem/baslat?k={k}"), HttpStatusCode.Conflict, "henüz başlamamış");
-        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Nuke", skor1 = 13, skor2 = 7 }), HttpStatusCode.Conflict, "canlı olmalı");
+        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Nuke", skor1 = 13, skor2 = 7, olaySayisi = 0 }), HttpStatusCode.Conflict, "canlı olmalı");
         Hata(await Gonder($"/api/hakem/gol?k={k}", new { takimId = mac.Takim1Id }), HttpStatusCode.Conflict, "canlı olmalı");
-        Hata(await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 1, skor2 = 0 }), HttpStatusCode.Conflict, "canlı olmalı");
-        Hata(await Gonder($"/api/hakem/geri-al?k={k}"), HttpStatusCode.Conflict, "canlı olmalı");
+        Hata(await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 1, skor2 = 0, olaySayisi = 0 }), HttpStatusCode.Conflict, "canlı olmalı");
+        Hata(await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = 1 }), HttpStatusCode.Conflict, "canlı olmalı");
     }
 
     [Fact]
@@ -625,7 +628,7 @@ public sealed class WebTestleri : IAsyncLifetime
         var takip = $"/api/mac/{mac.Id}/tepki?k={_erisim.TakipAnahtari()}";
         var hakem = _erisim.HakemAnahtari(mac.Id);
         var anlik = $"/api/hakem/anlik?k={hakem}";
-        var skor = new { skor1 = 1, skor2 = 0 };
+        var skor = new { skor1 = 1, skor2 = 0, olaySayisi = 0 };
         await Gonder($"/api/hakem/baslat?k={hakem}");
         _saat.Ilerlet();
 
@@ -636,7 +639,11 @@ public sealed class WebTestleri : IAsyncLifetime
             Assert.Equal(HttpStatusCode.OK, (await Gonder(takip, new { emoji = "👏" }, $"c{i}", ilerlet: false)).Durum);
         Hata(await Gonder(takip, new { emoji = "👏" }, "c100", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
 
-        // Tavan doluyken de hakem gol girebilir; cihaz başına 5 sınırı onun için de geçerlidir.
+        // Tavan doluyken de hakem gol girebilir; cihaz başına 5 sınırı onun için de geçerlidir. Hakem anahtarının
+        // kendi sınırı dolduğu için saniye ilerler, tavan yeniden doldurulur.
+        _saat.Ilerlet();
+        for (int i = 0; i < 100; i++)
+            await Gonder(takip, new { emoji = "👏" }, $"d{i}", ilerlet: false);
         for (int i = 0; i < 5; i++)
             Assert.Equal(HttpStatusCode.OK, (await Gonder(anlik, skor, "hakem", ilerlet: false)).Durum);
         Hata(await Gonder(anlik, skor, "hakem", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
@@ -743,6 +750,189 @@ public sealed class WebTestleri : IAsyncLifetime
             Assert.DoesNotContain(kayit, y.Metin);
             Assert.DoesNotContain(davet, y.Metin);
         });
+    }
+
+    [Fact]
+    public async Task Hakem_BilgisayardanBitenHaritayiIkinciKezBitiremez()
+    {
+        var mac = Lig(_ornek.LolId, _ornek.LolTakimIdleri, seri: 3).Maclar.First();
+        var k = _erisim.HakemAnahtari(mac.Id);
+        await Gonder($"/api/hakem/baslat?k={k}");
+        // Hakemin ekranında henüz olay yokken organizatör aynı haritayı bitirir.
+        _canli.HaritaEkle(mac.Id, "Mirage", 13, 9);
+
+        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Mirage", skor1 = 13, skor2 = 9, olaySayisi = 0 }),
+            HttpStatusCode.Conflict, "başka bir cihazdan");
+        // Geciken anlık skor da sonraki haritaya yazılmaz.
+        Hata(await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 12, skor2 = 9, olaySayisi = 0 }),
+            HttpStatusCode.Conflict, "başka bir cihazdan");
+
+        var durum = _canli.Durum(mac.Id);
+        Assert.Equal((1, 0, null), (durum.Skor1, durum.Skor2, durum.AnlikSkor1));
+        Assert.Equal(HttpStatusCode.OK,
+            (await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Nuke", skor1 = 13, skor2 = 7, olaySayisi = 1 })).Durum);
+        // Sayıyı göndermeyen istek denetimi atlayamaz.
+        Hata(await Gonder($"/api/hakem/harita?k={k}", new { haritaAdi = "Nuke", skor1 = 13, skor2 = 7 }), HttpStatusCode.BadRequest, "İstek okunamadı");
+        Hata(await Gonder($"/api/hakem/anlik?k={k}", new { skor1 = 1, skor2 = 0 }), HttpStatusCode.BadRequest, "İstek okunamadı");
+    }
+
+    [Fact]
+    public async Task Hakem_GeriAl_YalnizcaGorduguSonOlayiSiler()
+    {
+        var mac = Lig(_ornek.ValorantId, _ornek.ValorantTakimIdleri).Maclar.First();
+        var k = _erisim.HakemAnahtari(mac.Id);
+        await Gonder($"/api/hakem/baslat?k={k}");
+        int gordugu = _canli.GolEkle(mac.Id, mac.Takim1Id, null, null, 5).Id;
+        int sonraki = _canli.GolEkle(mac.Id, mac.Takim2Id, null, null, 6).Id;
+
+        Hata(await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = gordugu }), HttpStatusCode.Conflict, "son olay değişti");
+        Assert.Equal(2, _canli.Durum(mac.Id).Olaylar.Count);
+
+        Assert.Equal(HttpStatusCode.OK, (await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = sonraki })).Durum);
+        // Yanıtı kaybolup yeniden gönderilen aynı istek bir olay daha silmez.
+        Hata(await Gonder($"/api/hakem/geri-al?k={k}", new { olayId = sonraki }), HttpStatusCode.Conflict, "son olay değişti");
+        Assert.Equal(gordugu, Assert.Single(_canli.Durum(mac.Id).Olaylar).Id);
+    }
+
+    [Fact]
+    public async Task HizSiniri_HakemAnahtariCihazKimligiDegistirerekAsilamaz()
+    {
+        var maclar = Lig(_ornek.LolId, _ornek.LolTakimIdleri).Maclar.ToList();
+        var k = _erisim.HakemAnahtari(maclar[0].Id);
+        var skor = new { skor1 = 1, skor2 = 0, olaySayisi = 0 };
+        await Gonder($"/api/hakem/baslat?k={k}");
+        _saat.Ilerlet();
+
+        for (int i = 0; i < 10; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Gonder($"/api/hakem/anlik?k={k}", skor, $"h{i}", ilerlet: false)).Durum);
+        Hata(await Gonder($"/api/hakem/anlik?k={k}", skor, "h10", ilerlet: false), HttpStatusCode.TooManyRequests, "Çok hızlı");
+
+        // Başka maçın hakemi etkilenmez; bir saniye sonra bu bağlantı da yeniden yazabilir.
+        Assert.Equal(HttpStatusCode.OK,
+            (await Gonder($"/api/hakem/baslat?k={_erisim.HakemAnahtari(maclar[1].Id)}", cihaz: "h11", ilerlet: false)).Durum);
+        Assert.Equal(HttpStatusCode.OK, (await Gonder($"/api/hakem/anlik?k={k}", skor, "h10")).Durum);
+    }
+
+    [Fact]
+    public async Task Hakem_YenilenenBaglantininEskisiYazamaz()
+    {
+        var mac = Lig(_ornek.LolId, _ornek.LolTakimIdleri).Maclar.First();
+        var eski = _erisim.HakemAnahtari(mac.Id);
+        var takip = _erisim.TakipAnahtari();
+
+        var yeni = _erisim.HakemAnahtariniYenile(mac.Id);
+
+        Assert.NotEqual(eski, yeni);
+        Assert.Equal(yeni, _erisim.HakemAnahtari(mac.Id));
+        Hata(await Gonder($"/api/hakem/baslat?k={eski}"), HttpStatusCode.Forbidden, "Bağlantı geçersiz");
+        Hata(await Al($"/api/hakem?k={eski}"), HttpStatusCode.Forbidden, "Bağlantı geçersiz");
+        Assert.Equal(HttpStatusCode.OK, (await Gonder($"/api/hakem/baslat?k={yeni}")).Durum);
+        Assert.Equal(HttpStatusCode.OK, (await Al($"/api/ozet?k={takip}")).Durum);
+        Assert.Throws<DogrulamaHatasi>(() => _erisim.HakemAnahtariniYenile(9999));
+    }
+
+    // ---- Oylar ve sürüm ----
+
+    [Fact]
+    public async Task OyVeTepki_YalnizcaKendiMacininSurumunuDegistirir()
+    {
+        var maclar = Lig(_ornek.LolId, _ornek.LolTakimIdleri).Maclar.ToList();
+        var k = _erisim.TakipAnahtari();
+        string[] yollar =
+        [
+            "/api/ozet", $"/api/turnuva/{maclar[0].TurnuvaId}", $"/api/mac/{maclar[1].Id}", $"/api/mac/{maclar[0].Id}"
+        ];
+        var surumler = new List<long>();
+        foreach (var yol in yollar)
+            surumler.Add((await Al($"{yol}?k={k}")).Json.GetProperty("surum").GetInt64());
+
+        await Gonder($"/api/mac/{maclar[0].Id}/oy?k={k}", new { takimId = maclar[0].Takim1Id });
+        await Gonder($"/api/mac/{maclar[0].Id}/tepki?k={k}", new { emoji = "🔥" });
+
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.NoContent, (await Al($"{yollar[i]}?k={k}&v={surumler[i]}")).Durum);
+        // Oylanan maçı açık tutan telefon yeni sayıları alır.
+        var mac = await Al($"{yollar[3]}?k={k}&v={surumler[3]}");
+        Assert.Equal(HttpStatusCode.OK, mac.Durum);
+        Assert.Equal(1, mac.Json.GetProperty("taraftar").GetProperty("toplam").GetInt32());
+        Assert.Equal(1, mac.Json.GetProperty("tepkiler").GetProperty("🔥").GetInt32());
+
+        // Maçın kendisi değişince hepsi yenilenir.
+        _canli.CanliBaslat(maclar[0].Id);
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Al($"{yollar[i]}?k={k}&v={surumler[i]}")).Durum);
+    }
+
+    [Fact]
+    public async Task AyniAndaGelenTepkilerKaybolmazYanitKendiTepkisiniIcerir()
+    {
+        var mac = Lig(_ornek.LolId, _ornek.LolTakimIdleri).Maclar.First();
+        var k = _erisim.TakipAnahtari();
+        _saat.Ilerlet();
+
+        var yanitlar = await Task.WhenAll(Enumerable.Range(0, 40).Select(i =>
+            Gonder($"/api/mac/{mac.Id}/tepki?k={k}", new { emoji = "👏" }, $"c{i}", ilerlet: false)));
+
+        Assert.All(yanitlar, y => Assert.Equal(HttpStatusCode.OK, y.Durum));
+        var sayilar = yanitlar.Select(y => y.Json.GetProperty("tepkiler").GetProperty("👏").GetInt32()).Order().ToList();
+        // En geç i. sırada işlenen tepkinin yanıtı en az i tepki gösterir.
+        Assert.All(sayilar.Select((sayi, i) => (sayi, i)), x => Assert.True(x.sayi >= x.i + 1));
+        Assert.Equal(40, (await Al($"/api/mac/{mac.Id}?k={k}")).Json.GetProperty("tepkiler").GetProperty("👏").GetInt32());
+    }
+
+    [Fact]
+    public async Task Onbellek_AyniSurumTekKezUretilir()
+    {
+        var onbellek = new YanitOnbellegi();
+        long surum = 5;
+        int uretim = 0;
+        async Task<byte[]> Iste() => await onbellek.AlAsync("/x", () => Interlocked.Read(ref surum), s =>
+        {
+            Interlocked.Increment(ref uretim);
+            Thread.Sleep(50);
+            return BitConverter.GetBytes(s);
+        }, default);
+
+        var ilk = await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Task.Run(Iste)));
+
+        Assert.Equal(1, uretim);
+        Assert.All(ilk, y => Assert.Equal(5, BitConverter.ToInt64(y)));
+        surum = 6;
+        Assert.Equal(6, BitConverter.ToInt64(await Iste()));
+        Assert.Equal(2, uretim);
+
+        // Üretilemeyen yanıt saklanmaz, sonraki istek yeniden dener.
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            onbellek.AlAsync("/y", () => 1, _ => throw new InvalidOperationException(), default));
+        Assert.Equal([1], await onbellek.AlAsync("/y", () => 1, _ => [1], default));
+    }
+
+    // ---- Başvuru sınırları ----
+
+    [Fact]
+    public async Task Kayit_BirCihazDakikadaUcBasvuruYapar_BaskaTelefonlarEtkilenmez()
+    {
+        var turnuva = KayitliTurnuva(_ornek.LolId);
+        var yol = $"/api/kayit?k={_kayit.KayitlariAc(turnuva.Id)}";
+        object Takim(int i) => new { takimAdi = $"Takım {i}", kisaltma = $"T{i}", rozetRengi = "#112233" };
+
+        for (int i = 1; i <= 3; i++)
+        {
+            // Reddedilen deneme (alınmış ad) hakkı tüketmez.
+            Assert.Equal(HttpStatusCode.OK, (await Gonder(yol, Takim(i), "kaptan")).Durum);
+            Hata(await Gonder(yol, new { takimAdi = "Çınar", kisaltma = "XX", rozetRengi = "#112233" }, "deneyen"), HttpStatusCode.BadRequest, "zaten var");
+        }
+
+        Hata(await Gonder(yol, Takim(4), "kaptan"), HttpStatusCode.TooManyRequests, "Bir dakika");
+        // Aynı tünel adresinin arkasındaki sınıf arkadaşları başvurabilir.
+        for (int i = 5; i <= 12; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Gonder(yol, Takim(i), $"telefon-{i}")).Durum);
+        Assert.Equal(HttpStatusCode.OK, (await Gonder(yol, Takim(13), "deneyen")).Durum);
+
+        for (int i = 0; i < 60; i++)
+            _saat.Ilerlet();
+        Assert.Equal(HttpStatusCode.OK, (await Gonder(yol, Takim(4), "kaptan")).Durum);
+        Hata(await Gonder(yol, Takim(14), cihaz: null), HttpStatusCode.BadRequest, "Cihaz kimliği");
     }
 
     // ---- Sunucu ----

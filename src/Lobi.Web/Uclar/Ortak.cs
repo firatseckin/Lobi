@@ -3,6 +3,9 @@ using Lobi.Business;
 using Lobi.Business.Servisler;
 using Lobi.Entities;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Lobi.Web.Uclar;
 
@@ -28,15 +31,22 @@ internal static class Ortak
         RespectRequiredConstructorParameters = true
     };
 
-    public static long Surum => SurumTabani + DegisiklikYayini.Surum;
+    /// <summary>Oy ve tepki dışındaki her değişiklikte artan sürüm; onları göstermeyen sayfalar bunu kullanır.</summary>
+    public static long IcerikSurumu() => SurumTabani + DegisiklikYayini.IcerikSurumu;
+
+    /// <summary>
+    /// Maç sayfasının sürümü: içerik değişince ve bu maça oy ya da tepki gelince artar. İki sayaç da hiç
+    /// azalmadığı için toplamları ancak ikisi de aynıyken aynı kalır.
+    /// </summary>
+    public static long MacSurumu(int macId) => IcerikSurumu() + DegisiklikYayini.OySurumu(macId);
 
     /// <summary>Anahtar açık ve beklenen türdeyse kaydını döndürür; yoksa 403.</summary>
     public static ErisimAnahtari Yetki(HttpContext istek, ErisimTuru tur) =>
         new ErisimServisi().Coz(Anahtar(istek), tur) ?? throw Gecersiz();
 
-    /// <summary>İstekteki anahtar açık bir hakem anahtarı mı (hız sınırı için; yetkiyi uç denetler).</summary>
-    public static bool HakemAnahtariGecerli(HttpContext istek) =>
-        new ErisimServisi().Coz(Anahtar(istek), ErisimTuru.Hakem) is not null;
+    /// <summary>İstekteki anahtar açık bir hakem anahtarıysa kendisi (hız sınırı için; yetkiyi uç denetler).</summary>
+    public static string? GecerliHakemAnahtari(HttpContext istek) =>
+        new ErisimServisi().Coz(Anahtar(istek), ErisimTuru.Hakem)?.Anahtar;
 
     /// <summary>
     /// Anahtar beklenen türdeyse (kapalı olsa da) metnini döndürür; yoksa 403. Kapalı bağlantıda ne
@@ -46,15 +56,27 @@ internal static class Ortak
         new ErisimServisi().Bul(Anahtar(istek), tur)?.Anahtar ?? throw Gecersiz();
 
     /// <summary>
-    /// Telefonun gönderdiği sürüm (v) güncelse boş 204; değilse <paramref name="uret"/> sonucu. Sürüm veriden
-    /// önce okunur: okurken gelen bir yazma bir sonraki yoklamada yeniden istenir.
+    /// Telefonun gönderdiği sürüm (v) güncelse boş 204; değilse <see cref="Yanit"/>.
     /// </summary>
-    public static IResult Guncelse<T>(HttpContext istek, Func<long, T> uret)
-    {
-        long surum = Surum;
-        return long.TryParse(istek.Request.Query["v"], out var eldeki) && eldeki == surum
+    /// <remarks>
+    /// Yalnızca HttpContext alan uç "async ... await" ile yazılmalıdır: Task döndüren düz lambda RequestDelegate
+    /// sayılır ve sonucu sessizce atılır.
+    /// </remarks>
+    public static async Task<IResult> Guncelse<T>(HttpContext istek, string ad, Func<long> surum, Func<long, T> uret) =>
+        long.TryParse(istek.Request.Query["v"], out var eldeki) && eldeki == surum()
             ? Results.NoContent()
-            : Results.Json(uret(surum));
+            : await Yanit(istek, ad, surum, uret);
+
+    /// <summary>
+    /// Yanıtın bu sürümdeki hazır hali; yoksa üretilir (<see cref="YanitOnbellegi"/>). Sürüm veriden önce
+    /// okunur: okurken gelen bir yazma bir sonraki yoklamada yeniden istenir.
+    /// </summary>
+    public static async Task<IResult> Yanit<T>(HttpContext istek, string ad, Func<long> surum, Func<long, T> uret)
+    {
+        var bicim = istek.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+        var govde = await istek.RequestServices.GetRequiredService<YanitOnbellegi>().AlAsync(
+            ad, surum, s => JsonSerializer.SerializeToUtf8Bytes(uret(s), bicim), istek.RequestAborted);
+        return Results.Bytes(govde, "application/json; charset=utf-8");
     }
 
     public static string Cihaz(HttpContext istek)

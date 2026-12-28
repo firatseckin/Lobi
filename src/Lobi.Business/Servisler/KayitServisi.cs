@@ -178,6 +178,12 @@ public class KayitServisi
                 throw new DogrulamaHatasi(KayitKapandi, tur: HataTuru.Cakisma);
 
             var turnuva = KayittakiTurnuva(db, turnuvaId);
+            if (db.Basvurular.Count(b => b.TurnuvaId == turnuvaId && b.Durum == BasvuruDurumu.Bekliyor) >= BekleyenSiniri(turnuva))
+            {
+                throw new DogrulamaHatasi(
+                    "Şu an çok fazla bekleyen başvuru var. Organizatör onlara bakınca yeniden dene.", tur: HataTuru.Cakisma);
+            }
+
             var basvuru = new Basvuru
             {
                 TurnuvaId = turnuvaId,
@@ -517,6 +523,12 @@ public class KayitServisi
             .AsNoTracking()
             .FirstOrDefault(t => t.Id == turnuvaId)
         ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
+
+    /// <summary>
+    /// Bağlantıdan gelen başvuru bu kadar bekleyen varken kabul edilmez: her başvuru organizatörün ekranında bir
+    /// karttır. Davet edilen takımlar organizatörün kendi seçimidir, onlara uygulanmaz.
+    /// </summary>
+    private static int BekleyenSiniri(Turnuva turnuva) => Math.Max(2 * (turnuva.Kontenjan ?? turnuva.EnFazlaTakim), 20);
 
     private static int KadroSiniri(Turnuva turnuva) => OyuncuServisi.KadroSiniri(turnuva.Oyun);
 

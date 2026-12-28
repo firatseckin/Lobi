@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace Lobi.Business;
@@ -21,15 +22,27 @@ public record Degisiklik(long Surum, DegisiklikTuru Tur, int? Id, bool Webden);
 
 /// <summary>
 /// Başarılı her yazmadan sonra sürüm numarasını artırıp dinleyenlere haber verir. Masaüstü ekranları
-/// <see cref="Degisti"/> olayına abone olur, takip sayfası <see cref="Surum"/> numarasını yoklar.
+/// <see cref="Degisti"/> olayına abone olur, telefonlar <see cref="IcerikSurumu"/> ve (maç sayfasında)
+/// <see cref="OySurumu"/> numaralarını yoklar.
 /// </summary>
 public static class DegisiklikYayini
 {
     private static long _surum;
+    private static long _icerikSurumu;
+    private static readonly ConcurrentDictionary<int, long> _oySurumleri = new();
     private static readonly AsyncLocal<bool> _webden = new();
 
     /// <summary>Son değişikliğin sürüm numarası; uygulama açıldığında 0'dır.</summary>
     public static long Surum => Interlocked.Read(ref _surum);
+
+    /// <summary>
+    /// Taraftar oyu ve tepkisi dışındaki değişikliklerin sayısı. Bir sınıf dolusu tepki, oyları göstermeyen
+    /// sayfaları yeniden okutmasın diye onlar <see cref="OySurumu"/> ile ayrı sayılır.
+    /// </summary>
+    public static long IcerikSurumu => Interlocked.Read(ref _icerikSurumu);
+
+    /// <summary>Maça gelen oy ve tepkilerin sayısı.</summary>
+    public static long OySurumu(int macId) => _oySurumleri.GetValueOrDefault(macId);
 
     /// <summary>
     /// Dinleyiciler yazmayı yapan iş parçacığında çalışır: arayüz kendi iş parçacığına kendisi geçmelidir.
@@ -43,6 +56,10 @@ public static class DegisiklikYayini
     /// </summary>
     public static void Bildir(DegisiklikTuru tur = DegisiklikTuru.Genel, int? id = null)
     {
+        if (tur == DegisiklikTuru.Oy && id is int macId)
+            _oySurumleri.AddOrUpdate(macId, 1, (_, sayi) => sayi + 1);
+        else
+            Interlocked.Increment(ref _icerikSurumu);
         var degisiklik = new Degisiklik(Interlocked.Increment(ref _surum), tur, id, _webden.Value);
 
         foreach (var dinleyici in Delegate.EnumerateInvocationList(Degisti))

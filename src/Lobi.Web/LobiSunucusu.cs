@@ -41,6 +41,7 @@ public sealed class LobiSunucusu : IAsyncDisposable
 
     private readonly SemaphoreSlim _sira = new(1, 1);
     private readonly HizSiniri _hizSiniri;
+    private readonly BasvuruSiniri _basvuruSiniri;
     private readonly IPAddress? _agAdresi;
     private WebApplication? _uygulama;
 
@@ -51,6 +52,7 @@ public sealed class LobiSunucusu : IAsyncDisposable
     public LobiSunucusu(TimeProvider? saat = null, IPAddress? agAdresi = null)
     {
         _hizSiniri = new HizSiniri(saat ?? TimeProvider.System);
+        _basvuruSiniri = new BasvuruSiniri(saat ?? TimeProvider.System);
         _agAdresi = agAdresi;
     }
 
@@ -162,6 +164,8 @@ public sealed class LobiSunucusu : IAsyncDisposable
         // Türkçe harfler okunur kalır.
         kurucu.Services.ConfigureHttpJsonOptions(o =>
             o.SerializerOptions.Encoder = JavaScriptEncoder.Create(UnicodeRanges.All));
+        kurucu.Services.AddSingleton<YanitOnbellegi>();
+        kurucu.Services.AddSingleton(_basvuruSiniri);
         kurucu.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
 
         var uygulama = kurucu.Build();
@@ -238,7 +242,7 @@ public sealed class LobiSunucusu : IAsyncDisposable
     {
         if (HttpMethods.IsPost(istek.Request.Method))
         {
-            if (!_hizSiniri.IzinVer(istek.Request.Headers["X-Cihaz"], IstemciAdresi(istek), !HakemIstegi(istek)))
+            if (!_hizSiniri.IzinVer(istek.Request.Headers["X-Cihaz"], IstemciAdresi(istek), HakemAnahtari(istek)))
             {
                 istek.Response.Headers.RetryAfter = "1";
                 throw new WebHatasi(StatusCodes.Status429TooManyRequests,
@@ -253,9 +257,9 @@ public sealed class LobiSunucusu : IAsyncDisposable
         return sonraki(istek);
     }
 
-    /// <summary>Hakem ucuna geçerli (açık) bir hakem anahtarıyla gelen istek mi.</summary>
-    private static bool HakemIstegi(HttpContext istek) =>
-        istek.Request.Path.StartsWithSegments("/api/hakem") && Ortak.HakemAnahtariGecerli(istek);
+    /// <summary>Hakem ucuna gelen isteğin geçerli (açık) hakem anahtarı; öyle bir istek değilse null.</summary>
+    private static string? HakemAnahtari(HttpContext istek) =>
+        istek.Request.Path.StartsWithSegments("/api/hakem") ? Ortak.GecerliHakemAnahtari(istek) : null;
 
     /// <summary>
     /// Hız sınırında sayılacak adres. Tünelden gelen istek bu bilgisayardan bağlanır ve telefonun adresini

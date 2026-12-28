@@ -1115,10 +1115,7 @@ const hakem = {
 /** Yanıtı kaybolan istek sunucuda işlenmiş mi: istekten önceki ve sonraki hal karşılaştırılır. */
 function hakemIslendi(uc, govde, once, sonra) {
   if (uc === "baslat") return sonra.mac.durum !== "planlandi";
-  if (uc === "geri-al") {
-    const geriAlinan = once.olaylar[once.olaylar.length - 1];
-    return !!geriAlinan && !sonra.olaylar.some(o => o.id === geriAlinan.id);
-  }
+  if (uc === "geri-al") return !sonra.olaylar.some(o => o.id === govde.olayId);
   // Bilgisayardan aynı anda girilen başka bir olay bizimki sanılmasın diye içeriğe de bakılır.
   return sonra.olaylar.some(o => !once.olaylar.some(e => e.id === o.id) && (uc === "gol"
     ? o.takimId === govde.takimId && (o.oyuncu?.id ?? null) === govde.oyuncuId
@@ -1174,8 +1171,10 @@ function hakemOnce(m) {
 
 const bitirmeNotu = () => h("p", { class: "ikinci kucuk", style: { "text-align": "center" } }, "Maçı bilgisayardan organizatör bitirir.");
 
-function hakemListesi(ad, satirlar) {
-  const geriAl = () => yurut("hakem", async () => { if ((await hakemGonder("geri-al")).ok) bildir("Son olay geri alındı."); });
+function hakemListesi(ad, satirlar, olaylar) {
+  // Hakemin gördüğü son olayın kimliği gider: bu arada yenisi girildiyse sunucu onu silmez.
+  const olayId = olaylar[olaylar.length - 1]?.id;
+  const geriAl = () => yurut("hakem", async () => { if ((await hakemGonder("geri-al", { olayId })).ok) bildir("Son olay geri alındı."); });
   return bolum(ad, satirlar.length > 0 && h("button", { type: "button", class: "yalin", disabled: mesgul.has("hakem"), onclick: geriAl }, ik("undo-2", "k18"), "Son olayı geri al"),
     satirlar.length > 0 ? h("ul", { class: "liste" }, satirlar) : not("Henüz kayıt yok."));
 }
@@ -1197,7 +1196,7 @@ function anlikDegistir(m, sira, fark) {
 async function anlikGonder(ekran) {
   if (ekran !== yerel || ekran.anlikIstek || !ekran.anlik) return;
   const giden = ekran.anlik;
-  ekran.anlikIstek = gonder(`${HAKEM}/anlik`, { skor1: giden[0], skor2: giden[1] }, { hedef: HAKEM });
+  ekran.anlikIstek = gonder(`${HAKEM}/anlik`, { skor1: giden[0], skor2: giden[1], olaySayisi: ekran.girisOlay }, { hedef: HAKEM });
   const y = await ekran.anlikIstek;
   ekran.anlikIstek = null;
   if (ekran !== yerel || mesgul.has("hakem")) return;
@@ -1214,14 +1213,20 @@ async function anlikGonder(ekran) {
 }
 
 function hakemEspor(v) {
-  const m = v.mac, no = haritaNo(m), skor = anlikSkor(m), bekliyor = mesgul.has("hakem");
+  const m = v.mac, bekliyor = mesgul.has("hakem"), olaySayisi = v.olaylar.length;
+  // Yazılan ad ve skor tek bir haritaya aittir: harita bilgisayardan bitirildiyse sonrakine taşınmaz.
+  if (!bekliyor && yerel.girisOlay !== olaySayisi) {
+    if (yerel.girisOlay !== undefined) { clearTimeout(yerel.anlikSaati); yerel.anlik = null; yerel.harita = ""; }
+    yerel.girisOlay = olaySayisi;
+  }
+  const no = haritaNo(m), skor = anlikSkor(m);
   yerel.harita ??= "";
   const bitir = olay => {
     olay.preventDefault();
     yurut("hakem", async () => {
       clearTimeout(yerel.anlikSaati);
       await yerel.anlikIstek; // Yoldaki anlık skor, yeni haritanın skoru sanılmasın.
-      const y = await hakemGonder("harita", { haritaAdi: yerel.harita.trim() || `${no}. harita`, skor1: skor[0], skor2: skor[1] });
+      const y = await hakemGonder("harita", { haritaAdi: yerel.harita.trim() || `${no}. harita`, skor1: skor[0], skor2: skor[1], olaySayisi });
       if (y.ok) { yerel.anlik = null; yerel.harita = ""; bildir("Harita kaydedildi."); }
     });
   };
@@ -1239,7 +1244,7 @@ function hakemEspor(v) {
           h("input", { class: "alan", id: "hr", maxlength: 40, autocomplete: "off", placeholder: `${no}. harita`, deger: yerel.harita, oninput: o => { yerel.harita = o.target.value; ciz(); } }), hataYazisi(yerel.hata)),
         h("button", { type: "submit", class: "dgm", disabled: bekliyor }, ik("check", "k20"), "Haritayı bitir")),
     ];
-  return [...giris, hakemListesi("Haritalar", haritaListesi(m, v.olaylar, { yeniUstte: true })), bitirmeNotu()];
+  return [...giris, hakemListesi("Haritalar", haritaListesi(m, v.olaylar, { yeniUstte: true }), v.olaylar), bitirmeNotu()];
 }
 
 function hakemSaha(v) {
@@ -1274,7 +1279,7 @@ function hakemSaha(v) {
           h("button", { type: "button", class: "arti", "aria-label": "Bir dakika artır", disabled: bekliyor, onclick: () => dakikaDegistir(1) }, ik("plus")))),
       h("div", null, hataYazisi(yerel.hata), h("button", { type: "button", class: "dgm", disabled: bekliyor, onclick: kaydet }, bekliyor ? "Kaydediliyor" : "Golü kaydet")),
     ] : h("div", null, h("p", { class: "ikinci kucuk", style: { "text-align": "center" } }, `Golü atan takıma dokun: solda ${m.takim1.ad}, sağda ${m.takim2.ad}.`), hataYazisi(yerel.hata)),
-    hakemListesi("Goller", golListesi(m, v.olaylar)), bitirmeNotu(),
+    hakemListesi("Goller", golListesi(m, v.olaylar), v.olaylar), bitirmeNotu(),
   ];
 }
 

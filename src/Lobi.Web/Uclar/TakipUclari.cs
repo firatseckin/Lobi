@@ -19,25 +19,26 @@ internal static class TakipUclari
         uclar.MapGet("/api/surum", (HttpContext istek) =>
         {
             Ortak.Yetki(istek, ErisimTuru.Takip);
-            return Results.Json(new SurumYaniti(Ortak.Surum));
+            return Results.Json(new SurumYaniti(Ortak.IcerikSurumu()));
         });
 
-        uclar.MapGet("/api/ozet", (HttpContext istek) =>
+        uclar.MapGet("/api/ozet", async (HttpContext istek) =>
         {
             Ortak.Yetki(istek, ErisimTuru.Takip);
-            return Ortak.Guncelse(istek, Ozet);
+            return await Ortak.Guncelse(istek, "ozet", Ortak.IcerikSurumu, Ozet);
         });
 
         uclar.MapGet("/api/turnuva/{id:int}", (HttpContext istek, int id) =>
         {
             Ortak.Yetki(istek, ErisimTuru.Takip);
-            return Ortak.Guncelse(istek, surum => TurnuvaBilgisi(id, surum));
+            return Ortak.Guncelse(istek, $"turnuva/{id}", Ortak.IcerikSurumu, surum => TurnuvaBilgisi(id, surum));
         });
 
+        // Oylar ve tepkiler yalnızca maç sayfasında görünür.
         uclar.MapGet("/api/mac/{id:int}", (HttpContext istek, int id) =>
         {
             Ortak.Yetki(istek, ErisimTuru.Takip);
-            return Ortak.Guncelse(istek, surum => MacBilgisi(id, surum));
+            return Ortak.Guncelse(istek, MacAdi(id), () => Ortak.MacSurumu(id), surum => MacBilgisi(id, surum));
         });
 
         // Oy ve tepki sayfayı beklemeden güncellesin diye maçın yeni halini döndürür.
@@ -47,7 +48,7 @@ internal static class TakipUclari
             var cihaz = Ortak.Cihaz(istek);
             var oy = await Ortak.Govde<OyIstegi>(istek);
             new TaraftarServisi().KazananOyu(id, cihaz, oy.TakimId);
-            return Results.Json(MacBilgisi(id, Ortak.Surum));
+            return await MacYaniti(istek, id);
         });
 
         uclar.MapPost("/api/mac/{id:int}/mvp-oy", async (HttpContext istek, int id) =>
@@ -56,7 +57,7 @@ internal static class TakipUclari
             var cihaz = Ortak.Cihaz(istek);
             var oy = await Ortak.Govde<MvpOyIstegi>(istek);
             new TaraftarServisi().MvpOyu(id, cihaz, oy.OyuncuId);
-            return Results.Json(MacBilgisi(id, Ortak.Surum));
+            return await MacYaniti(istek, id);
         });
 
         uclar.MapPost("/api/mac/{id:int}/tepki", async (HttpContext istek, int id) =>
@@ -65,9 +66,15 @@ internal static class TakipUclari
             Ortak.Cihaz(istek);
             var tepki = await Ortak.Govde<TepkiIstegi>(istek);
             new TaraftarServisi().Tepki(id, tepki.Emoji);
-            return Results.Json(MacBilgisi(id, Ortak.Surum));
+            return await MacYaniti(istek, id);
         });
     }
+
+    private static string MacAdi(int id) => $"mac/{id}";
+
+    /// <summary>Yazmadan sonraki yanıt: isteği yapanın kendi oyunu ya da tepkisini de içerir.</summary>
+    private static Task<IResult> MacYaniti(HttpContext istek, int id) =>
+        Ortak.Yanit(istek, MacAdi(id), () => Ortak.MacSurumu(id), surum => MacBilgisi(id, surum));
 
     private static OzetYaniti Ozet(long surum)
     {

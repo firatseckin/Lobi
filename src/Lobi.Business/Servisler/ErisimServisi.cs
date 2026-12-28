@@ -36,11 +36,29 @@ public class ErisimServisi
         BulYaDaUret(
             db => db.ErisimAnahtarlari.Where(a => a.Tur == ErisimTuru.Hakem && a.MacId == macId),
             new ErisimAnahtari { Tur = ErisimTuru.Hakem, MacId = macId },
-            db =>
-            {
-                if (!db.Maclar.Any(m => m.Id == macId))
-                    throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.");
-            });
+            db => MacOlmali(db, macId));
+
+    /// <summary>Maçın hakem bağlantısını kapatıp yenisini üretir; eski kodu okutmuş telefon artık skor giremez.</summary>
+    public string HakemAnahtariniYenile(int macId)
+    {
+        var anahtar = Yazma.Yap(db =>
+        {
+            MacOlmali(db, macId);
+            Kapat(db.ErisimAnahtarlari.Where(a => a.Tur == ErisimTuru.Hakem && a.MacId == macId));
+            var yeni = Ekle(db, new ErisimAnahtari { Tur = ErisimTuru.Hakem, MacId = macId });
+            db.SaveChanges();
+            return yeni.Anahtar;
+        });
+
+        DegisiklikYayini.Bildir();
+        return anahtar;
+    }
+
+    private static void MacOlmali(LobiContext db, int macId)
+    {
+        if (!db.Maclar.Any(m => m.Id == macId))
+            throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.");
+    }
 
     /// <summary>
     /// Anahtar açıksa ve beklenen türdeyse kaydını döndürür; yoksa, kapatılmışsa ya da başka türdeyse null.
@@ -107,12 +125,21 @@ public class ErisimServisi
     /// <summary>
     /// Sorgudaki açık anahtarı döndürür; yoksa <paramref name="denetle"/> geçince <paramref name="yeni"/>
     /// kaydedilir. Yalnızca yeni anahtar üretildiğinde değişiklik yayınlanır.
+    /// Önce kilitsiz bakılır: ekranlar bunu arayüz iş parçacığında çağırır, anahtar varken telefonlardan
+    /// gelen yazmaları beklememelidir.
     /// </summary>
     internal static string BulYaDaUret(
         Func<LobiContext, IQueryable<ErisimAnahtari>> sorgu,
         ErisimAnahtari yeni,
         Action<LobiContext>? denetle = null)
     {
+        using (var okuma = new LobiContext())
+        {
+            denetle?.Invoke(okuma);
+            if (sorgu(okuma).AsNoTracking().FirstOrDefault(a => a.Aktif) is { } hazir)
+                return hazir.Anahtar;
+        }
+
         var (anahtar, uretildi) = Yazma.Yap(db =>
         {
             denetle?.Invoke(db);

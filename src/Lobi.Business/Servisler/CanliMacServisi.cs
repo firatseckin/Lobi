@@ -54,7 +54,21 @@ public class CanliMacServisi
         Degistir(macId, (db, mac) =>
             mac.GolEkle(takimId, OyuncuBul(db, oyuncuId), OyuncuBul(db, asistOyuncuId), dakika));
 
-    public void SonOlayiGeriAl(int macId) => Degistir(macId, (_, mac) => mac.SonOlayiGeriAl());
+    /// <param name="beklenenOlayId">
+    /// Ekranda son görünen olay. Verilirse ve son olay artık o değilse (bu arada yenisi girildi ya da o zaten
+    /// geri alındı) hiçbir şey silinmez.
+    /// </param>
+    public void SonOlayiGeriAl(int macId, int? beklenenOlayId = null) => Degistir(macId, (_, mac) =>
+    {
+        var son = mac.SonOlayiGeriAl();
+        if (beklenenOlayId is int id && son.Id != id)
+        {
+            throw new DogrulamaHatasi(
+                "Bu arada son olay değişti. Listeye bakıp gerekiyorsa yeniden geri alın.", tur: HataTuru.Cakisma);
+        }
+
+        return son;
+    });
 
     /// <summary>E-spor maçında o an oynanan haritanın skorunu yazar.</summary>
     /// <param name="beklenenOlaySayisi">
