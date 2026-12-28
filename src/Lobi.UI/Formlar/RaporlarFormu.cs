@@ -15,6 +15,7 @@ namespace Lobi.UI.Formlar;
 
 /// <summary>
 /// Raporlar ekranı: solda rapor seçimi, sağda canlı önizleme. Rapor PDF olarak kaydedilebilir ya da yazdırılabilir.
+/// "Genel istatistikler" seçilince önizlemenin yerinde grafikler durur.
 /// </summary>
 public class RaporlarFormu : XtraForm, IYenilenebilir
 {
@@ -22,6 +23,8 @@ public class RaporlarFormu : XtraForm, IYenilenebilir
     private readonly TakimServisi _takimServisi = new();
     private readonly CheckEdit _chkTurnuvaRaporu = Secenek("Turnuva raporu", true);
     private readonly CheckEdit _chkKadroRaporu = Secenek("Takım kadroları (tüm oyunlar)", false);
+    private readonly CheckEdit _chkGrafikler = Secenek("Genel istatistikler (grafikler)", false);
+    private readonly GrafikPaneli _grafikler = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly LookUpEdit _lkpTurnuva = new();
     private readonly CheckEdit _chkOzetler = new() { Text = "AI Spiker maç özetlerini ekle", Checked = true };
     private readonly SimpleButton _btnPdf = new() { Text = "PDF olarak kaydet" };
@@ -58,6 +61,7 @@ public class RaporlarFormu : XtraForm, IYenilenebilir
         var turOgesi = yerlesim.Root.AddItem("Rapor türü", _chkTurnuvaRaporu);
         turOgesi.TextLocation = Locations.Top;
         yerlesim.Root.AddItem(string.Empty, _chkKadroRaporu).TextVisible = false;
+        yerlesim.Root.AddItem(string.Empty, _chkGrafikler).TextVisible = false;
         var turnuvaOgesi = yerlesim.Root.AddItem("Turnuva", _lkpTurnuva);
         turnuvaOgesi.TextLocation = Locations.Top;
         yerlesim.Root.AddItem(string.Empty, _chkOzetler).TextVisible = false;
@@ -78,10 +82,12 @@ public class RaporlarFormu : XtraForm, IYenilenebilir
         var sol = new PanelControl { Dock = DockStyle.Left, Width = 330, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         sol.Controls.Add(yerlesim);
         Controls.Add(_onizleme);
+        Controls.Add(_grafikler);
         Controls.Add(sol);
 
         _chkTurnuvaRaporu.CheckedChanged += (_, _) => { if (_chkTurnuvaRaporu.Checked) Degisti(); };
         _chkKadroRaporu.CheckedChanged += (_, _) => { if (_chkKadroRaporu.Checked) Degisti(); };
+        _chkGrafikler.CheckedChanged += (_, _) => { if (_chkGrafikler.Checked) Degisti(); };
         _lkpTurnuva.EditValueChanged += (_, _) => Degisti();
         _chkOzetler.CheckedChanged += (_, _) => Degisti();
         _btnPdf.Click += (_, _) => Islem.Guvenli(this, PdfKaydet);
@@ -141,7 +147,14 @@ public class RaporlarFormu : XtraForm, IYenilenebilir
         _rapor?.Dispose();
         _rapor = null;
 
-        if (_chkKadroRaporu.Checked)
+        bool grafikler = _chkGrafikler.Checked;
+        _grafikler.Visible = grafikler;
+        _onizleme.Visible = !grafikler;
+        if (grafikler)
+        {
+            _grafikler.Goster(new PanoServisi().Getir()); // ekranda gösterilir, PDF'i yoktur
+        }
+        else if (_chkKadroRaporu.Checked)
         {
             _rapor = new KadroRaporu(_takimServisi.Listele());
         }

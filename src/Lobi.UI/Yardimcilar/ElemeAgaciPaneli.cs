@@ -12,6 +12,7 @@ public class ElemeAgaciPaneli : XtraScrollableControl
 {
     private readonly Tuval _tuval;
     private ElemeTurnuvasi? _turnuva;
+    private int? _seciliMac;
 
     public ElemeAgaciPaneli()
     {
@@ -26,6 +27,23 @@ public class ElemeAgaciPaneli : XtraScrollableControl
 
     /// <summary>Kutusuna çift tıklanan maçın Id'si.</summary>
     public event EventHandler<int>? MacCiftTiklandi;
+
+    /// <summary>Kutusuna bir kez tıklanan maçın Id'si; seçimi göstermek <see cref="SeciliMac"/>'ı yazan ekrana aittir.</summary>
+    public event EventHandler<int>? MacSecildi;
+
+    /// <summary>Kutusu mor çerçeveyle gösterilen maç.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int? SeciliMac
+    {
+        get => _seciliMac;
+        set
+        {
+            if (_seciliMac == value)
+                return;
+            _seciliMac = value;
+            _tuval.Invalidate();
+        }
+    }
 
     public void Goster(ElemeTurnuvasi turnuva)
     {
@@ -66,6 +84,21 @@ public class ElemeAgaciPaneli : XtraScrollableControl
                 return;
             e.Graphics.ScaleTransform(_panel.Olcek, _panel.Olcek);
             _kutular = ElemeAgaciCizici.Ciz(e.Graphics, Point.Empty, _panel._turnuva, AgacRenkleri.Temadan());
+
+            // Seçim PDF'e de giden ağaç çizimine karışmaz, üstüne çizilir.
+            if (_panel._seciliMac is int secili && _kutular.FirstOrDefault(k => k.MacId == secili) is { } kutu)
+            {
+                using var yol = CizimKontrolu.Yuvarlak(RectangleF.Inflate(kutu.Alan, 3, 3), 10);
+                using var kalem = new Pen(TasarimRenkleri.Secili.MorMetin, 2f);
+                e.Graphics.DrawPath(kalem, yol);
+            }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (KutuBul(e.Location)?.MacId is int macId)
+                _panel.MacSecildi?.Invoke(_panel, macId);
+            base.OnMouseDown(e);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)

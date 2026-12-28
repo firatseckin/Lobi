@@ -62,10 +62,12 @@ internal abstract class BasilabilirCizim : CizimKontrolu
     }
 }
 
+internal sealed record Sekme(string Kod, string Baslik);
+
 /// <summary>Yan yana sekmeler; seçili olan mor zeminlidir. Sol ve sağ ok tuşlarıyla da gezilir.</summary>
 internal sealed class SekmeSeridi : BasilabilirCizim
 {
-    private IReadOnlyList<KrallikTuru> _sekmeler = [];
+    private IReadOnlyList<Sekme> _sekmeler = [];
     private string? _secili;
 
     public SekmeSeridi() => AccessibleRole = AccessibleRole.PageTabList;
@@ -75,10 +77,11 @@ internal sealed class SekmeSeridi : BasilabilirCizim
 
     public int IstenenGenislik => Alanlar().LastOrDefault().Right + O(4);
 
-    public void Goster(IReadOnlyList<KrallikTuru> sekmeler, string secili)
+    /// <param name="ad">Ekran okuyucunun söyleyeceği ad ("Krallık türü").</param>
+    public void Goster(IReadOnlyList<Sekme> sekmeler, string secili, string ad)
     {
         (_sekmeler, _secili) = (sekmeler, secili);
-        AccessibleName = $"Krallık türü: {sekmeler.FirstOrDefault(s => s.Kod == secili)?.Baslik}";
+        AccessibleName = $"{ad}: {sekmeler.FirstOrDefault(s => s.Kod == secili)?.Baslik}";
         Invalidate();
     }
 

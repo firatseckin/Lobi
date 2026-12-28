@@ -138,7 +138,7 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
         var kralliklar = oyun.Brans.Kralliklar;
         var tur = kralliklar.FirstOrDefault(k => k.Kod == _kod) ?? kralliklar[0];
         _kod = tur.Kod;
-        _sekmeler.Goster(kralliklar, tur.Kod);
+        _sekmeler.Goster(kralliklar.Select(k => new Sekme(k.Kod, k.Baslik)).ToList(), tur.Kod, "Krallık türü");
 
         int? turnuva = _turnuvaId == TumTurnuvalar ? null : _turnuvaId;
         var (satirlar, basliklar) = tur.Kod == KrallikTuru.HaritaKodu ? HaritaSatirlari(oyun.Id, turnuva) : OyuncuSatirlari(oyun, tur, turnuva);

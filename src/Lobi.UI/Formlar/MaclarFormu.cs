@@ -17,10 +17,9 @@ public class MaclarFormu : ListeFormu
     {
         Text = "Maçlar";
         ButonuKaldir(BtnYeni);
-        BtnDuzenle.Text = "Sonuç gir";
-        BtnDuzenle.ImageOptions.SvgImage = Simgeler.Getir(Simgeler.Onayla);
-        BtnSil.Text = "Sonucu sil";
-        ButonEkle("Canlı panel", string.Empty, CanliPaneliAc).ImageOptions.SvgImage = Simgeler.Cizgi("flag", MarkaRenkleri.Mor);
+        ButonuAdlandir(BtnDuzenle, "Sonuç gir", Simgeler.Onayla);
+        ButonuAdlandir(BtnSil, "Sonucu sil");
+        ButonEkle("Canlı panel", "monitor-play", CanliPaneliAc);
         ButonEkle("Fikstür", Simgeler.Takvim, FiksturuAc);
 
         var turnuva = Gorunum.Columns.AddField("Turnuva.Ad");
@@ -89,6 +88,10 @@ public class MaclarFormu : ListeFormu
     }
 
     protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+
+    private protected override BosBilgi BosBilgisi() => new BosBilgi(Simgeler.Takvim, "Henüz maç yok",
+        "Maçları Lobi çıkarır: turnuva kurulunca ya da kayıtları kapanınca fikstürdeki bütün maçlar burada sıralanır.",
+        "Turnuvalara git", () => (ParentForm as AnaForm)?.EkranAc<TurnuvalarFormu>());
 
     protected override void SeciliyiDuzenle()
     {

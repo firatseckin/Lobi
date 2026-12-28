@@ -18,36 +18,91 @@ internal sealed class SkorDuvari : CizimKontrolu
     private string? _etiket;
     private bool _canli;
     private bool _bitti;
+    private bool _kodlar;
+    private bool _marka;
+    private string? _altEtiket;
+
+    /// <summary>Duvar bir kartın üst yarısıysa alt köşeleri düzdür.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool AltKoseDuz { get; init; }
 
     /// <param name="skor1">null ise skor yerine çizgi görünür (maç başlamadı).</param>
     /// <param name="etiket">Üst ortadaki yazı; null ise etiket yoktur.</param>
     /// <param name="canli">Etiket kırmızı ve noktalı çizilir.</param>
     /// <param name="bitti">Kaybeden takımın yarısı soluk çizilir.</param>
-    public void Goster(Takim takim1, Takim takim2, int? skor1, int? skor2, string? etiket = null, bool canli = false, bool bitti = false)
+    /// <param name="altEtiket">Alt ortadaki yazı ("3. harita oynanıyor", "bugün 18:00"); null ise yoktur.</param>
+    /// <param name="kodlar">Başlamamış maçta skor yerine takımların kısaltması dev yazıyla görünür.</param>
+    public void Goster(Takim takim1, Takim takim2, int? skor1, int? skor2, string? etiket = null, bool canli = false, bool bitti = false,
+        string? altEtiket = null, bool kodlar = false)
     {
         (_takim1, _takim2, _skor1, _skor2) = (takim1, takim2, skor1, skor2);
-        (_etiket, _canli, _bitti) = (etiket, canli, bitti);
+        (_etiket, _canli, _bitti, _altEtiket, _kodlar, _marka) = (etiket, canli, bitti, altEtiket, kodlar, false);
         AccessibleRole = AccessibleRole.StaticText;
-        AccessibleName = $"{etiket} {takim1.Ad} {skor1} - {skor2} {takim2.Ad}".Trim();
+        AccessibleName = $"{etiket} {takim1.Ad} {skor1} - {skor2} {takim2.Ad} {altEtiket}".Trim();
+        Invalidate();
+    }
+
+    /// <summary>Maç yokken duvarda Lobi'nin kendisi durur: LO ve BI.</summary>
+    public void MarkayiGoster(string etiket)
+    {
+        (_marka, _etiket, _canli, _altEtiket) = (true, etiket, false, null);
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = $"Lobi. {etiket}";
         Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        if (_takim1 is null || _takim2 is null || Width < 4 || Height < 4)
+        if ((!_marka && (_takim1 is null || _takim2 is null)) || Width < 4 || Height < 4)
             return;
 
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var yol = Yuvarlak(new RectangleF(0, 0, Width - 0.5f, Height - 0.5f), O(12));
+        using var yol = Yuvarlak(new RectangleF(0, 0, Width - 0.5f, Height - 0.5f + (AltKoseDuz ? O(24) : 0)), O(12));
         g.SetClip(yol);
         int orta = Width / 2;
-        YariCiz(g, new Rectangle(0, 0, orta, Height), _takim1, _skor1, _bitti && _skor1 < _skor2);
-        YariCiz(g, new Rectangle(orta, 0, Width - orta, Height), _takim2, _skor2, _bitti && _skor2 < _skor1);
+        Rectangle sol = new(0, 0, orta, Height), sag = new(orta, 0, Width - orta, Height);
+        if (_marka)
+        {
+            MarkaYarisiCiz(g, sol, "LO", TasarimRenkleri.Secili.Mor);
+            MarkaYarisiCiz(g, sag, "BI", TasarimRenkleri.Secili.MorZemin);
+        }
+        else
+        {
+            YariCiz(g, sol, _takim1!, _skor1, _bitti && _skor1 < _skor2);
+            YariCiz(g, sag, _takim2!, _skor2, _bitti && _skor2 < _skor1);
+        }
+
         if (_etiket is not null)
             EtiketCiz(g, _etiket);
+        if (_altEtiket is not null)
+            AltEtiketCiz(g, _altEtiket);
         g.ResetClip();
     }
+
+    private void MarkaYarisiCiz(Graphics g, Rectangle alan, string harfler, Color renk)
+    {
+        using (var firca = new SolidBrush(renk))
+            g.FillRectangle(firca, alan);
+        // Etiketin altında kalan boşlukta ortalanır.
+        var harfAlani = new RectangleF(alan.X + O(12), O(22), alan.Width - O(24), Height - O(22));
+        SkorYazisi.Ciz(g, harfler, harfAlani, Math.Min(O(220), Height * 0.86f), TakimRengi.UstundekiYazi(renk));
+    }
+
+    private void AltEtiketCiz(Graphics g, string metin)
+    {
+        var renk = TasarimRenkleri.Secili;
+        using var font = new Font(Font.FontFamily, O(14), FontStyle.Bold, GraphicsUnit.Pixel);
+        int genislik = TextRenderer.MeasureText(g, metin, font, Sinirsiz, TextFormatFlags.NoPadding).Width + O(32);
+        var alan = new Rectangle((Width - genislik) / 2, Height - AltEtiketYuksekligi, genislik, AltEtiketYuksekligi);
+        using (var yol = Yuvarlak(new RectangleF(alan.X, alan.Y, alan.Width, 2 * alan.Height), O(8)))
+        using (var firca = new SolidBrush(renk.Zemin))
+            g.FillPath(firca, yol);
+        TextRenderer.DrawText(g, metin, font, alan, renk.Metin,
+            TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+    }
+
+    private int AltEtiketYuksekligi => O(32);
 
     private void YariCiz(Graphics g, Rectangle alan, Takim takim, int? skor, bool yenik)
     {
@@ -64,19 +119,34 @@ internal sealed class SkorDuvari : CizimKontrolu
         }
 
         // Tasarımdaki 264 piksellik duvarda skor 208, ad 20, plaka 30 pikseldir; duvar kısalınca skor küçülür.
-        float skorBoyu = Math.Min(O(208), Height * 0.74f);
+        // Alt etiket varsa kısa duvarda takım adlarının üstüne binmesin.
+        int yukseklik = Height - (_altEtiket is not null && Height < O(260) ? O(20) : 0);
+        float skorBoyu = Math.Min(O(208), yukseklik * 0.74f);
         float skorYuksekligi = skorBoyu * 0.7f;
         int plaka = O(Height >= O(150) ? 30 : 22);
         float bosluk = Math.Min(O(18), Height * 0.07f);
-        float ust = (Height - skorYuksekligi - bosluk - plaka) / 2 + O(2);
+        float ust = (yukseklik - skorYuksekligi - bosluk - plaka) / 2 + O(2);
         int pay = O(12);
 
-        SkorYazisi.Ciz(g, skor?.ToString() ?? "–", new RectangleF(alan.X + pay, ust, alan.Width - 2 * pay, skorYuksekligi), skorBoyu, yazi);
+        bool kodCiz = _kodlar && skor is null;
+        if (kodCiz && takim.Kisaltma.AsSpan().ContainsAny('Ç', 'Ş'))
+            skorBoyu *= 0.82f; // harfin kuyruğu altındaki ada değmesin
+        SkorYazisi.Ciz(g, kodCiz ? takim.Kisaltma : skor?.ToString() ?? "–",
+            new RectangleF(alan.X + (kodCiz ? O(24) : pay), ust, alan.Width - 2 * (kodCiz ? O(24) : pay), skorYuksekligi), skorBoyu, yazi);
 
         using var font = new Font(Font.FontFamily, Height >= O(150) ? O(19) : O(15), FontStyle.Bold, GraphicsUnit.Pixel);
         const TextFormatFlags bicim = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix
             | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping;
         int plakaGenisligi = RozetCizici.Genislik(plaka);
+        if (kodCiz && takim.Logo is not { Length: > 0 })
+        {
+            // Plaka, üstündeki dev kısaltmanın aynısı olurdu; yalnızca ad yazılır.
+            TextRenderer.DrawText(g, takim.Ad, font,
+                new Rectangle(alan.X + pay, (int)(ust + skorYuksekligi + bosluk), alan.Width - 2 * pay, plaka), yazi,
+                bicim | TextFormatFlags.HorizontalCenter);
+            return;
+        }
+
         int adGenisligi = Math.Min(
             TextRenderer.MeasureText(g, takim.Ad, font, Sinirsiz, bicim).Width + O(2),
             Math.Max(0, alan.Width - 2 * pay - plakaGenisligi - O(10)));

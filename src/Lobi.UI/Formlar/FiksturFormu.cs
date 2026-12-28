@@ -2,8 +2,8 @@ using Lobi.Business.Servisler;
 using Lobi.Entities;
 using Lobi.UI.Yardimcilar;
 using DevExpress.Data;
+using DevExpress.LookAndFeel;
 using DevExpress.Utils;
-using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Repository;
@@ -41,6 +41,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private readonly SimpleButton _btnHakem;
     private readonly SimpleButton _btnBasvurular;
     private readonly SimpleButton[] _macDugmeleri;
+    private readonly List<(SimpleButton Dugme, string Simge)> _dugmeler = new();
     private Turnuva? _turnuva;
     private bool _ilkYukleme = true;
 
@@ -74,29 +75,29 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
             Padding = new Padding(2, 3, 0, 3)
         };
         // Kaydı süren turnuvada maç yoktur: maç düğmeleri yerine Başvurular görünür.
-        _btnBasvurular = Buton(macButonlari, "Başvurular", Simgeler.Cizgi("inbox", MarkaRenkleri.Mor), () => BasvurularFormu.Ac(ParentForm, _turnuvaId));
-        _btnCanli = Buton(macButonlari, "Canlı başlat", Simgeler.Cizgi("flag", MarkaRenkleri.Mor), MaciCanliAc);
-        _btnHakem = Buton(macButonlari, "Hakem QR'ı", Simgeler.Cizgi("qr-code", MarkaRenkleri.Mor), HakemQriniGoster);
+        _btnBasvurular = Buton(macButonlari, "Başvurular", "inbox", () => BasvurularFormu.Ac(ParentForm, _turnuvaId));
+        _btnCanli = Buton(macButonlari, "Canlı başlat", "monitor-play", MaciCanliAc);
+        _btnHakem = Buton(macButonlari, "Hakem QR'ı", "qr-code", HakemQriniGoster);
         _macDugmeleri =
         [
             _btnCanli,
             _btnHakem,
-            Buton(macButonlari, "Yayın bağlantısı", Simgeler.Cizgi("link", MarkaRenkleri.Mor), YayinBaglantisiniDuzenle),
-            Buton(macButonlari, "Sonuç gir", Simgeler.Getir(Simgeler.Onayla), SeciliMacaSonucGir),
-            Buton(macButonlari, "Sonucu sil", Simgeler.Getir(Simgeler.Sil), SeciliMacinSonucunuSil),
-            Buton(macButonlari, "AI Spiker", Simgeler.Getir(Simgeler.Mikrofon), SeciliMaciSpikerdaAc),
-            Buton(macButonlari, "AI Tahmin", Simgeler.Getir(Simgeler.YapayZeka), () => MacOnuFormu.Ac(ParentForm, SeciliMac()?.Id))
+            Buton(macButonlari, "Yayın bağlantısı", "link", YayinBaglantisiniDuzenle),
+            Buton(macButonlari, "Sonuç gir", Simgeler.Onayla, SeciliMacaSonucGir),
+            Buton(macButonlari, "Sonucu sil", Simgeler.Sil, SeciliMacinSonucunuSil),
+            Buton(macButonlari, "AI Spiker", Simgeler.Mikrofon, SeciliMaciSpikerdaAc),
+            Buton(macButonlari, "AI Tahmin", Simgeler.YapayZeka, () => MacOnuFormu.Ac(ParentForm, SeciliMac()?.Id))
         ];
-        Buton(macButonlari, "Duyuru yaz", Simgeler.Cizgi("megaphone", MarkaRenkleri.Mor), () => DuyuruFormu.Ac(ParentForm, _turnuvaId));
-        Buton(macButonlari, "PDF rapor", Simgeler.Getir(Simgeler.Pdf), () => RaporlarFormu.Ac(ParentForm, _turnuvaId));
-        _gvMaclar.FocusedRowChanged += (_, _) => CanliDugmeleriniGuncelle();
+        Buton(macButonlari, "Duyuru yaz", "megaphone", () => DuyuruFormu.Ac(ParentForm, _turnuvaId));
+        Buton(macButonlari, "PDF rapor", Simgeler.Pdf, () => RaporlarFormu.Ac(ParentForm, _turnuvaId));
+        _gvMaclar.FocusedRowChanged += (_, _) => SecimiYansit();
 
-        // Sol taraf: maç listesi ve (eleme turnuvasında) eleme ağacı sekmeleri.
+        // Sol taraf: maç listesi ve (eleme turnuvasında) eleme ağacı sekmeleri. Düğmeler ikisinin de üstündedir ve
+        // seçili maça uygulanır; seçim iki sekmede ortaktır.
         _sekmeListe.Controls.Add(_izgaraMaclar);
-        _sekmeListe.Controls.Add(macButonlari);
         var agacIpucu = new LabelControl
         {
-            Text = "Sonuç girmek ya da düzeltmek için maç kutusuna çift tıklayın; canlı maçta canlı panel açılır.",
+            Text = "Maçı seçmek için kutusuna tıklayın, düğmeler seçili maça uygulanır. Çift tıklayınca sonuç penceresi, canlı maçta canlı panel açılır.",
             Dock = DockStyle.Top,
             Padding = new Padding(10, 8, 0, 4),
             AutoSizeMode = LabelAutoSizeMode.Vertical
@@ -105,6 +106,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _sekmeAgac.Controls.Add(_agac);
         _sekmeAgac.Controls.Add(agacIpucu);
         _sekmeler.TabPages.AddRange(new[] { _sekmeListe, _sekmeAgac });
+        _agac.MacSecildi += (_, macId) => MacaOdaklan(macId);
         _agac.MacCiftTiklandi += (_, macId) => Islem.Guvenli(this, () => SonucIslemleri.SonucGir(this, macId, VerileriYenile));
 
         _sagGrup.Controls.Add(_puanTablosu);
@@ -119,6 +121,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
         var bolme = new SplitContainerControl { Dock = DockStyle.Fill, FixedPanel = SplitFixedPanel.Panel2 };
         bolme.Panel1.Controls.Add(_sekmeler);
+        bolme.Panel1.Controls.Add(macButonlari);
         bolme.Panel2.Controls.Add(_sagGrup);
 
         Controls.Add(bolme);
@@ -129,6 +132,10 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
             bolme.SplitterPosition = 520;
             Islem.Guvenli(this, VerileriYenile);
         };
+
+        EventHandler temaDegisti = (_, _) => DugmeleriBoya();
+        UserLookAndFeel.Default.StyleChanged += temaDegisti;
+        FormClosed += (_, _) => UserLookAndFeel.Default.StyleChanged -= temaDegisti;
     }
 
     public int TurnuvaId => _turnuvaId;
@@ -189,10 +196,12 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
                 m.Durum))
             .ToList();
         _gvMaclar.ExpandAllGroups();
-        if (seciliMac is int id)
+        // İlk açılışta canlı, yoksa sıradaki maç seçili gelir: "Canlı başlat" hemen doğru maçta durur.
+        if ((seciliMac ?? SiradakiMac(t)?.Id) is int id)
             MacaOdaklan(id);
-        _gvMaclar.TopRowIndex = ustSatir; // telefondan gelen gol kullanıcının baktığı yeri kaydırmasın
-        CanliDugmeleriniGuncelle();
+        if (seciliMac is not null)
+            _gvMaclar.TopRowIndex = ustSatir; // telefondan gelen gol kullanıcının baktığı yeri kaydırmasın
+        SecimiYansit();
 
         // Lig için puan durumu, eleme için tohum sırasıyla katılımcılar.
         bool ligMi = puanDurumu is not null;
@@ -230,13 +239,29 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
         }
     }
 
-    /// <summary>Seçili maçın durumuna göre "Canlı başlat" ya da "Canlı panel" yazar; oynanmış maçta ikisi de kapalıdır.</summary>
-    private void CanliDugmeleriniGuncelle()
+    /// <summary>
+    /// Seçili maçı ağaçta çerçeveler ve düğmeleri durumuna göre ayarlar: "Canlı başlat" ya da "Canlı panel" yazar,
+    /// oynanmış maçta ikisi de kapalıdır.
+    /// </summary>
+    private void SecimiYansit()
     {
-        var durum = (_gvMaclar.GetFocusedRow() as MacSatiri)?.DurumKodu;
-        _btnCanli.Text = durum == MacDurumu.Canli ? "Canlı panel" : "Canlı başlat";
-        _btnCanli.Enabled = _btnHakem.Enabled = durum != MacDurumu.Oynandi;
+        var mac = _gvMaclar.GetFocusedRow() as MacSatiri;
+        _agac.SeciliMac = mac?.Id;
+        _btnCanli.Text = mac?.DurumKodu == MacDurumu.Canli ? "Canlı panel" : "Canlı başlat";
+        _btnCanli.Enabled = _btnHakem.Enabled = mac?.DurumKodu != MacDurumu.Oynandi;
+        DugmeleriBoya();
     }
+
+    private void DugmeleriBoya()
+    {
+        foreach (var (dugme, simge) in _dugmeler)
+            EkranOgeleri.Boya(dugme, simge, ana: dugme == _btnCanli || dugme == _btnBasvurular);
+    }
+
+    private static Mac? SiradakiMac(Turnuva turnuva) => turnuva.Maclar
+        .Where(m => m.Durum != MacDurumu.Oynandi)
+        .OrderByDescending(m => m.Durum == MacDurumu.Canli).ThenBy(m => m.Tur).ThenBy(m => m.EslesmeNo)
+        .FirstOrDefault();
 
     private void MaciCanliAc()
     {
@@ -401,14 +426,13 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
         kisaltma.Width = 60;
     }
 
-    private SimpleButton Buton(Control panel, string yazi, SvgImage? simge, Action islem)
+    private SimpleButton Buton(Control panel, string yazi, string simge, Action islem)
     {
-        var buton = new SimpleButton { Text = yazi, Margin = new Padding(4, 3, 4, 3) };
-        buton.ImageOptions.SvgImage = simge;
-        buton.ImageOptions.SvgImageSize = new Size(16, 16);
-        buton.Size = new Size(
-            Math.Max(LogicalToDeviceUnits(104), buton.CalcBestSize().Width + LogicalToDeviceUnits(12)), LogicalToDeviceUnits(32));
-        buton.Click += (_, _) => Islem.Guvenli(this, islem);
+        var buton = EkranOgeleri.Dugme(this, yazi, islem);
+        buton.Margin = new Padding(4, 3, 4, 3);
+        EkranOgeleri.Boya(buton, simge);
+        buton.Size = new Size(EkranOgeleri.Genislik(buton), LogicalToDeviceUnits(34));
+        _dugmeler.Add((buton, simge));
         panel.Controls.Add(buton);
         return buton;
     }

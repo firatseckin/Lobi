@@ -20,6 +20,18 @@ public class TakimServisi : CrudServisi<Takim>
         return db.TurnuvaTakimlari.Count(tt => tt.TakimId == takimId);
     }
 
+    /// <summary>
+    /// Bütün takımların bugünkü Lobi endeksi, yuvarlanmış; maç oynamamış takım başlangıç puanındadır. Takımlar yalnızca
+    /// kendi oyunlarında oynadığı için maçlar oyuna göre ayrılmadan işlenebilir.
+    /// </summary>
+    public IReadOnlyDictionary<int, int> Endeksler()
+    {
+        using var db = new LobiContext();
+        var puanlar = LobiEndeksi.Hesapla(db.Maclar.Where(m => m.Durum == MacDurumu.Oynandi).AsNoTracking().ToList());
+        return db.Takimlar.Select(t => t.Id).ToList()
+            .ToDictionary(id => id, id => (int)Math.Round(puanlar.GetValueOrDefault(id, LobiEndeksi.BaslangicPuani)));
+    }
+
     protected override void KaydetmedenOnceKontrol(LobiContext db, Takim takim)
     {
         if (!db.Oyunlar.Any(o => o.Id == takim.OyunId))

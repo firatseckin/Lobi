@@ -4,6 +4,10 @@ using DevExpress.Utils.Frames;
 using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid.Localization;
+using Lobi.Business;
+using Lobi.Business.YapayZeka;
+using Lobi.Entities;
 
 namespace Lobi.UI.Yardimcilar;
 
@@ -19,21 +23,49 @@ internal static class Tema
     private const string Gorunum = "WXI";
     private const string GovdeYazisi = "Segoe UI Variable Text"; // Windows 10'da yoktur
 
-    /// <summary>Paletleri ekler, gövde yazısını ayarlar ve koyu temayı açar. Pencere açılmadan önce bir kez çağrılır.</summary>
+    /// <summary>
+    /// Paletleri ekler, gövde yazısını ayarlar ve son seçilen temayı (yoksa koyuyu) açar. Pencere açılmadan önce bir kez çağrılır.
+    /// </summary>
     public static void Hazirla()
     {
         if (YaziTipiVar(GovdeYazisi))
             WindowsFormsSettings.DefaultFont = new Font(GovdeYazisi, WindowsFormsSettings.DefaultFont.SizeInPoints);
 
         Localizer.Active = new TurkceDugmeler();
+        GridLocalizer.Active = new TurkceTablo();
         UserLookAndFeel.Default.SetSkinStyle(Gorunum);
         PaletEkle(KoyuPalet, KoyuRenkler());
         PaletEkle(AcikPalet, AcikRenkler());
         Uygula(koyu: true);
+        // Kayıtlı görünüm bu sürümde yoksa koyu tema kalır.
+        if (GorunumAyari.Yukle() is { } kayitli && SkinManager.Default.Skins[kayitli.Gorunum] is not null)
+            Uygula(kayitli.Gorunum, kayitli.Palet);
     }
 
-    public static void Uygula(bool koyu) =>
-        UserLookAndFeel.Default.SetSkinStyle(Gorunum, koyu ? KoyuPalet : AcikPalet);
+    public static void Uygula(bool koyu) => Uygula(Gorunum, koyu ? KoyuPalet : AcikPalet);
+
+    /// <summary>Kullanıcının seçtiği Lobi temasını uygular ve sonraki açılış için kaydeder.</summary>
+    public static void Sec(bool koyu) => Sec(Gorunum, koyu ? KoyuPalet : AcikPalet);
+
+    /// <summary>Kullanıcının seçtiği görünümü ve paleti uygular ve sonraki açılış için kaydeder.</summary>
+    /// <param name="palet">null ise görünümün varsayılan paleti.</param>
+    public static void Sec(string gorunum, string? palet)
+    {
+        Uygula(gorunum, palet);
+        if (!new GorunumAyari(gorunum, palet).Kaydet())
+        {
+            throw new DogrulamaHatasi(
+                "Tema değişti ama ayar dosyasına yazılamadığı için sonraki açılışta hatırlanmayacak.\n\n" + YapayZekaAyarlari.VarsayilanDosyaYolu);
+        }
+    }
+
+    private static void Uygula(string gorunum, string? palet)
+    {
+        if (string.IsNullOrEmpty(palet))
+            UserLookAndFeel.Default.SetSkinStyle(gorunum);
+        else
+            UserLookAndFeel.Default.SetSkinStyle(gorunum, palet);
+    }
 
     /// <summary>Seçili tema (Lobi paletleri dışında bir DevExpress teması da olabilir) koyu mu?</summary>
     public static bool KoyuMu => FrameHelper.IsDarkSkin(UserLookAndFeel.Default);
@@ -51,6 +83,50 @@ internal static class Tema
             StringId.XtraMessageBoxYesButtonText => "Evet",
             StringId.XtraMessageBoxNoButtonText => "Hayır",
             StringId.XtraMessageBoxCancelButtonText => "İptal",
+            _ => base.GetLocalizedString(id)
+        };
+    }
+
+    /// <summary>Tabloların arama kutusu, sütun menüsü ve süzgeç metinleri.</summary>
+    private sealed class TurkceTablo : GridLocalizer
+    {
+        public override string GetLocalizedString(GridStringId id) => id switch
+        {
+            GridStringId.FindControlFindButton => "Ara",
+            GridStringId.FindControlClearButton => "Temizle",
+            GridStringId.FindControlNextButton => "Sonraki",
+            GridStringId.FindControlPrevButton => "Önceki",
+            GridStringId.FindNullPrompt => "Ara...",
+            GridStringId.MenuColumnSortAscending => "Artan sırala",
+            GridStringId.MenuColumnSortDescending => "Azalan sırala",
+            GridStringId.MenuColumnClearSorting => "Sıralamayı kaldır",
+            GridStringId.MenuColumnClearAllSorting => "Bütün sıralamaları kaldır",
+            GridStringId.MenuColumnGroup => "Bu sütuna göre grupla",
+            GridStringId.MenuColumnUnGroup => "Gruplamayı kaldır",
+            GridStringId.MenuColumnRemoveColumn => "Sütunu gizle",
+            GridStringId.MenuColumnShowColumn => "Sütunu göster",
+            GridStringId.MenuColumnColumnCustomization => "Sütun seç",
+            GridStringId.MenuColumnBestFit => "Genişliği sığdır",
+            GridStringId.MenuColumnBestFitAllColumns => "Bütün sütunları sığdır",
+            GridStringId.MenuColumnFilterEditor => "Süzgeç düzenle",
+            GridStringId.MenuColumnClearFilter => "Süzgeci kaldır",
+            GridStringId.MenuColumnFindFilterShow => "Arama kutusunu göster",
+            GridStringId.MenuColumnFindFilterHide => "Arama kutusunu gizle",
+            GridStringId.MenuColumnAutoFilterRowShow => "Süzgeç satırını göster",
+            GridStringId.MenuColumnAutoFilterRowHide => "Süzgeç satırını gizle",
+            GridStringId.MenuColumnConditionalFormatting => "Koşullu biçimlendirme",
+            GridStringId.MenuGroupPanelShow => "Gruplama alanını göster",
+            GridStringId.MenuGroupPanelHide => "Gruplama alanını gizle",
+            GridStringId.MenuGroupPanelFullExpand => "Hepsini aç",
+            GridStringId.MenuGroupPanelFullCollapse => "Hepsini kapat",
+            GridStringId.MenuGroupPanelClearGrouping => "Gruplamaları kaldır",
+            GridStringId.MenuGroupRowExpand => "Aç",
+            GridStringId.MenuGroupRowCollapse => "Kapat",
+            GridStringId.FilterPanelCustomizeButton => "Süzgeç düzenle",
+            GridStringId.PopupFilterAll => "(Hepsi)",
+            GridStringId.PopupFilterCustom => "(Özel)",
+            GridStringId.PopupFilterBlanks => "(Boş)",
+            GridStringId.PopupFilterNonBlanks => "(Boş olmayan)",
             _ => base.GetLocalizedString(id)
         };
     }

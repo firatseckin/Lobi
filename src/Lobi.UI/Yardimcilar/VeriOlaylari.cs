@@ -85,5 +85,14 @@ internal static class Metinler
     /// <summary>Cümle içinde kullanılan alan adı: "gol", "kill", "K/D".</summary>
     public static string KucukAd(IstatistikAlani alan) => alan.Kod == "KD" ? alan.Ad : alan.Ad.ToLowerInvariant();
 
+    /// <summary>"bugün", "yarın", "dün", daha uzaksa "3 Oca"; tarih yoksa boş.</summary>
+    public static string Gun(DateTime? tarih) => tarih is not DateTime t ? string.Empty : (t.Date - DateTime.Today).Days switch
+    {
+        0 => "bugün",
+        1 => "yarın",
+        -1 => "dün",
+        _ => t.ToString("d MMM", ProfilBilesenleri.Turkce)
+    };
+
     public const string ParaBicimi = "#,##0 ₺";
 }

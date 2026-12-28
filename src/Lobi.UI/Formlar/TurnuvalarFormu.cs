@@ -15,10 +15,11 @@ public class TurnuvalarFormu : ListeFormu
     public TurnuvalarFormu()
     {
         Text = "Turnuvalar";
-        BtnDuzenle.Text = "Bilgiler";
+        ButonuAdlandir(BtnYeni, "Yeni turnuva");
+        ButonuAdlandir(BtnDuzenle, "Bilgiler");
         ButonEkle("Fikstür", Simgeler.Takvim, FiksturuAc);
-        ButonEkle("Başvurular", Simgeler.Cizgi("inbox", MarkaRenkleri.Mor), BasvurulariAc);
-        ButonEkle("Duyuru yaz", Simgeler.Cizgi("megaphone", MarkaRenkleri.Mor), DuyuruYaz);
+        ButonEkle("Başvurular", "inbox", BasvurulariAc);
+        ButonEkle("Duyuru yaz", "megaphone", DuyuruYaz);
 
         Gorunum.Columns.AddVisible(nameof(Turnuva.Ad), "Turnuva");
         Gorunum.Columns.AddVisible(nameof(Turnuva.FormatAdi), "Format");
@@ -61,6 +62,10 @@ public class TurnuvalarFormu : ListeFormu
     }
 
     protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+
+    private protected override BosBilgi BosBilgisi() => new BosBilgi("trophy", "Henüz turnuva yok",
+        "Lig ya da eleme kur: takımları seçersen fikstür hemen çıkar, \"Kayıtla topla\" dersen kaptanlar telefondan başvurur.",
+        "Yeni turnuva", YeniKayit);
 
     protected override void SatiraCiftTiklandi() => FiksturuAc();
 

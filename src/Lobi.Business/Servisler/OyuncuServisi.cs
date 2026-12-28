@@ -9,6 +9,9 @@ public class OyuncuServisi : CrudServisi<Oyuncu>
     /// <summary>Bir takımda asıl kadronun üstüne en fazla kaç yedek olabileceği.</summary>
     public const int YedekSiniri = 2;
 
+    /// <summary>Oyunun bir takımında yedeklerle birlikte en fazla kaç oyuncu olabileceği.</summary>
+    public static int KadroSiniri(Oyun oyun) => oyun.TakimBasinaOyuncu + YedekSiniri;
+
     protected override IQueryable<Oyuncu> ListeSorgusu(LobiContext db) =>
         db.Oyuncular
             .Include(o => o.Takim)
@@ -28,7 +31,7 @@ public class OyuncuServisi : CrudServisi<Oyuncu>
         if (AdKarsilastirma.Iceriyor(digerNickler, oyuncu.Nick))
             throw new DogrulamaHatasi($"{takim.Ad} takımında \"{oyuncu.Nick}\" nickli bir oyuncu zaten var.", nameof(Oyuncu.Nick));
 
-        int sinir = takim.Oyun.TakimBasinaOyuncu + YedekSiniri;
+        int sinir = KadroSiniri(takim.Oyun);
         int mevcutSayi = db.Oyuncular.Count(o => o.TakimId == oyuncu.TakimId && o.Id != oyuncu.Id);
         if (mevcutSayi >= sinir)
             throw new DogrulamaHatasi(

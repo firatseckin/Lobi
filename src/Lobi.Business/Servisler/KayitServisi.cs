@@ -517,7 +517,7 @@ public class KayitServisi
             .FirstOrDefault(t => t.Id == turnuvaId)
         ?? throw new DogrulamaHatasi("Turnuva bulunamadı; silinmiş olabilir.", tur: HataTuru.Bulunamadi);
 
-    private static int KadroSiniri(Turnuva turnuva) => turnuva.Oyun.TakimBasinaOyuncu + OyuncuServisi.YedekSiniri;
+    private static int KadroSiniri(Turnuva turnuva) => OyuncuServisi.KadroSiniri(turnuva.Oyun);
 
     private static void BekleyenKabulOlmamali(LobiContext db, Turnuva turnuva, Takim takim)
     {

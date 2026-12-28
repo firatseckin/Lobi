@@ -1,27 +1,20 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
-using DevExpress.LookAndFeel;
-using DevExpress.Skins;
 
 namespace Lobi.UI.Yardimcilar;
 
 /// <summary>
-/// Ana sayfadaki özet kartı: büyük sayı, başlık ve alt yazı. Kendini tamamen kendisi çizer;
-/// renkleri seçili temadan (koyu/açık) alır, tema değişince yeniden çizilir.
+/// Profillerdeki ve genel istatistiklerdeki özet kartı: başlık, skor yazısıyla büyük sayı ve altında açıklama.
+/// Kendini tamamen kendisi çizer; renkleri seçili temadan alır, tema değişince yeniden çizilir.
 /// </summary>
 public class OzetKarti : Control
 {
-    private static readonly Font DegerYazisi = new("Segoe UI Semibold", 24f);
-    private static readonly Font BaslikYazisi = new("Segoe UI", 10.5f);
-    private static readonly Font AltYazisi = new("Segoe UI Semibold", 9f);
-
     private readonly Func<Color> _vurgu;
     private string _deger = "–";
     private string _altYazi = string.Empty;
     private bool _uzerinde;
 
-    /// <param name="vurgu">Kartın vurgu rengi; temaya göre değişebildiği için her çizimde yeniden sorulur.</param>
+    /// <param name="vurgu">Başlığın yanındaki işaretin rengi; temaya göre değişebildiği için her çizimde yeniden sorulur.</param>
     public OzetKarti(string baslik, Func<Color> vurgu)
     {
         Baslik = baslik;
@@ -38,14 +31,21 @@ public class OzetKarti : Control
     public string Deger
     {
         get => _deger;
-        set { _deger = value; Invalidate(); }
+        set { _deger = value; Yenilendi(); }
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string AltYazi
     {
         get => _altYazi;
-        set { _altYazi = value; Invalidate(); }
+        set { _altYazi = value; Yenilendi(); }
+    }
+
+    private void Yenilendi()
+    {
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = $"{Baslik}: {_deger}. {_altYazi}";
+        Invalidate();
     }
 
     protected override void OnMouseEnter(EventArgs e)
@@ -64,57 +64,34 @@ public class OzetKarti : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        int O(int piksel) => LogicalToDeviceUnits(piksel);
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+        var renk = TasarimRenkleri.Secili;
 
-        var skin = CommonSkins.GetSkin(UserLookAndFeel.Default);
-        Color zemin = skin.Colors.GetColor(CommonColors.Control);
-        Color yazi = skin.Colors.GetColor(CommonColors.ControlText);
-        Color vurgu = _vurgu();
-        bool koyu = zemin.GetBrightness() < 0.5f;
+        using (var yol = CizimKontrolu.Yuvarlak(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), O(12)))
+        {
+            using var zemin = new SolidBrush(renk.Yuzey);
+            g.FillPath(zemin, yol);
+            if (_uzerinde)
+            {
+                using var kalem = new Pen(renk.MorUstu, O(1));
+                g.DrawPath(kalem, yol);
+            }
+        }
 
-        Color kart = Karistir(zemin, koyu ? Color.White : Color.Black, koyu ? 0.06f : 0.035f);
-        if (_uzerinde)
-            kart = Karistir(kart, vurgu, 0.08f);
+        const TextFormatFlags bicim = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix
+            | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        using var yazi = new Font(Font.FontFamily, O(13), GraphicsUnit.Pixel);
+        int x = O(16), genislik = Width - 2 * x, satir = O(18), y = O(12);
+        using (var isaret = CizimKontrolu.Yuvarlak(new RectangleF(x, y + (satir - O(10)) / 2f, O(4), O(10)), O(2)))
+        using (var firca = new SolidBrush(_vurgu()))
+            g.FillPath(firca, isaret);
+        TextRenderer.DrawText(g, Baslik, yazi, new Rectangle(x + O(11), y, genislik - O(11), satir), renk.Metin2, bicim);
 
-        var alan = new Rectangle(0, 0, Width - 1, Height - 1);
-        using var yol = YuvarlakKose(alan, 12);
-
-        // Soldan vurgu rengine hafif geçiş, ince çerçeve.
-        using (var firca = new LinearGradientBrush(alan, Karistir(kart, vurgu, 0.20f), kart, LinearGradientMode.Horizontal))
-            g.FillPath(firca, yol);
-        using (var kalem = new Pen(Karistir(kart, vurgu, 0.35f)))
-            g.DrawPath(kalem, yol);
-
-        // Sol kenarda vurgu çubuğu.
-        using (var cubuk = YuvarlakKose(new Rectangle(0, 0, 6, Height - 1), 3))
-        using (var firca = new SolidBrush(vurgu))
-            g.FillPath(firca, cubuk);
-
-        int x = 20;
-        using (var firca = new SolidBrush(Karistir(yazi, zemin, 0.30f)))
-            g.DrawString(Baslik, BaslikYazisi, firca, x, 12);
-        using (var firca = new SolidBrush(yazi))
-            g.DrawString(Deger, DegerYazisi, firca, x - 2, 30);
-        using (var firca = new SolidBrush(vurgu))
-            g.DrawString(AltYazi, AltYazisi, firca, x, Height - 25);
-    }
-
-    private static Color Karistir(Color a, Color b, float oran) => Color.FromArgb(
-        (int)(a.R + (b.R - a.R) * oran),
-        (int)(a.G + (b.G - a.G) * oran),
-        (int)(a.B + (b.B - a.B) * oran));
-
-    private static GraphicsPath YuvarlakKose(Rectangle r, int yaricap)
-    {
-        int d = yaricap * 2;
-        var yol = new GraphicsPath();
-        yol.AddArc(r.X, r.Y, d, d, 180, 90);
-        yol.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        yol.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        yol.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        yol.CloseFigure();
-        return yol;
+        int alt = Height - O(12) - satir;
+        var sayi = new RectangleF(x, y + satir, genislik, alt - y - satir);
+        SkorYazisi.Ciz(g, _deger, sayi, Math.Min(O(46), sayi.Height * 1.1f), renk.Metin, StringAlignment.Near);
+        TextRenderer.DrawText(g, _altYazi, yazi, new Rectangle(x, alt, genislik, satir), renk.Metin2, bicim);
     }
 }

@@ -1,20 +1,27 @@
-using Lobi.Entities;
-using Lobi.UI.Yardimcilar;
-using DevExpress.Utils.Svg;
+using System.Collections;
+using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
+using Lobi.Entities;
+using Lobi.UI.Yardimcilar;
 
 namespace Lobi.UI.Formlar;
 
 /// <summary>
-/// Kayıt listeleyen ekranların ortak atası: üstte Yeni / Düzenle / Sil / Yenile butonları,
-/// altında arama panelli DevExpress tablosu. Türeyen formlar yalnızca sütunlarını ve
-/// Yukle / YeniKayit / SeciliyiDuzenle / SeciliyiSil metotlarını yazar.
+/// Kayıt listeleyen ekranların ortak atası: üstte Yeni / Düzenle / Sil / Yenile düğmeleri, altında arama
+/// panelli DevExpress tablosu. Hiç kayıt yokken tablonun yerinde <see cref="BosBilgi"/> durur. Türeyen formlar
+/// yalnızca sütunlarını ve Yukle / YeniKayit / SeciliyiDuzenle / SeciliyiSil metotlarını yazar.
 /// </summary>
 public class ListeFormu : XtraForm, IYenilenebilir
 {
+    private readonly PanelControl _ustPanel;
+    private readonly BosDurum _bos = new() { Dock = DockStyle.Fill, Visible = false };
+    private readonly List<(SimpleButton Dugme, string Simge)> _dugmeler = new();
+    private readonly List<SimpleButton> _kayitDugmeleri = new(); // liste boşken basılacak bir şey bulamayanlar
+
     public ListeFormu()
     {
         Size = new Size(1000, 640);
@@ -25,12 +32,13 @@ public class ListeFormu : XtraForm, IYenilenebilir
 
         Gorunum.OptionsBehavior.Editable = false;
         Gorunum.OptionsFind.AlwaysVisible = true;
-        Gorunum.OptionsFind.FindNullPrompt = "Ara...";
         Gorunum.OptionsView.ShowGroupPanel = false;
         Gorunum.OptionsView.ShowIndicator = false;
         Gorunum.OptionsDetail.EnableMasterViewMode = false;
         Gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
         Gorunum.FocusRectStyle = DrawFocusRectStyle.RowFocus;
+        Gorunum.RowHeight = LogicalToDeviceUnits(36);
+        Gorunum.Appearance.Row.Font = Gorunum.Appearance.HeaderPanel.Font = Gorunum.Appearance.GroupRow.Font = EkranOgeleri.GovdeYazisi();
 
         Gorunum.DoubleClick += (_, _) =>
         {
@@ -38,33 +46,32 @@ public class ListeFormu : XtraForm, IYenilenebilir
             if (vurus.InRow && Gorunum.IsDataRow(vurus.RowHandle))
                 Guvenli(SatiraCiftTiklandi);
         };
-        Gorunum.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Delete)
-                Guvenli(SeciliyiSil);
-            else if (e.KeyCode == Keys.Enter)
-                Guvenli(SatiraCiftTiklandi);
-        };
+        Gorunum.KeyDown += (_, e) => TusaBasildi(e);
 
-        _ustPanel = new PanelControl { Dock = DockStyle.Top, Height = 52, BorderStyle = BorderStyles.NoBorder };
-        BtnYeni = ButonEkle("Yeni", Simgeler.Ekle, YeniKayit);
+        _ustPanel = new PanelControl { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(52), BorderStyle = BorderStyles.NoBorder };
+        BtnYeni = ButonEkle("Yeni", Simgeler.Ekle, YeniKayit, kayitGerekir: false);
         BtnDuzenle = ButonEkle("Düzenle", Simgeler.Duzenle, SeciliyiDuzenle);
         BtnSil = ButonEkle("Sil", Simgeler.Sil, SeciliyiSil);
-        BtnYenile = ButonEkle("Yenile", Simgeler.Yenile, VerileriYenile);
+        BtnYenile = ButonEkle("Yenile", Simgeler.Yenile, VerileriYenile, kayitGerekir: false);
 
         // Sıra önemli: önce Fill, sonra Top eklenir ki üst panel tablonun üstüne yerleşsin.
         Controls.Add(Izgara);
+        Controls.Add(_bos);
         Controls.Add(_ustPanel);
 
         Load += (_, _) => Guvenli(VerileriYenile);
+        EventHandler temaDegisti = (_, _) => TemayiUygula();
+        UserLookAndFeel.Default.StyleChanged += temaDegisti;
+        FormClosed += (_, _) => UserLookAndFeel.Default.StyleChanged -= temaDegisti;
     }
-
-    private readonly PanelControl _ustPanel;
-    private int _sonrakiButonX = 8;
 
     protected GridControl Izgara { get; }
 
+    /// <summary>Varsayılan tablo görünümü; ekran <see cref="Izgara"/>'ya başka bir görünüm de verebilir.</summary>
     protected GridView Gorunum { get; }
+
+    /// <summary>Ekranda görünen görünüm: tablo ya da kartlar.</summary>
+    protected ColumnView Etkin => (ColumnView)Izgara.MainView;
 
     protected SimpleButton BtnYeni { get; }
 
@@ -74,19 +81,40 @@ public class ListeFormu : XtraForm, IYenilenebilir
 
     protected SimpleButton BtnYenile { get; }
 
-    /// <summary>Verileri yeniden yükler, seçili kaydı korur.</summary>
+    /// <summary>Verileri yeniden yükler, seçili kaydı ve bakılan yeri korur.</summary>
     public void VerileriYenile()
     {
-        int? seciliId = (Gorunum.GetFocusedRow() as BaseEntity)?.Id;
-        int ustSatir = Gorunum.TopRowIndex;
+        int? seciliId = (Etkin.GetFocusedRow() as BaseEntity)?.Id;
+        int konum = Konum;
 
         Yukle();
+        bool bos = KayitYok;
+        if (bos)
+            _bos.Goster(BosBilgisi());
+        _bos.Visible = bos;
+        Izgara.Visible = !bos;
+        foreach (var dugme in _kayitDugmeleri)
+            dugme.Enabled = !bos;
+        TemayiUygula();
         Gorunum.ExpandAllGroups();
 
         if (seciliId is int id)
             KaydaOdaklan(id);
-        Gorunum.TopRowIndex = ustSatir; // telefondan gelen değişiklik kullanıcının baktığı yeri kaydırmasın
+        Konum = konum; // telefondan gelen değişiklik kullanıcının baktığı yeri kaydırmasın
     }
+
+    /// <summary>Kaydırma konumu.</summary>
+    protected virtual int Konum
+    {
+        get => Gorunum.TopRowIndex;
+        set => Gorunum.TopRowIndex = value;
+    }
+
+    /// <summary>Hiç kayıt yok mu; süzgeç kullanan ekran, süzülmemiş sayıya bakar.</summary>
+    protected virtual bool KayitYok => Izgara.DataSource is not ICollection { Count: > 0 };
+
+    /// <summary>Hiç kayıt yokken tablonun yerinde görünen açıklama.</summary>
+    private protected virtual BosBilgi BosBilgisi() => new("inbox", "Henüz kayıt yok", "Eklediğin kayıtlar burada listelenir.");
 
     protected virtual void Yukle()
     {
@@ -107,10 +135,18 @@ public class ListeFormu : XtraForm, IYenilenebilir
     /// <summary>Satıra çift tıklanınca ya da Enter'a basılınca çalışır; varsayılanı düzenlemedir.</summary>
     protected virtual void SatiraCiftTiklandi() => SeciliyiDuzenle();
 
+    protected void TusaBasildi(KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Delete)
+            Guvenli(SeciliyiSil);
+        else if (e.KeyCode == Keys.Enter)
+            Guvenli(SatiraCiftTiklandi);
+    }
+
     /// <summary>Odaktaki satırın kaydı; grup satırı ya da boş tabloda kullanıcıyı uyarıp null döner.</summary>
     protected T? SeciliKayit<T>() where T : class
     {
-        if (Gorunum.GetFocusedRow() is T kayit)
+        if (Etkin.GetFocusedRow() is T kayit)
             return kayit;
 
         XtraMessageBox.Show(this, "Önce listeden bir kayıt seçin.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -119,14 +155,15 @@ public class ListeFormu : XtraForm, IYenilenebilir
 
     protected void KaydaOdaklan(int id)
     {
-        for (int i = 0; i < Gorunum.DataRowCount; i++)
+        for (int i = 0; i < Etkin.DataRowCount; i++)
         {
-            if ((Gorunum.GetRow(i) as BaseEntity)?.Id == id)
-            {
-                Gorunum.FocusedRowHandle = i;
+            if ((Etkin.GetRow(i) as BaseEntity)?.Id != id)
+                continue;
+
+            Etkin.FocusedRowHandle = i;
+            if (Etkin == Gorunum)
                 Gorunum.MakeRowVisible(i);
-                return;
-            }
+            return;
         }
     }
 
@@ -139,53 +176,66 @@ public class ListeFormu : XtraForm, IYenilenebilir
     /// <summary>
     /// Bir işlemi çalıştırır; kural ihlallerini uyarı, beklenmeyen hataları hata mesajı olarak gösterir.
     /// </summary>
-    protected void Guvenli(Action islem)
-    {
-        try
-        {
-            islem();
-        }
-        catch (DogrulamaHatasi ex)
-        {
-            XtraMessageBox.Show(this, ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-        catch (Exception ex)
-        {
-            XtraMessageBox.Show(this, "Beklenmeyen bir hata oluştu:\n\n" + ex.Message, "Hata",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
+    protected void Guvenli(Action islem) => Islem.Guvenli(this, islem);
 
-    /// <summary>Bu ekranda gerekmeyen bir butonu kaldırır, kalanları sola kaydırır.</summary>
+    /// <summary>Bu ekranda gerekmeyen bir düğmeyi kaldırır, kalanları sola kaydırır.</summary>
     protected void ButonuKaldir(SimpleButton buton)
     {
         _ustPanel.Controls.Remove(buton);
-        _sonrakiButonX = 8;
-        foreach (var kalan in _ustPanel.Controls.OfType<SimpleButton>().OrderBy(b => b.Left))
+        _dugmeler.RemoveAll(d => d.Dugme == buton);
+        _kayitDugmeleri.Remove(buton);
+        DugmeleriDiz();
+    }
+
+    /// <summary>Düğmenin yazısını (ve verilirse simgesini) değiştirir.</summary>
+    protected void ButonuAdlandir(SimpleButton buton, string yazi, string? simge = null)
+    {
+        buton.Text = yazi;
+        int sira = _dugmeler.FindIndex(d => d.Dugme == buton);
+        if (simge is not null)
+            _dugmeler[sira] = (buton, simge);
+        TemayiUygula();
+        DugmeleriDiz();
+    }
+
+    /// <summary>Üst panele, öncekilerin sağına bir düğme ekler.</summary>
+    /// <param name="simge">Çizgi simgenin adı.</param>
+    /// <param name="kayitGerekir">Liste boşken düğme basılamaz görünür.</param>
+    protected SimpleButton ButonEkle(string yazi, string simge, Action islem, bool kayitGerekir = true)
+    {
+        var buton = EkranOgeleri.Dugme(this, yazi, islem);
+        buton.Appearance.Font = EkranOgeleri.GovdeYazisi();
+        _ustPanel.Controls.Add(buton);
+        _dugmeler.Add((buton, simge));
+        if (kayitGerekir)
+            _kayitDugmeleri.Add(buton);
+        EkranOgeleri.Boya(buton, simge);
+        DugmeleriDiz();
+        return buton;
+    }
+
+    /// <summary>Düğmelerin altına, listenin üstüne boydan boya bir kontrol yerleştirir (sekmeler ve arama).</summary>
+    protected void SeritEkle(Control serit)
+    {
+        serit.Dock = DockStyle.Top;
+        Controls.Add(serit);
+        Controls.SetChildIndex(serit, Controls.GetChildIndex(_ustPanel));
+    }
+
+    private void DugmeleriDiz()
+    {
+        int x = LogicalToDeviceUnits(5);
+        foreach (var (dugme, _) in _dugmeler)
         {
-            kalan.Left = _sonrakiButonX;
-            _sonrakiButonX += kalan.Width + 8;
+            dugme.Bounds = new Rectangle(x, LogicalToDeviceUnits(8), EkranOgeleri.Genislik(dugme), LogicalToDeviceUnits(36));
+            x = dugme.Right + LogicalToDeviceUnits(8);
         }
     }
 
-    /// <summary>Üst panele, öncekilerin sağına bir buton ekler.</summary>
-    protected SimpleButton ButonEkle(string yazi, string simge, Action islem) =>
-        ButonEkle(yazi, Simgeler.Getir(simge), islem);
-
-    protected SimpleButton ButonEkle(string yazi, SvgImage? simge, Action islem)
+    protected virtual void TemayiUygula()
     {
-        var buton = new SimpleButton
-        {
-            Text = yazi,
-            Location = new Point(_sonrakiButonX, 10),
-            Size = new Size(110, 32)
-        };
-        buton.ImageOptions.SvgImage = simge;
-        buton.ImageOptions.SvgImageSize = new Size(16, 16);
-        buton.Width = Math.Max(buton.Width, buton.CalcBestSize().Width + 28); // simgesi sonradan verilen düğmeye de yer kalsın
-        buton.Click += (_, _) => Guvenli(islem);
-        _ustPanel.Controls.Add(buton);
-        _sonrakiButonX += buton.Width + 8;
-        return buton;
+        foreach (var (dugme, simge) in _dugmeler)
+            EkranOgeleri.Boya(dugme, simge, ana: dugme == BtnYeni);
+        _bos.TemayiUygula();
     }
 }

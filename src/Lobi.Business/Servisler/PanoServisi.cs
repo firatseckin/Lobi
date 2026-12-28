@@ -21,7 +21,38 @@ public record TurnuvaIlerlemesi(int TurnuvaId, string TurnuvaAdi, string OyunAdi
 
 /// <summary>Ana sayfadaki maç listeleri için bir satır; canlı maçta skor o anki skordur.</summary>
 public record PanoMaci(int MacId, int TurnuvaId, string TurnuvaAdi, string TurAdi, string OyunKisaltma,
-    DateTime? Tarih, Takim Takim1, Takim Takim2, int? Skor1, int? Skor2, bool Canli);
+    DateTime? Tarih, Takim Takim1, Takim Takim2, int? Skor1, int? Skor2, bool Canli)
+{
+    public int? SeriUzunlugu { get; init; }
+
+    /// <summary>E-sporda şu an kaçıncı haritanın oynandığı; maç canlı değilse ya da seri bittiyse null.</summary>
+    public int? CanliHarita { get; init; }
+
+    /// <summary>Canlı maçta seri belli olmuş, maç bitirilmeyi bekliyor.</summary>
+    public bool SeriBitti { get; init; }
+
+    public bool Oynandi => !Canli && Skor1 is not null;
+}
+
+/// <summary>
+/// Ana sayfadaki bir turnuva satırı. Fikstürü olan turnuvada <paramref name="Dolu"/> oynanan, <paramref name="Toplam"/>
+/// bütün maçlardır; kaydı sürende (<paramref name="Kayitta"/>) onaylı takım sayısı ve kontenjan.
+/// </summary>
+/// <param name="KayitAcik">Kayıt bağlantısı açılmış mı.</param>
+public record PanoTurnuvasi(int TurnuvaId, string Ad, int Dolu, int Toplam, bool Kayitta, bool KayitAcik)
+{
+    public double Oran => Toplam == 0 ? 0 : Math.Min(1, Dolu / (double)Toplam);
+}
+
+/// <summary>Henüz maç yokken kullanıcının sıradaki işi.</summary>
+public enum PanoAdimi
+{
+    OyunEkle,
+    TurnuvaKur,
+
+    /// <summary>Kaydı süren turnuva var; takımlar toplanınca fikstür oluşturulacak.</summary>
+    KayitlariTopla
+}
 
 /// <summary>Biten bir turnuva ve şampiyonu.</summary>
 public record PanoSampiyonu(int TurnuvaId, string TurnuvaAdi, string OyunAdi, Takim Takim, DateTime? Tarih);
@@ -40,7 +71,31 @@ public record PanoVerisi(
     IReadOnlyList<TurnuvaIlerlemesi> AktifTurnuvalar,
     IReadOnlyList<PanoMaci> YaklasanMaclar,
     IReadOnlyList<PanoMaci> SonSonuclar,
-    IReadOnlyList<PanoSampiyonu> SonSampiyonlar);
+    IReadOnlyList<PanoSampiyonu> SonSampiyonlar,
+    IReadOnlyList<PanoTurnuvasi> Turnuvalar)
+{
+    /// <summary>Ana sayfanın büyük maçı: canlı maç, yoksa sıradaki, o da yoksa son oynanan.</summary>
+    public PanoMaci? OneCikan => YaklasanMaclar.FirstOrDefault() ?? SonSonuclar.FirstOrDefault();
+
+    public PanoAdimi Adim =>
+        OyunSayisi == 0 ? PanoAdimi.OyunEkle
+        : Turnuvalar.Any(t => t.Kayitta) ? PanoAdimi.KayitlariTopla
+        : PanoAdimi.TurnuvaKur;
+
+    /// <summary>
+    /// Öne çıkanın altındaki liste: önce canlı ve sıradaki maçlar, sonra son sonuçlar. Üç satırdan itibaren her üç
+    /// satırdan biri sonuçlara ayrılır; bir taraf az gelirse yerini öteki doldurur.
+    /// </summary>
+    public IReadOnlyList<PanoMaci> DigerMaclar(int enCok)
+    {
+        int? haric = OneCikan?.MacId;
+        var sirada = YaklasanMaclar.Where(m => m.MacId != haric).ToList();
+        var sonuclar = SonSonuclar.Where(m => m.MacId != haric).ToList();
+        int sonucYeri = Math.Min(sonuclar.Count, enCok / 3);
+        var ilk = sirada.Take(enCok - sonucYeri).ToList();
+        return [.. ilk, .. sonuclar.Take(enCok - ilk.Count)];
+    }
+}
 
 /// <summary>Ana sayfa (pano) için özet bilgileri ve listeleri hazırlar.</summary>
 public class PanoServisi
@@ -85,6 +140,18 @@ public class PanoServisi
                 t.Maclar.Count(m => m.Durum == MacDurumu.Oynandi), t.Maclar.Count))
             .ToList();
 
+        var acikKayitlar = db.ErisimAnahtarlari
+            .Where(a => a.Tur == ErisimTuru.Kayit && a.Aktif && a.TurnuvaId != null)
+            .Select(a => a.TurnuvaId!.Value)
+            .ToHashSet();
+        var surenler = turnuvalar
+            .Where(t => t.Durum != TurnuvaDurumu.Tamamlandi)
+            .OrderByDescending(t => t.Maclar.Count > 0).ThenByDescending(t => t.BaslangicTarihi).ThenBy(t => t.Ad)
+            .Select(t => t.Maclar.Count > 0
+                ? new PanoTurnuvasi(t.Id, t.Ad, t.Maclar.Count(m => m.Durum == MacDurumu.Oynandi), t.Maclar.Count, false, false)
+                : new PanoTurnuvasi(t.Id, t.Ad, t.Katilimcilar.Count, t.Kontenjan ?? t.EnFazlaTakim, true, acikKayitlar.Contains(t.Id)))
+            .ToList();
+
         var yaklasan = maclar
             .Where(x => x.Mac.Durum != MacDurumu.Oynandi && x.Turnuva.Durum != TurnuvaDurumu.Tamamlandi)
             // Canlı maçlar listenin başında durur; kısa listede kesilip kaybolmazlar.
@@ -122,7 +189,8 @@ public class PanoServisi
             aktifler,
             yaklasan,
             sonSonuclar,
-            sampiyonlar);
+            sampiyonlar,
+            surenler);
     }
 
     private static int? KazananId(Mac mac) =>
@@ -131,9 +199,17 @@ public class PanoServisi
     private static PanoMaci PanoMaciOlustur(Turnuva turnuva, Mac mac, IReadOnlyDictionary<int, Takim> takimlar)
     {
         bool canli = mac.Durum == MacDurumu.Canli;
+        bool seriBitti = canli && turnuva.SeriBittiMi(mac.CanliSkor.Skor1, mac.CanliSkor.Skor2);
         return new(mac.Id, turnuva.Id, turnuva.Ad, turnuva.TurAdi(mac.Tur), turnuva.Oyun.Kisaltma, mac.Tarih,
             takimlar[mac.Takim1Id], takimlar[mac.Takim2Id],
-            canli ? mac.CanliSkor.Skor1 : mac.Skor1, canli ? mac.CanliSkor.Skor2 : mac.Skor2, canli);
+            canli ? mac.CanliSkor.Skor1 : mac.Skor1, canli ? mac.CanliSkor.Skor2 : mac.Skor2, canli)
+        {
+            SeriUzunlugu = turnuva.SeriUzunlugu,
+            SeriBitti = seriBitti,
+            CanliHarita = canli && !seriBitti && turnuva.Oyun.Brans.HaritaKullanir
+                ? mac.Olaylar.Count(o => o.Tur == OlayTuru.Harita) + 1
+                : null
+        };
     }
 
     private static Takim? SampiyonuBul(Turnuva turnuva, IReadOnlyDictionary<int, Takim> takimlar)

@@ -1,68 +1,219 @@
+using DevExpress.LookAndFeel;
+using DevExpress.Utils;
+using DevExpress.Utils.Html;
+using DevExpress.Utils.Menu;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Views.Base;
+using DevExpress.XtraGrid.Views.Tile;
+using Lobi.Business;
 using Lobi.Business.Servisler;
 using Lobi.Entities;
 using Lobi.UI.Yardimcilar;
-using DevExpress.LookAndFeel;
-using DevExpress.Utils;
-using DevExpress.Utils.Menu;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.Repository;
-using DevExpress.XtraLayout;
-using DevExpress.XtraLayout.Utils;
 
 namespace Lobi.UI.Formlar;
 
-/// <summary>Takımların oyuna göre gruplanıp rozetleriyle listelendiği ekran.</summary>
+/// <summary>
+/// Takımlar, kart kart: üstte takım renginde dev kısaltma, altında ad, oyun, kadro sayısı ve Lobi endeksi. Kartlar
+/// DevExpress'in HTML/CSS şablonuyla çizilir. Sekmelerle oyuna göre, kutuyla ada göre süzülür.
+/// </summary>
 public class TakimlarFormu : ListeFormu
 {
-    private const int RozetBoyutu = 30;
-    private const string RozetAlani = "Rozet";
-    private const string OyuncuSayisiAlani = "OyuncuSayisi";
+    private const string BantAlani = "Bant";
+    private const string OyunAlani = "OyunAdi";
+    private const string KadroAlani = "Kadro";
+    private const string EndeksAlani = "Endeks";
+
+    // %100 ölçekteki kart ölçüleri
+    private const int EnAzKart = 230;
+    private const int KartYuksekligi = 190;
+    private const int BantYuksekligi = 92;
+    private const int KartAraligi = 16;
+    private const int KartKosesi = 12;
+    private const int Cerceve = 2;
+
     private readonly TakimServisi _servis = new();
+    private readonly TileView _kartlar;
+    private readonly SuzmeSeridi _serit = new("Takım ara");
     private readonly SimpleButton _btnDavet;
+    private readonly HtmlTemplate _seciliKart = new();
+    private readonly Dictionary<int, Image> _bantlar = new();
+    private List<Takim> _takimlar = new();
+    private IReadOnlyDictionary<int, int> _endeksler = new Dictionary<int, int>();
 
     public TakimlarFormu()
     {
         Text = "Takımlar";
-        Gorunum.RowHeight = 40;
+        ButonuAdlandir(BtnYeni, "Takım ekle");
         ButonEkle("Profil", Simgeler.Profil, ProfilAc);
-        _btnDavet = ButonEkle("Davet et", Simgeler.Cizgi("qr-code", MarkaRenkleri.Mor), DavetEt);
+        _btnDavet = ButonEkle("Davet et", "qr-code", DavetEt);
+        _serit.Degisti += () => Guvenli(Suz);
+        SeritEkle(_serit);
 
-        var resim = new RepositoryItemPictureEdit { SizeMode = PictureSizeMode.Squeeze, ShowMenu = false };
-        Izgara.RepositoryItems.Add(resim);
+        _kartlar = new TileView(Izgara);
+        Izgara.MainView = _kartlar;
+        KartlariKur();
+    }
 
-        var rozet = Gorunum.Columns.AddVisible(RozetAlani, " ");
-        rozet.UnboundDataType = typeof(Image);
-        rozet.ColumnEdit = resim;
-        rozet.Width = RozetCizici.Genislik(RozetBoyutu) + 14;
-        rozet.OptionsColumn.FixedWidth = true;
-        rozet.OptionsColumn.AllowSort = DefaultBoolean.False;
-        rozet.OptionsFilter.AllowFilter = false;
+    protected override int Konum
+    {
+        get => _kartlar.Position;
+        set => _kartlar.Position = value;
+    }
 
-        Gorunum.Columns.AddVisible(nameof(Takim.Ad), "Takım");
-        Gorunum.Columns.AddVisible(nameof(Takim.Kisaltma), "Kısaltma");
+    protected override bool KayitYok => _takimlar.Count == 0;
 
-        var oyun = Gorunum.Columns.AddVisible("Oyun.Ad", "Oyun");
-        oyun.GroupIndex = 0;
+    private protected override BosBilgi BosBilgisi() => new BosBilgi("shield", "Henüz takım yok",
+        "Takımı buradan ekle ya da turnuvayı \"Kayıtla topla\" ile kur, kaptanlar takımını telefondan oluştursun.", "Takım ekle", YeniKayit);
 
-        var oyuncuSayisi = Gorunum.Columns.AddVisible(OyuncuSayisiAlani, "Oyuncu sayısı");
-        oyuncuSayisi.UnboundDataType = typeof(int);
-        oyuncuSayisi.AppearanceCell.TextOptions.HAlignment = HorzAlignment.Center;
+    protected override void Yukle()
+    {
+        _takimlar = _servis.Listele();
+        _endeksler = _servis.Endeksler();
+        _bantlar.Clear(); // renk, kısaltma ya da logo değişmiş olabilir
+        _serit.Visible = _takimlar.Count > 0;
+        _serit.Goster(_takimlar.GroupBy(t => t.OyunId).Select(g => (g.First().Oyun, g.Count())).ToList());
+        Suz();
+    }
 
-        Gorunum.CustomUnboundColumnData += (_, e) =>
+    private void Suz() => Izgara.DataSource = _takimlar
+        .Where(t => _serit.OyunId is not int oyun || t.OyunId == oyun)
+        .Where(t => Arama.Uyar(_serit.Aranan, t.Ad, t.Kisaltma, t.Oyun.Ad))
+        .ToList();
+
+    private void KartlariKur()
+    {
+        _kartlar.OptionsBehavior.Editable = false;
+        _kartlar.OptionsTiles.Orientation = Orientation.Vertical;
+        _kartlar.OptionsTiles.HorizontalContentAlignment = HorzAlignment.Near;
+        _kartlar.OptionsTiles.VerticalContentAlignment = VertAlignment.Top;
+        _kartlar.OptionsTiles.IndentBetweenItems = LogicalToDeviceUnits(KartAraligi);
+        _kartlar.OptionsTiles.Padding = new Padding(LogicalToDeviceUnits(5), LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(4));
+        _kartlar.OptionsTiles.ItemPadding = Padding.Empty;
+        _kartlar.OptionsTiles.ItemBorderVisibility = TileItemBorderVisibility.Never;
+        _kartlar.OptionsTiles.AllowItemHover = true;
+        _kartlar.OptionsTiles.ScrollMode = TileControlScrollMode.ScrollBar;
+        _kartlar.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+
+        Alan(BantAlani, typeof(Image));
+        _kartlar.Columns.AddVisible(nameof(Takim.Ad));
+        Alan(OyunAlani, typeof(string));
+        Alan(KadroAlani, typeof(string));
+        Alan(EndeksAlani, typeof(string));
+        _kartlar.CustomUnboundColumnData += (_, e) =>
         {
             if (!e.IsGetData || e.Row is not Takim takim)
                 return;
-            if (e.Column.FieldName == RozetAlani)
-                e.Value = RozetCizici.TakimLogosu(takim, RozetBoyutu);
-            else if (e.Column.FieldName == OyuncuSayisiAlani)
-                e.Value = takim.Oyuncular.Count;
+            e.Value = e.Column.FieldName switch
+            {
+                BantAlani => Bant(takim),
+                OyunAlani => takim.Oyun.Ad,
+                KadroAlani => $"{takim.Oyuncular.Count} / {OyuncuServisi.KadroSiniri(takim.Oyun)} oyuncu",
+                EndeksAlani => _endeksler.TryGetValue(takim.Id, out int endeks) ? endeks.ToString() : "–",
+                _ => e.Value
+            };
         };
+        // Seçili kart aynı şablonun mor çerçevelisiyle çizilir.
+        _kartlar.CustomItemTemplate += (_, e) =>
+        {
+            if (e.RowHandle == _kartlar.FocusedRowHandle)
+                e.HtmlTemplate = _seciliKart;
+        };
+        _kartlar.FocusedRowChanged += (_, e) =>
+        {
+            _kartlar.RefreshRow(e.PrevFocusedRowHandle);
+            _kartlar.RefreshRow(e.FocusedRowHandle);
+        };
+        _kartlar.ItemDoubleClick += (_, _) => Guvenli(SatiraCiftTiklandi);
+        _kartlar.KeyDown += (_, e) => TusaBasildi(e);
+        _kartlar.CustomDrawEmptyForeground += (_, e) =>
+        {
+            e.Appearance.ForeColor = TasarimRenkleri.Secili.Metin2;
+            e.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
+            e.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+            e.Appearance.DrawString(e.Cache, "Bu aramaya uyan takım yok.", e.Bounds);
+        };
+        Izgara.Resize += (_, _) => KartlariBoyutla();
+        KartlariBoyutla();
     }
 
-    protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+    private void Alan(string ad, Type tur) => _kartlar.Columns.AddVisible(ad).UnboundDataType = tur;
 
-    /// <summary>Seçili takımın profilini açar.</summary>
+    private Image Bant(Takim takim)
+    {
+        if (!_bantlar.TryGetValue(takim.Id, out var bant))
+        {
+            bant = RozetCizici.KartBandi(takim, _kartlar.OptionsTiles.ItemSize.Width, LogicalToDeviceUnits(BantYuksekligi), LogicalToDeviceUnits(KartKosesi));
+            _bantlar[takim.Id] = bant;
+        }
+
+        return bant;
+    }
+
+    /// <summary>Kartlar satırı boşluksuz doldurur; pencere genişledikçe sütun sayısı artar.</summary>
+    private void KartlariBoyutla()
+    {
+        int O(int piksel) => LogicalToDeviceUnits(piksel);
+        int ara = O(KartAraligi), yer = Izgara.Width - O(5) - O(20); // sağda kaydırma çubuğu durur
+        int sutun = Math.Max(1, (yer + ara) / (O(EnAzKart) + ara));
+        var boyut = new Size(Math.Max(O(160), (yer - (sutun - 1) * ara) / sutun), O(KartYuksekligi));
+        if (_kartlar.OptionsTiles.ItemSize == boyut)
+            return;
+        _kartlar.OptionsTiles.ColumnCount = sutun;
+        _kartlar.OptionsTiles.ItemSize = boyut;
+        _bantlar.Clear(); // bant resmi kart genişliğindedir
+        SablonuKur();
+        _kartlar.RefreshData();
+    }
+
+    protected override void TemayiUygula()
+    {
+        base.TemayiUygula();
+        if (_kartlar is not null) // taban sınıf kurulurken de çağırır
+            SablonuKur();
+    }
+
+    private void SablonuKur()
+    {
+        var renk = TasarimRenkleri.Secili;
+        // DevExpress'in şablonunda çerçeve genişliğe eklenir; %100 yazılırsa sağ ve alt çerçeve kartın dışında kalır.
+        int genislik = (int)(_kartlar.OptionsTiles.ItemSize.Width * 96f / DeviceDpi) - 2 * Cerceve;
+        string Kod(Color c) => ColorTranslator.ToHtml(Color.FromArgb(c.R, c.G, c.B));
+        _kartlar.Appearance.EmptySpace.BackColor = renk.Zemin;
+        _kartlar.FocusBorderColor = Color.Transparent; // seçimi şablonun yuvarlak çerçevesi gösterir
+        _kartlar.TileHtmlTemplate.Template = $$"""
+            <div class="kart">
+              <img class="bant" src="${{{BantAlani}}}" />
+              <div class="govde">
+                <div class="ad">${{{nameof(Takim.Ad)}}}</div>
+                <div class="oyun">${{{OyunAlani}}}</div>
+                <div class="alt">
+                  <div class="kadro">${{{KadroAlani}}}</div>
+                  <div class="etiket">Endeks</div>
+                  <div class="endeks">${{{EndeksAlani}}}</div>
+                </div>
+              </div>
+            </div>
+            """;
+        _kartlar.TileHtmlTemplate.Styles = Stil(renk.Yuzey, renk.Cizgi);
+        _seciliKart.Set(_kartlar.TileHtmlTemplate.Template, Stil(renk.MorUstu, renk.MorUstu));
+
+        string Stil(Color cerceve, Color uzerinde) => $$"""
+            .kart { width: {{genislik}}px; height: {{KartYuksekligi - 2 * Cerceve}}px; display: flex; flex-direction: column; background-color: {{Kod(renk.Yuzey)}}; border: {{Cerceve}}px solid {{Kod(cerceve)}}; border-radius: {{KartKosesi}}px; }
+            .kart:hover { border-color: {{Kod(uzerinde)}}; }
+            .bant { width: 100%; height: {{BantYuksekligi}}px; }
+            .govde { padding: 9px 12px 10px 12px; display: flex; flex-direction: column; flex-grow: 1; }
+            .ad { font-size: 16px; font-weight: bold; color: {{Kod(renk.Metin)}}; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+            .oyun { font-size: 14px; color: {{Kod(renk.Metin2)}}; }
+            .alt { display: flex; flex-direction: row; margin-top: 7px; align-items: center; }
+            .kadro { font-size: 14px; color: {{Kod(renk.Metin)}}; flex-grow: 1; }
+            .etiket { font-size: 14px; color: {{Kod(renk.Metin2)}}; margin-right: 6px; }
+            .endeks { font-size: 14px; font-weight: bold; color: {{Kod(renk.Metin)}}; }
+            """;
+    }
+
+    /// <summary>Kart takımın kendisidir; çift tıklayınca düzenleme değil profil açılır.</summary>
+    protected override void SatiraCiftTiklandi() => ProfilAc();
+
     private void ProfilAc()
     {
         if (SeciliKayit<Takim>() is { } secili)
@@ -79,7 +230,7 @@ public class TakimlarFormu : ListeFormu
         if (turnuvalar.Count == 0)
         {
             throw new DogrulamaHatasi(
-                $"{secili.Oyun.Ad} için kaydı süren turnuva yok. Turnuvalar ekranından Yeni'ye basıp \"Kayıtla topla\"yı seçin, sonra takımı davet edin.");
+                $"{secili.Oyun.Ad} için kaydı süren turnuva yok. Turnuvalar ekranından Yeni turnuva'ya basıp \"Kayıtla topla\"yı seçin, sonra takımı davet edin.");
         }
 
         if (turnuvalar.Count == 1)

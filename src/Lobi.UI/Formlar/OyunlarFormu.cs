@@ -1,5 +1,6 @@
 using Lobi.Business.Servisler;
 using Lobi.Entities;
+using Lobi.UI.Yardimcilar;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 
@@ -13,6 +14,7 @@ public class OyunlarFormu : ListeFormu
     public OyunlarFormu()
     {
         Text = "Oyunlar";
+        ButonuAdlandir(BtnYeni, "Oyun ekle");
 
         Gorunum.Columns.AddVisible(nameof(Oyun.Ad), "Oyun");
         Gorunum.Columns.AddVisible(nameof(Oyun.Kisaltma), "Kısaltma");
@@ -34,6 +36,9 @@ public class OyunlarFormu : ListeFormu
     }
 
     protected override void Yukle() => Izgara.DataSource = _servis.Listele();
+
+    private protected override BosBilgi BosBilgisi() => new BosBilgi("gamepad-2", "Henüz oyun yok",
+        "E-spor ya da saha sporu: her takım ve turnuva bir oyuna bağlıdır, bu yüzden ilk iş oyunu eklemek.", "Oyun ekle", YeniKayit);
 
     protected override void YeniKayit()
     {

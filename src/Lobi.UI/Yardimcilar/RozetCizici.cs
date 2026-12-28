@@ -42,6 +42,28 @@ internal static class RozetCizici
             (g, alan) => PlakaCiz(g, alan, basHarfler, renkKodu));
 
     /// <summary>
+    /// Takım kartının üst bandı: takım renginde zemin, solda dev kısaltma, logo yüklendiyse sağda logo. Üst köşeler
+    /// kartınki gibi yuvarlaktır. Pencere boyuna göre değiştiği için önbelleğe girmez; saklamak çağırana aittir.
+    /// </summary>
+    public static Bitmap KartBandi(Takim takim, int genislik, int yukseklik, int kose)
+    {
+        var bmp = new Bitmap(genislik, yukseklik, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var renk = CizimKontrolu.Renk(takim.RozetRengi, TasarimRenkleri.Koyu.Yuzey2);
+        using (var yol = CizimKontrolu.Yuvarlak(new RectangleF(0, 0, genislik, yukseklik + 2 * kose), kose))
+        using (var zemin = new SolidBrush(renk))
+            g.FillPath(zemin, yol);
+
+        float pay = yukseklik * 0.15f, logoEni = takim.Logo is { Length: > 0 } ? yukseklik * 0.9f : 0;
+        SkorYazisi.Ciz(g, takim.Kisaltma, new RectangleF(pay, 0, genislik - 2 * pay - logoEni, yukseklik), yukseklik * 0.8f,
+            TakimRengi.UstundekiYazi(renk), StringAlignment.Near);
+        if (takim.Logo is { Length: > 0 } logo)
+            LogoCiz(g, logo, new RectangleF(genislik - pay - logoEni * 0.8f, yukseklik * 0.14f, logoEni * 0.8f, yukseklik * 0.72f));
+        return bmp;
+    }
+
+    /// <summary>
     /// Takımı doğrudan çizer (logo ya da plaka). Resimden farklı olarak ölçeklenen çizimlerde (eleme ağacı, PDF) keskin kalır.
     /// </summary>
     public static void TakimCiz(Graphics g, Takim takim, RectangleF alan)

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Lobi.Entities;
 
 namespace Lobi.Business.YapayZeka;
@@ -18,8 +19,6 @@ public sealed class YapayZekaAyarlari
         "gemini-3.8-flash",
         "gemini-3.5-flash-lite"
     };
-
-    private static readonly JsonSerializerOptions JsonAyari = new() { WriteIndented = true };
 
     public string? ApiAnahtari { get; set; }
 
@@ -80,14 +79,17 @@ public sealed class YapayZekaAyarlari
         return new YapayZekaAyarlari();
     }
 
+    /// <summary>Anahtarı ve modeli yazar; dosyadaki öteki ayarlar (tema) korunur. Bozuk dosyanın yerine yenisi yazılır.</summary>
     public void Kaydet(string? dosyaYolu = null)
     {
         string yol = dosyaYolu ?? VarsayilanDosyaYolu;
-        Directory.CreateDirectory(Path.GetDirectoryName(yol)!);
-
         ApiAnahtari = string.IsNullOrWhiteSpace(ApiAnahtari) ? null : ApiAnahtari.Trim();
         Model = string.IsNullOrWhiteSpace(Model) ? VarsayilanModel : Model.Trim();
-        File.WriteAllText(yol, JsonSerializer.Serialize(this, JsonAyari));
+
+        var icerik = AyarDosyasi.Oku(yol) ?? new JsonObject();
+        icerik[nameof(ApiAnahtari)] = ApiAnahtari;
+        icerik[nameof(Model)] = Model;
+        AyarDosyasi.Yaz(yol, icerik);
     }
 
     /// <summary>Ayarlara göre yapay zekâ servisini oluşturur; anahtar yoksa kullanıcıyı uyarır.</summary>

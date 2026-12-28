@@ -15,7 +15,7 @@ public abstract class ProfilFormu : XtraForm, IYenilenebilir, IKendiBasligi
     protected const int AvatarBoyutu = 84;
     private const int Kenar = 18;
     private const int Aralik = 14;
-    private const int KartYuksekligi = 118;
+    private const int KartYuksekligi = 98; // ekran ölçeğiyle büyür
     private const int EnAzGenislik = 1000;
 
     private readonly List<SimpleButton> _butonlar = new();
@@ -132,8 +132,9 @@ public abstract class ProfilFormu : XtraForm, IYenilenebilir, IKendiBasligi
             }
 
             y = Math.Max(Avatar.Bottom, baslikAlti) + 18;
-            Sirala(_kartlar.Select(k => ((Control)k, 1f)).ToArray(), x0, y, w, KartYuksekligi);
-            y += KartYuksekligi + Aralik;
+            int kartYuksekligi = LogicalToDeviceUnits(KartYuksekligi);
+            Sirala(_kartlar.Select(k => ((Control)k, 1f)).ToArray(), x0, y, w, kartYuksekligi);
+            y += kartYuksekligi + Aralik;
 
             for (int i = 0; i < _satirlar.Count; i++)
             {

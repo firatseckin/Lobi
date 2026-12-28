@@ -10,7 +10,7 @@ using Lobi.UI.Yardimcilar;
 
 namespace Lobi.UI.Formlar;
 
-/// <summary>Ayarlar ekranı: tema, yapay zekâ anahtarı ve veritabanı özeti. Tema seçimi uygulama kapanana kadar geçerlidir.</summary>
+/// <summary>Ayarlar ekranı: tema, yapay zekâ anahtarı ve veritabanı özeti. Tema seçimi sonraki açılışta da hatırlanır.</summary>
 public class AyarlarFormu : XtraForm, IYenilenebilir
 {
     private readonly SimpleButton _btnKoyu;
@@ -27,8 +27,8 @@ public class AyarlarFormu : XtraForm, IYenilenebilir
         AutoScroll = true;
 
         const int x = 5; // kabuğun yazdığı ekran adıyla aynı hizada
-        _btnKoyu = Dugme("Koyu", () => Tema.Uygula(koyu: true));
-        _btnAcik = Dugme("Açık", () => Tema.Uygula(koyu: false));
+        _btnKoyu = Dugme("Koyu", () => Tema.Sec(koyu: true));
+        _btnAcik = Dugme("Açık", () => Tema.Sec(koyu: false));
         foreach (var kutu in new[] { _cmbGorunum, _cmbPalet })
         {
             kutu.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
@@ -108,10 +108,8 @@ public class AyarlarFormu : XtraForm, IYenilenebilir
     private void TemaSecildi()
     {
         string gorunum = (string)_cmbGorunum.EditValue;
-        if (gorunum == UserLookAndFeel.Default.ActiveSkinName && _cmbPalet.EditValue is string palet)
-            UserLookAndFeel.Default.SetSkinStyle(gorunum, palet);
-        else
-            UserLookAndFeel.Default.SetSkinStyle(gorunum);
+        // Palet listesi seçili görünümündür; görünüm değişince yenisinin varsayılan paleti gelir.
+        Tema.Sec(gorunum, gorunum == UserLookAndFeel.Default.ActiveSkinName ? _cmbPalet.EditValue as string : null);
     }
 
     private void YapayZekaAyarlariniAc()

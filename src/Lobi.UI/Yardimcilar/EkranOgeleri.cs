@@ -40,6 +40,8 @@ internal static class EkranOgeleri
         var dugme = new SimpleButton { Text = yazi };
         dugme.ImageOptions.SvgImageSize = new Size(18, 18);
         dugme.ImageOptions.SvgImageColorizationMode = SvgImageColorizationMode.None; // beyaz simge, paletin "beyazına" çevrilmesin
+        dugme.ImageOptions.ImageToTextAlignment = ImageAlignToText.LeftCenter; // simge kenarda değil yazının yanında
+        dugme.ImageOptions.ImageToTextIndent = 6;
         dugme.Click += (_, _) => Islem.Guvenli(sahip, islem);
         return dugme;
     }
@@ -56,6 +58,9 @@ internal static class EkranOgeleri
             ? null
             : Simgeler.Cizgi(simge, ana ? renk.MorUzeri : dugme.Enabled ? renk.Metin : renk.Metin2);
     }
+
+    /// <summary>Tasarımdaki 14 piksellik gövde yazısı; DevExpress'in varsayılanı 11 pikseldir.</summary>
+    public static Font GovdeYazisi() => new(WindowsFormsSettings.DefaultFont.FontFamily, 10.2f);
 
     public static int Genislik(SimpleButton dugme) =>
         Math.Max(dugme.LogicalToDeviceUnits(96), dugme.CalcBestSize().Width + dugme.LogicalToDeviceUnits(16));
