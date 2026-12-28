@@ -4,50 +4,68 @@ title Use-Case Diyagramı – Lobi
 left to right direction
 skinparam packageStyle rectangle
 
-actor "Turnuva yöneticisi\n(kullanıcı)" as K
-actor "Google Gemini\n(yapay zekâ servisi)" as G <<sistem>>
+actor "Organizatör\n(masaüstü)" as K
+actor "Google Gemini" as G <<sistem>>
+actor "Kaptan\n(telefon)" as KP
+actor "Oyuncu\n(telefon)" as O
+actor "Hakem\n(telefon)" as H
+actor "Takipçi\n(telefon)" as T
 
-rectangle "Lobi – E-Spor Turnuva Yönetim Sistemi" {
+rectangle "Lobi – Turnuva Yönetim Sistemi" {
   usecase "Oyun / takım / oyuncu\nkaydı yönet (CRUD)" as UC1
   usecase "Turnuva oluştur" as UC2
+  usecase "Kayıt aç, başvuru\nonayla / reddet" as UC13
   usecase "Fikstür oluştur" as UC2a
   usecase "Maç sonucu gir / sil" as UC3
-  usecase "MVP seç" as UC3a
-  usecase "Puan durumunu ve\nsonraki eleme turunu güncelle" as UC3b
-  usecase "Puan tablosu ve\neleme ağacını görüntüle" as UC4
-  usecase "Ana sayfa panelini görüntüle" as UC5
-  usecase "Takım / oyuncu profilini\ngörüntüle" as UC6
-  usecase "Biyografi yaz" as UC6a
-  usecase "İki takımı karşılaştır\n(Lobi endeksi)" as UC7
-  usecase "AI maç özeti yazdır\n(AI Spiker)" as UC8
-  usecase "AI maç tahmini yaptır" as UC9
-  usecase "AI ile oyuncu tanıtımı yazdır" as UC10
-  usecase "Turnuva / kadro raporu\nal (PDF, yazdır)" as UC11
-  usecase "AI ayarlarını yap\n(API anahtarı, model)" as UC12
+  usecase "Puan durumunu ve\nsonraki turu güncelle" as UC3b
+  usecase "Maçı canlı başlat ve bitir" as UC14
+  usecase "Takip sayfasını telefonlara aç,\nQR paylaş" as UC15
+  usecase "Puan tablosu, eleme ağacı ve\nkrallıkları görüntüle" as UC4
+  usecase "Profil görüntüle,\ntakım karşılaştır" as UC6
+  usecase "Rapor al\n(PDF, yazdır)" as UC11
+  usecase "Sahne modunu aç" as UC16
+  usecase "AI ile metin yazdır\n(özet, tahmin, tanıtım, duyuru)" as UC8
+  usecase "Takım başvurusu yap ya da\ndaveti kabul et" as UC20
+  usecase "Takımın davet\nbağlantısını paylaş" as UC21
+  usecase "Kadroya katıl\n(nick, rol)" as UC22
+  usecase "Canlı skor gir\n(harita / gol, geri al)" as UC23
+  usecase "Canlı skoru, fikstürü ve\nsıralamaları izle" as UC24
+  usecase "Kazanan ve MVP oyu ver" as UC25
+  usecase "Emoji ile tepki ver" as UC26
 }
 
 K --> UC1
 K --> UC2
+K --> UC13
 K --> UC3
+K --> UC14
+K --> UC23
+K --> UC15
 K --> UC4
-K --> UC5
 K --> UC6
-K --> UC7
-K --> UC8
-K --> UC9
 K --> UC11
-K --> UC12
+K --> UC16
+K --> UC8
+UC8 ---> G
 
 UC2 ..> UC2a : <<include>>
+UC13 ..> UC2a : <<include>>
 UC3 ..> UC3b : <<include>>
-UC3 <.. UC3a : <<extend>>
-UC6 <.. UC6a : <<extend>>
-UC6a <.. UC10 : <<extend>>
-UC7 <.. UC9 : <<include>>
+UC14 ..> UC3b : <<include>>
 
-UC8 --> G
-UC9 --> G
-UC10 --> G
-UC3b -[hidden]-> G
-UC2a -[hidden]-> G
+UC15 -[hidden]-> UC24
+UC4 -[hidden]-> UC25
+UC6 -[hidden]-> UC26
+UC1 -[hidden]-> UC20
+UC1 -[hidden]-> UC21
+UC2 -[hidden]-> UC22
+UC14 -[hidden]-> UC23
+
+UC20 <-- KP
+UC21 <-- KP
+UC22 <-- O
+UC23 <-- H
+UC24 <-- T
+UC25 <-- T
+UC26 <-- T
 @enduml

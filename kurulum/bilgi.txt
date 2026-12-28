@@ -5,13 +5,14 @@ YMH219 Nesne Tabanlı Programlama dönem projesi
 Geliştiren: Fırat SEÇKİN (250541042)
 Proje yürütücüleri: Dr. Öğr. Üyesi V. Cem BAYDOĞAN, Arş. Gör. Beyzanur DURMUŞ
 
-Lobi; oyun, takım ve oyuncu kayıtlarını tutan, lig ve eleme usulü turnuvalar düzenleyen, fikstürü kendisi oluşturan, puan tablosunu ve eleme ağacını hesaplayan bir masaüstü uygulamasıdır. Yapay zekâ (Google Gemini) ile maç özeti, maç öncesi tahmin ve oyuncu tanıtımı yazabilir; turnuva raporlarını PDF olarak verir.
+Lobi, e-spor ve halı saha turnuvalarını yönetmek için bir masaüstü uygulamasıdır. Oyun, takım ve oyuncu kayıtlarını tutar, lig ve eleme fikstürünü kendisi oluşturur, puan tablosunu ve eleme ağacını hesaplar. İstenirse telefonlara açılır: takipçiler karekodla canlı skoru izleyip oy verir, takımlar bağlantıyla başvurur, hakem skoru telefonundan girer. Yapay zekâ (Google Gemini) ile maç özeti, maç öncesi tahmin, oyuncu tanıtımı ve duyuru metni yazabilir; turnuva raporlarını PDF olarak verir.
 
 Kurulum hakkında:
 - Uygulama yalnızca bu Windows kullanıcısı için kurulur, yönetici izni gerekmez.
 - .NET çalışma ortamı kurulumun içindedir; ayrıca bir şey kurmanız gerekmez.
 - İlk açılışta boş bir veritabanı oluşturulur ve nasıl başlayacağınız sorulur: boş başlayabilir ya da e-spor ve halı saha örneklerinden birini yükleyebilirsiniz. Örnekler sonradan Ayarlar'dan kaldırılabilir.
 - Yapay zekâ özelliklerini kullanmak için uygulamada menünün altındaki Ayarlar'dan kendi Gemini API anahtarınızı girin.
+- İnternet yalnızca yapay zekâ özellikleri ve "İnternete aç" için gerekir. "İnternete aç" ilk kullanımda Cloudflare'in cloudflared aracını indirir.
 
 Takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir; hiçbir kurumla bağlantısı yoktur.
 

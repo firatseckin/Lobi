@@ -4,57 +4,154 @@
 
 **Turnuvan tek ekranda.**
 
-Nesne Tabanlı Programlama dersi dönem projesi. E-spor turnuvalarının lig ve eleme formatında oluşturulup yönetildiği, maç sonuçlarının girildiği ve yapay zekâ ile maç özetleri üretilen bir masaüstü uygulaması.
+YMH219 Nesne Tabanlı Programlama dersi dönem projesi. Lobi, yerel ve amatör turnuva düzenleyenler için bir masaüstü uygulamasıdır. Organizatör turnuvayı masaüstünden yönetir; takipçiler, kaptanlar, oyuncular ve hakem isterlerse telefonlarından bir bağlantıyla katılır. E-spor ve halı saha turnuvalarını destekler.
 
 **Öğrenci:** Fırat Seçkin — 250541042
 
+![Ana sayfa](belgeler/ekranlar/ana_sayfa.png)
+
+**İçindekiler:** [Özellikler](#özellikler) · [Ekran görüntüleri](#ekran-görüntüleri) · [Kullanım akışı](#kullanım-akışı) · [Yönerge maddeleri](#yönerge-maddeleri-nerede-karşılanıyor) · [Mimari ve OOP](#mimari) · [Kurulum](#kurulum) · [Veritabanı](#veritabanı) · [Telefonlara açma](#telefonlara-açma) · [Güvenlik](#güvenlik) · [Testler](#testler) · [Kapsam dışı](#bilinçli-olarak-kapsam-dışı) · [Diyagramlar](#diyagramlar) · [Yapay zekâ kullanımı](#yapay-zekâ-araçlarının-kullanımı)
+
 ## Özellikler
 
-- Oyun, takım ve oyuncu yönetimi (ekle / listele / güncelle / sil)
-- Lig ve eleme (4 / 8 / 16 takım) formatında turnuva oluşturma
-- Otomatik fikstür üretimi
-- Maç sonucu girişi, otomatik puan tablosu ve eleme turu ilerletme
-- **AI Spiker:** girilen maç sonucundan yapay zekâ ile Türkçe maç özeti
-- AI ile maç öncesi tahmin ve iki takım karşılaştırması (Lobi endeksi, Elo yöntemiyle kazanma olasılığı)
-- Takım ve oyuncu profilleri: istatistikler, son maçlar formu, turnuva sonuçları, kariyer (transfer) geçmişi, maçın oyuncusu (MVP) ve AI ile yazılabilen biyografi
-- Eleme turnuvaları için görsel eleme ağacı
-- Ana sayfada özet kartları ve grafikler
-- Turnuva raporu ve takım kadroları raporunu PDF olarak kaydetme ya da yazdırma
+**Turnuva yönetimi**
+- Oyun, takım ve oyuncu kayıtları (ekle / listele / güncelle / sil)
+- Lig (3–20 takım, istenirse çift devre) ve eleme (4 / 8 / 16 takım) formatı, otomatik fikstür
+- Sonuç girişi, puan tablosu, eleme ağacı, sonraki turun ve şampiyonun kendiliğinden belirlenmesi
+- Takım ve oyuncu profilleri, kariyer (transfer) geçmişi, maçın oyuncusu (MVP)
+- PDF turnuva raporu, takım kadroları raporu ve grafikler
+
+**Branşlar ve canlı maç**
+- E-spor: BO1 / BO3 / BO5 seri, harita harita skor, isteğe bağlı kill / death / asist
+- Saha sporu: gol, asist ve dakika
+- Canlı panel: maçı başlat, olay ekle, son olayı geri al, bitir
+- Krallıklar: gol, asist, kill, K/D, MVP ve harita kazanma oranı
+
+**Telefondan katılım**
+- QR kodla açılan takip sayfası: canlı skor, fikstür, puan tablosu ya da eleme ağacı, krallıklar
+- "Kim kazanır?" ve "maçın MVP'si" oylaması, emoji tepkileri
+- Bağlantıyla takım başvurusu, takım daveti ve oyuncuların kadroya kendisinin katılması
+- Maça özel hakem bağlantısı: skor hakemin telefonundan girilir
+- Sahne modu: projeksiyon için tam ekran eleme ağacı, canlı skor ve krallıklar (F11)
+
+**Yapay zekâ (Google Gemini)**
+- Maç özeti (AI Spiker), maç öncesi skor tahmini, oyuncu tanıtımı ve duyuru metni
+
+## Ekran görüntüleri
+
+Görüntüler uygulamanın örnek verileriyle alınmıştır. Takım ve oyuncu isimleri kurgudur. Telefon sayfaları bilgisayardaki tarayıcıda, telefon boyutunda çekilmiştir.
+
+| | |
+|---|---|
+| ![Karşılama ekranı](belgeler/ekranlar/karsilama.png)<br>Karşılama ekranı (boş veritabanında) | ![Canlı panel](belgeler/ekranlar/canli_panel.png)<br>Canlı panel |
+| ![Eleme ağacı](belgeler/ekranlar/eleme_agaci.png)<br>Fikstür ve eleme ağacı | ![Başvurular](belgeler/ekranlar/basvurular.png)<br>Takım başvuruları |
+| ![Krallıklar](belgeler/ekranlar/kralliklar.png)<br>Krallıklar | ![Maç önü](belgeler/ekranlar/mac_onu.png)<br>Maç önü ve karşılaştırma |
+| ![Takım profili](belgeler/ekranlar/takim_profili.png)<br>Takım profili | ![Sahne modu](belgeler/ekranlar/sahne_modu.png)<br>Sahne modu |
+
+<table>
+<tr>
+<td align="center"><img src="belgeler/ekranlar/telefon_ana.png" width="170"><br>Takip sayfası</td>
+<td align="center"><img src="belgeler/ekranlar/telefon_canli_mac.png" width="170"><br>Canlı maç</td>
+<td align="center"><img src="belgeler/ekranlar/telefon_oylama.png" width="170"><br>Kim kazanır?</td>
+<td align="center"><img src="belgeler/ekranlar/telefon_kayit.png" width="170"><br>Takım kaydı</td>
+<td align="center"><img src="belgeler/ekranlar/telefon_hakem.png" width="170"><br>Hakem</td>
+</tr>
+</table>
+
+PDF turnuva raporunun ilk sayfası (alttaki kırmızı yazıyı DevExpress deneme sürümü ekler):
+
+<p align="center"><img src="belgeler/ekranlar/pdf_rapor.png" width="480" alt="PDF turnuva raporu"></p>
+
+## Kullanım akışı
+
+| Adım | Kim | Nerede | Ne yapar |
+|---|---|---|---|
+| 1 | Organizatör | Masaüstü | İlk açılışta boş başlar ya da bir örnek paket yükler; oyun, takım ve oyuncuları ekler |
+| 2 | Organizatör | Masaüstü | Turnuva oluşturur: takımları kendisi seçer ya da "Kayıtla topla" ile başvuruya açar |
+| 3 | Kaptan | Telefon | Kayıt bağlantısından takımını yazar ya da kendisine gelen daveti kabul eder, davet bağlantısını oyuncularına gönderir |
+| 4 | Oyuncu | Telefon | Davet bağlantısından nick ve rolünü yazıp kadroya katılır |
+| 5 | Organizatör | Masaüstü | Başvuruları onaylar ya da reddeder, kayıtları kapatıp fikstürü oluşturur |
+| 6 | Takipçi | Telefon | Takip QR'ını okutur, maçtan önce "Kim kazanır?" oyu verir |
+| 7 | Organizatör ya da hakem | Masaüstü ya da telefon | Maçı canlı başlatır, harita ya da golleri girer |
+| 8 | Takipçi | Telefon | Skoru canlı izler, emoji ile tepki verir |
+| 9 | Organizatör | Masaüstü | Maçı bitirir, MVP'yi seçer; puan tablosu ya da sonraki tur güncellenir |
+| 10 | Organizatör | Masaüstü | AI ile maç özeti ya da duyuru yazdırır, turnuva raporunu PDF olarak kaydeder |
+
+Telefon kısmı isteğe bağlıdır. 3, 4, 6 ve 8. adımlar olmadan da bütün turnuva masaüstünden yönetilebilir.
+
+## Yönerge maddeleri nerede karşılanıyor
+
+| Madde | Karşılığı |
+|---|---|
+| DevExpress kullanımı | WinForms 26.1.7: `FluentDesignForm`, `AccordionControl`, `GridControl`, `TileView`, `LayoutControl`, `ChartControl`, `XtraReport`, `DocumentViewer`, `AlertControl` |
+| Veritabanı | SQLite + Entity Framework Core, 14 ilişkili tablo, migration ile şema yönetimi |
+| İlişkili tablolar | Oyun → Takım → Oyuncu, Turnuva ↔ Takım (çoka çok), Turnuva → Maç → Olay / İstatistik / Oy; bkz. [ER diyagramı](belgeler/diyagramlar/08_er.png) |
+| CRUD | Oyunlar, Takımlar, Oyuncular ve Turnuvalar ekranları; ortak akış `CrudServisi<T>` |
+| Doğrulama | Kurallar varlık sınıflarında ve servislerde; hata ilgili alanın yanında gösterilir |
+| Yapay zekâ entegrasyonu | `GeminiServisi`, `HttpClient` ile Gemini REST API'sine istek atar; dört yerde kullanılır |
+| OOP ilkeleri | Aşağıdaki [OOP tablosu](#oop-ilkeleri) |
+| Katmanlı mimari | Entities, DataAccess, Business, Web, UI projeleri |
+| Hata yönetimi | `DogrulamaHatasi` ve `YapayZekaHatasi` özel istisnaları, `try / catch`, beklenmeyen hatalar için günlük |
+| .pdf çıktısı | Raporlar ekranı: turnuva raporu ve takım kadroları |
+| Kurulum dosyası (.exe) | Inno Setup ile tek dosya; [adımlar ekran görüntüleriyle](#kurulum) |
+| UML, ER ve GANT | [Diyagramlar](#diyagramlar): sınıf, use-case, aktivite, sequence, etkileşim, ER, GANT |
+| GitHub, düzenli commit, README | Bu repo |
+| Gizli bilgilerin repoda olmaması | API anahtarı yalnızca kullanıcının bilgisayarında tutulur; bkz. [Güvenlik](#güvenlik) |
+| Yapay zekâ kullanım beyanı | [Yapay Zekâ Araçlarının Kullanımı](#yapay-zekâ-araçlarının-kullanımı) |
 
 ## Kullanılan Teknolojiler
 
 | Alan | Teknoloji |
 |---|---|
-| Dil / Ortam | C#, .NET 10, Visual Studio 2026 |
-| Arayüz | Windows Forms + DevExpress |
-| Veritabanı | SQLite + Entity Framework Core |
-| Yapay zekâ | Google Gemini API (HttpClient) |
-| Sürüm kontrolü | Git & GitHub |
+| Dil / ortam | C#, .NET 10, Visual Studio 2026 |
+| Masaüstü arayüzü | Windows Forms + DevExpress 26.1.7 |
+| Veritabanı | SQLite + Entity Framework Core 10 |
+| Telefon tarafı | Uygulamanın içinde ASP.NET Core sunucusu; HTML, CSS ve JavaScript (çatı kullanılmadı) |
+| QR kod | QRCoder |
+| İnternete açma | Cloudflare geçici tüneli (`cloudflared`) |
+| Yapay zekâ | Google Gemini API (`HttpClient`) |
+| Test | xUnit |
+| Kurulum | Inno Setup 6 |
+| Sürüm kontrolü | Git ve GitHub |
 
 ## Mimari
 
-Proje katmanlı mimari ile geliştirilmektedir:
-
 ```
 src/
-├── Lobi.Entities     → Varlık sınıfları (Oyun, Takım, Oyuncu, Turnuva, Maç…)
-├── Lobi.DataAccess   → EF Core DbContext ve generic repository
-├── Lobi.Business     → İş kuralları, fikstür üretimi, AI servisi
-└── Lobi.UI           → DevExpress arayüzü (Windows Forms)
+├── Lobi.Entities     → Varlıklar, branş ve turnuva kuralları
+├── Lobi.DataAccess   → EF Core DbContext, tablo ayarları, migration'lar, generic repository, örnek veri
+├── Lobi.Business     → Servisler: iş kuralları, istatistik, canlı maç, kayıt, yapay zekâ
+├── Lobi.Web          → Gömülü web sunucusu, telefon sayfası, tünel yönetimi
+└── Lobi.UI           → DevExpress arayüzü (Lobi.exe)
+tests/
+└── Lobi.Testler      → xUnit testleri
 ```
 
-Bağımlılık yönü: `UI → Business → DataAccess → Entities`
+Bağımlılık yönü: `UI → Web → Business → DataAccess → Entities` (UI, Business'ı doğrudan da kullanır). Masaüstü ve telefon aynı servisleri çağırır; bir kural iki yerde yazılmaz.
+
+### OOP ilkeleri
+
+| İlke | Projedeki örnek |
+|---|---|
+| Kapsülleme | `Mac.Skor1`, `Skor2` ve `Durum` dışarıdan yazılamaz; yalnızca `SonucGir`, `CanliBaslat` gibi metotlarla kurallı değişir. `Takim.Ad`, `Oyuncu.Nick` gibi property'ler değeri doğrulayarak alır |
+| Kalıtım | `Oyun`, `Takim`, `Oyuncu`, `Turnuva` ve `Mac` sınıfları `BaseEntity`'den; liste, düzenleme ve profil ekranları `ListeFormu`, `DuzenlemeFormu` ve `ProfilFormu`'ndan türer |
+| Soyutlama | `Turnuva`, `Brans` ve `CrudServisi<T>` soyut sınıflardır |
+| Çok biçimlilik | `LigTurnuvasi` ve `ElemeTurnuvasi` fikstürü ve sonuç kuralını farklı uygular. `EsporBransi` ve `SahaSporuBransi` skor birimini, istatistikleri ve MVP önerisini belirler |
+| Arayüz (interface) | `IYapayZekaServisi`, `IRepository<T>`, `IYenilenebilir`, `IOylariGosteren`, `IYarimIs` |
+| Generic | `CrudServisi<T>`, `Repository<T>`, `AnaForm.EkranAc<TForm>()` |
+| Hata yakalama | Kural ihlalinde `DogrulamaHatasi`, yapay zekâ sorununda `YapayZekaHatasi` fırlatılır; arayüz yakalayıp Türkçe mesaj gösterir |
+| Tasarım kalıpları | Şablon metot (`CrudServisi<T>`), strateji (`Brans`), repository, olayla haberleşme (`DegisiklikYayini`) |
 
 ## Kurulum
 
 ### Kurulum dosyasıyla (önerilen)
 
-1. Proje teslimiyle verilen `Lobi_Kurulum_1.0.0.exe` dosyasını (yaklaşık 99 MB) alın ya da aşağıdaki betikle kendiniz üretin.
-2. Dosyayı çalıştırın. Kurulum yönetici izni istemez; uygulama yalnızca o Windows kullanıcısı için `%LOCALAPPDATA%\Programs\Lobi` klasörüne kurulur.
-3. Sihirbazı **Sonraki** ile ilerletin. İsterseniz kurulum klasörünü değiştirebilir, masaüstü simgesini kapatabilirsiniz. **Kur**'a basın.
-4. Son sayfada "Lobi uygulamasını çalıştır" işaretliyken **Bitti**'ye basın. İlk açılışta boş `lobi.db` oluşturulur ve karşılama ekranı boş mu yoksa bir örnekle mi başlayacağınızı sorar.
+1. Proje teslimiyle verilen `Lobi_Kurulum_1.0.0.exe` dosyasını (yaklaşık 107 MB) alın ya da aşağıdaki betikle kendiniz üretin.
+2. Dosyayı çalıştırın. Yönetici izni istemez; uygulama yalnızca o Windows kullanıcısı için `%LOCALAPPDATA%\Programs\Lobi` klasörüne kurulur.
+3. Sihirbazı **Sonraki** ile ilerletin. İsterseniz klasörü değiştirebilir, masaüstü simgesini kapatabilirsiniz. **Kur**'a basın.
+4. Son sayfada "Lobi uygulamasını çalıştır" işaretliyken **Bitti**'ye basın. İlk açılışta boş `lobi.db` oluşturulur ve karşılama ekranı gelir.
 
-Gereksinim: Windows 10 veya 11 (64 bit). .NET çalışma ortamı uygulamayla birlikte paketlendiği için ayrıca bir şey kurmak gerekmez. Kaldırmak için **Ayarlar → Uygulamalar → Lobi** yeterlidir; kaldırma veritabanını da siler.
+Gereksinim: Windows 10 veya 11 (64 bit). .NET ve telefon sayfasının ihtiyaç duyduğu ASP.NET Core kurulumun içindedir; ayrıca bir şey kurmak gerekmez.
 
 <table>
 <tr>
@@ -65,109 +162,161 @@ Gereksinim: Windows 10 veya 11 (64 bit). .NET çalışma ortamı uygulamayla bir
 </tr>
 <tr>
 <td align="center"><img src="belgeler/kurulum/05_kurulmaya_hazir.png" width="200"><br>5. Kurulmaya hazır</td>
-<td align="center"><img src="belgeler/kurulum/06_kuruluyor.png" width="200"><br>6. Kuruluyor</td>
-<td align="center"><img src="belgeler/kurulum/07_tamamlandi.png" width="200"><br>7. Tamamlandı</td>
+<td align="center"><img src="belgeler/kurulum/06_kuruluyor.png" width="200"><br>6. Kuruluyor *</td>
+<td align="center"><img src="belgeler/kurulum/07_tamamlandi.png" width="200"><br>7. Tamamlandı *</td>
 <td align="center"><img src="belgeler/kurulum/08_uygulama_acildi.png" width="200"><br>8. İlk açılış</td>
 </tr>
 </table>
 
-### Kurulum dosyasını yeniden üretmek
+\* 6. ve 7. görüntüler kurulumun önceki derlemesindendir; pencerede uygulamanın eski alt başlığı ("E-Spor Turnuva Yönetim Sistemi") yazar. Adımlar aynıdır.
 
-`kurulum` klasöründeki betik uygulamayı yayınlar (`dotnet publish`, self-contained, win-x64) ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile kurulum dosyasını derler:
+**Güncelleme:** Eski sürümün üstüne kurulabilir. Uygulama eski veritabanını açarken önce yanına `lobi-yedek-<tarih>.db` adıyla yedek alır, sonra şemayı yükseltir.
+
+**Kaldırma:** Ayarlar → Uygulamalar → Lobi. Veritabanı ve yedekleri de silinir. `%APPDATA%\Lobi` (ayarlar, API anahtarı, hata günlüğü) ve `%LOCALAPPDATA%\Lobi` (indirilmişse `cloudflared`) klasörleri kalır; istenirse elle silinir.
+
+### Kurulum dosyasını yeniden üretmek
 
 ```
 powershell -ExecutionPolicy Bypass -File kurulum\derle.ps1
 ```
 
-Çıktı `kurulum\cikti\Lobi_Kurulum_1.0.0.exe` olur. Kurulum betiği `kurulum\Lobi.iss`, sihirbaz görselleri `kurulum\gorseller` klasöründedir. Yayın ve çıktı klasörleri repoya eklenmez; kurulum dosyası DevExpress deneme sürümü kütüphanelerini içerdiği için herkese açık olarak paylaşılmaz.
+Betik uygulamayı yayınlar (`dotnet publish`, self-contained, win-x64) ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile `kurulum\cikti\Lobi_Kurulum_1.0.0.exe` dosyasını derler. Yayın ve çıktı klasörleri repoya eklenmez. Kurulum dosyası DevExpress deneme sürümü kütüphanelerini içerdiği için herkese açık paylaşılmaz.
 
 ### Kaynak koddan çalıştırma
 
 1. Visual Studio 2026 ve .NET 10 SDK kurulu olmalıdır.
 2. DevExpress WinForms bileşenleri kurulu olmalıdır (30 günlük deneme: https://www.devexpress.com/products/try/).
-3. Repoyu klonlayın:
-   ```
-   git clone https://github.com/firatseckin/Lobi.git
-   ```
-4. `Lobi.slnx` dosyasını Visual Studio ile açın, `Lobi.UI` projesini başlangıç projesi yapıp çalıştırın. Derlenen uygulamanın adı `Lobi.exe`'dir.
+3. Repoyu klonlayın: `git clone https://github.com/firatseckin/Lobi.git`
+4. `Lobi.slnx` dosyasını açın, `Lobi.UI` projesini başlangıç projesi yapıp çalıştırın. Derlenen uygulamanın adı `Lobi.exe`'dir.
+
+DevExpress deneme sürümüyle derlendiği için ilk açılışta bir DevExpress bilgi penceresi çıkabilir; kapatınca uygulama açılır.
 
 ## Veritabanı
 
-- SQLite veritabanı (`lobi.db`) ilk çalıştırmada uygulama klasöründe otomatik oluşturulur; ayrı bir kurulum gerekmez. Boş veritabanında karşılama ekranı gelir: boş başlanır ya da e-spor (3 oyun, 24 takım, 120 oyuncu) veya halı saha (8 takım, 56 oyuncu) örneği yüklenir. Örnekler Ayarlar'dan kaldırılabilir; **Demo hazırla** iki örneği başlangıç durumuna döndürür.
-- Şema EF Core migration'larıyla yönetilir (`src/Lobi.DataAccess/Migrations`). Yeni migration eklemek için:
+- `lobi.db` ilk çalıştırmada uygulama klasöründe kendiliğinden oluşur; ayrı bir veritabanı sunucusu gerekmez.
+- Tablolar: Oyunlar, Takimlar, Oyuncular, TransferKayitlari, Turnuvalar (lig ve eleme tek tabloda), TurnuvaTakimlari, Maclar, MacOlaylari, OyuncuMacIstatistikleri, TaraftarOylari, TepkiSayaclari, Basvurular, BasvuruOyunculari, ErisimAnahtarlari.
+- Bekleyen migration'lar uygulama açılırken uygulanır. Yeni migration eklemek için:
   ```
   dotnet tool restore
   dotnet tool run dotnet-ef migrations add <Ad> --project src/Lobi.DataAccess --startup-project src/Lobi.DataAccess --output-dir Migrations
   ```
-- Tablolar: Oyunlar, Takimlar, Oyuncular, Turnuvalar (Lig ve Eleme tek tabloda), TurnuvaTakimlari (çoka-çok), Maclar, TransferKayitlari (oyuncuların takım değişiklikleri).
-- Uygulama açılırken bekleyen migration'lar kendiliğinden uygulanır; eski bir `lobi.db` veri kaybı olmadan yeni şemaya geçer.
+- Masaüstü ve telefonlar aynı anda yazabilir: SQLite WAL kipindedir ve yazmalar uygulamanın içinde sıraya girer.
 
-> Örnek verideki takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir, hiçbir kurumla bağlantısı yoktur. Birkaç oyuncuya eklenen örnek kariyer geçmişleri ve biyografiler de uygulamaya özgü kurgudur.
+**Örnek paketler:** Boş veritabanında karşılama ekranı üç seçenek sunar.
 
-## AI Spiker kurulumu (Gemini API)
+| Seçenek | İçerik |
+|---|---|
+| Boş başla | Kayıt yok |
+| E-Spor Ligi örneği | 3 oyun, 24 takım, 120 oyuncu; bitmiş bir kupa, süren bir lig, kaydı açık bir eleme |
+| Halı Saha Ligi örneği | 1 oyun, 8 takım, 56 oyuncu; bitmiş bir kupa, süren bir lig |
 
-1. https://aistudio.google.com/apikey adresinden ücretsiz bir Gemini API anahtarı alın.
-2. Uygulamada **Ayarlar → Gemini ayarları** penceresine (ya da **AI Spiker → Ayarlar**) anahtarı yapıştırın ve bir model seçin (varsayılan `gemini-3.6-flash`; kota hatası alırsanız `gemini-3.5-flash-lite` deneyin).
-3. Anahtar yalnızca o bilgisayarda `%APPDATA%\Lobi\ayarlar.json` dosyasında saklanır. Proje klasöründe olmadığı için repoya hiçbir zaman girmez.
+Ayarlar'daki **Demo hazırla** iki örneği de başlangıç durumuna döndürür, **Örnek verileri kaldır** örnekleri siler. Kullanıcının kendi eklediği kayıtlara dokunulmaz.
 
-İstek `HttpClient` ile Gemini REST API'sine (`generateContent`) atılır; anahtar adres satırında değil `x-goog-api-key` başlığında gider. Yapay zekâ servisi `IYapayZekaServisi` arayüzünün arkasındadır, bu sayede başka bir sağlayıcı ya da testlerde sahte bir servis kullanılabilir.
+> Örnek verideki takım ve oyuncu isimleri uydurmadır; bir kısmı gerçek takımlara şaka yollu gönderme yapar. Hiçbir kurumla bağlantıları yoktur, gerçek logo kullanılmaz.
 
 ## Ekranlar
 
-- **Açılış ve ana sayfa:** Uygulama Lobi logolu bir açılış ekranıyla başlar, ardından ana sayfa gelir: devam eden turnuva, oynanan maç, takım ve oyuncu sayılarını gösteren kartlar; oyunlara göre takımlar, en çok kazanan takımlar ve turnuva ilerlemesi grafikleri (DevExpress ChartControl); yaklaşan maçlar, son sonuçlar ve son şampiyonlar listeleri. Kartlara tıklayınca ilgili ekran, listedeki bir maça çift tıklayınca o turnuvanın fikstürü açılır. Başka bir ekranda veri değişince ana sayfa kendini günceller.
+- **Ana sayfa:** Canlı maç, yoksa sıradaki ya da son maç büyük bir skor duvarında durur. Altında yaklaşan ve biten maçlar, yanında takip QR'ı, son şampiyon ve turnuvaların ilerlemesi vardır.
+- **Oyunlar, Takımlar, Oyuncular:** Takımlar kart, ötekiler tablo olarak listelenir. Takım ve oyuncu aramasında büyük/küçük harf ve Türkçe karakter farkı gözetilmez. Takıma ya da oyuncuya çift tıklayınca profili açılır.
+- **Turnuvalar ve fikstür:** Ligde herkes herkesle oynar (çember yöntemi). Elemede güçlüler ancak ileri turlarda karşılaşır (1-8, 4-5, 2-7, 3-6); eşleşmeler istenirse kurayla belirlenir. Eleme turnuvalarında ağaç ayrı sekmededir.
+- **Sonuç girişi:** Skor, e-sporda haritalar ve K/D/A, isteğe bağlı MVP. Lobi istatistiklere göre MVP önerir. Elemede beraberlik kabul edilmez; bir tur bitince sonraki tur oluşur. Sonraki turu oynanmış bir maçın kazananı değiştirilemez.
+- **Canlı panel:** Harita ya da gol girilir, son olay geri alınabilir. Telefondan girilen skor da buraya düşer. Seri bitmeden maç bitirilmek istenirse uygulama sorar.
+- **Puan Tablosu:** Galibiyet 3, beraberlik 1 puan. Sıralama puan, averaj, atılan skor.
+- **Krallıklar:** Oyuna ve turnuvaya göre süzülür; tablolar branşa göre değişir.
+- **Profiller:** Takımda form, kadro, turnuva sonuçları ve transferler; oyuncuda kariyer dönemleri, istatistikler, MVP sayısı ve kupalar.
+- **Maç önü / Karşılaştır:** İki takım yan yana. **Lobi endeksi** Elo yöntemiyle hesaplanır: her takım 1000 puanla başlar, bir maçta en çok 32 puan el değiştirir, kazanma olasılığı P = 1 / (1 + 10^((Rb − Ra) / 400)). Yanındaki oran yalnızca bu olasılığın gösterimidir, bahis yoktur. Maçtan sonra endeksin, AI'ın ve taraftarın kazananı bilip bilmediği görünür.
+- **Başvurular, Paylaşım, Duyuru:** Takım başvurularını onaylama, telefonlara açma ve QR, duyuru metni yazma.
+- **Raporlar:** A4 önizleme, PDF olarak kaydetme, yazdırma ve grafikler. Turnuva raporunda katılımcılar, puan tablosu ya da eleme ağacı, fikstür ve istenirse AI özetleri yer alır.
+- **Sahne modu:** F11 ile açılır, Esc ile kapanır. Telefonlara açıksa takip QR'ı da görünür.
+- **Ayarlar:** Koyu / açık tema, Gemini ayarları, örnek veriler.
 
-- **Ana pencere:** DevExpress Fluent kabuk (`FluentDesignForm`, `AccordionControl`): solda gruplu menü, sağda tek içerik alanı. Açılan ekranlar kaldığı yerden sürer, başlıktaki Geri düğmesi önceki ekrana döner. Renkler WXI görünümü üstüne kurulan "Lobi Koyu" ve "Lobi Açık" paletlerinden gelir; tema Ayarlar'dan değiştirilir.
-- **Oyunlar, Takımlar, Oyuncular:** Menüden açılır. DevExpress tablosunda arama paneli, oyun ve takıma göre gruplama, çift tıklayarak düzenleme ve Delete tuşuyla silme var.
-- **Takım rozetleri:** Logosu yüklenmemiş takımlar için kısaltma ve rozet renginden otomatik dikdörtgen plaka çizilir; yazı rengi zemine göre WCAG kontrastıyla seçilir. Skor ve kod yazısı uygulamaya gömülü Archivo'dur (SIL OFL), menü simgeleri Lucide'dir (ISC). İsteyen takım düzenleme penceresinden kendi logosunu yükleyebilir.
-- **Turnuvalar:** Yeni turnuva penceresinde oyun, format (lig, rövanşlı lig ya da 4/8/16 takımlı eleme), başlangıç tarihi, ödül havuzu ve katılacak takımlar seçilir. Takımların sırası tohum sırasıdır; istenirse eşleşmeler kurayla belirlenir. Kaydedince fikstür otomatik üretilir: ligde herkes herkesle (çember yöntemi), elemede güçlüler ancak ileri turlarda karşılaşacak şekilde (1-8, 4-5, 2-7, 3-6). Her tur bir gün, maçlar 18:00'de.
-- **Fikstür:** Turnuvaya çift tıklayınca açılır. Maçlar hafta ya da tur adına göre gruplanır (3. Hafta, Çeyrek Final, Final…), yanda tohum sırasıyla katılımcılar görünür. Başlangıç tarihi değiştirilirse oynanmamış maçlar da kayar. "PDF rapor" düğmesi turnuvanın raporunu açar.
-- **Eleme ağacı:** Eleme turnuvalarında fikstürün ikinci sekmesi. Turlar sütun sütun çizilir; kazanan vurgulanır, henüz oluşmamış maçlarda "Kazanan bekleniyor" yazar, final oynanınca şampiyon kutusu altın çerçeveyle dolar. Bir maç kutusuna çift tıklayınca sonuç girilir. Ağaç temaya uyar ve yüksek çözünürlüklü ekranlarda ölçeklenir.
-- **Sonuç girişi:** Fikstürde ya da Maçlar ekranında maça çift tıklanınca skor girilir. Ligde puan durumu anında güncellenir (galibiyet 3, beraberlik 1 puan; sıralama puan, averaj, alınan harita). Elemede beraberlik kabul edilmez; bir turun tüm maçları bitince kazananlardan sonraki tur kendiliğinden oluşur, final oynanınca turnuva tamamlanır ve şampiyon gösterilir. Sonraki turu oynanmış bir maçın kazananı değiştirilemez.
-- **Maçlar:** Tüm turnuvaların maçları tek listede, turnuvaya göre gruplu.
-- **Puan Tablosu:** Lig turnuvası seçilip güncel tablo görülür; başka bir ekranda sonuç girilince kendini yeniler.
-- **AI Spiker:** Oynanmış bir maç seçilip "Özet üret"e basılınca Google Gemini o maç için Türkçe, spiker ağzından kısa bir özet yazar. İsteme takımlar, kadrolar, skor, tur ve turnuvadaki anlamı (puan durumu, sonraki tur ya da şampiyonluk) eklenir; model verilmeyen istatistik uydurmaması için yönlendirilir. Özet maça kaydedilir, elle düzeltilebilir; skor değişirse eski özet silinir. Fikstürdeki "AI Spiker" düğmesi seçili maçı doğrudan bu ekranda açar.
-- **Takım profili:** Takımlar listesindeki "Profil" düğmesiyle ya da fikstürdeki katılımcılara / puan tablosundaki takıma çift tıklayarak açılır. Rozet ve son beş maçın formu, maç / galibiyet oranı / kupa / sıradaki maç kartları, kadro (oyuncuların MVP sayılarıyla), turnuvalardaki sonuçlar (Şampiyon, Finalist, "Yarı Finalde elendi", "3. sırada"), gelen ve giden transferler ve tüm maçlar. Satırlara çift tıklayınca oyuncu profili ya da fikstür açılır.
-- **Oyuncu profili ("kim kimdir"):** Oyuncular listesindeki "Profil" düğmesiyle ya da takım profilindeki kadrodan açılır. Kariyer dönemleri (hangi takımda ne zamandan ne zamana, ne kadar süre), oynadığı maçlar, galibiyet oranı, MVP sayısı, kazandığı kupalar ve son maçları. Kariyer, oyuncunun takımı her değiştiğinde otomatik düşen transfer kayıtlarından çıkarılır; maçlar da oyuncunun o tarihlerde hangi takımda olduğuna göre sayılır. Biyografi elle yazılabilir ya da "AI ile tanıtım yaz" düğmesiyle Gemini'ye yalnızca uygulamadaki bilgilerden (takım, kariyer, maç sayıları, MVP, kupalar) kısa bir tanıtım önerisi yazdırılır; öneri okunup düzeltildikten sonra kaydedilir.
-- **MVP:** Sonuç penceresinde iki takımın kadrosundan maçın oyuncusu seçilebilir (isteğe bağlı). MVP'ler oyuncu ve takım profillerinde görünür; sonuç silinirse MVP de silinir.
-- **Maç önü / Karşılaştır:** Fikstürdeki "AI Tahmin" düğmesiyle seçili maç için, menüdeki "AI Tahmin" ya da "Karşılaştır" ile sıradaki maç için açılır; üstten başka bir maç ya da aynı oyundan iki takım seçilebilir. İki takım yan yana: rozet, Lobi endeksi ve sırası, son maçlar formu, kazanma olasılığı çubuğu, ölçüt ölçüt karşılaştırma (endeks, galibiyet oranı, maç, galibiyet, skor averajı, kupa, ligdeki puan ve sıra, aralarındaki galibiyetler) ve aralarındaki maçlar. Oynanmış bir maç açıldığında ekran maç öncesi durumu gösterir; maçın kendisi hesaba katılmaz.
-- **Lobi endeksi:** Elo yöntemiyle hesaplanan takım gücü. Her takım 1000 puanla başlar, oyundaki tüm oynanmış maçlar tarih sırasıyla işlenir; kazanan, beklenen sonuçla gerçek sonuç arasındaki fark kadar (en çok 32 puan) kaybedenden puan alır. Güçlü takımı yenmek zayıf takımı yenmekten daha çok puan kazandırır. İki takımın puan farkından kazanma olasılığı çıkar: P = 1 / (1 + 10^((Rb − Ra) / 400)).
-- **AI tahmini:** Oynanmamış bir maç için "AI ile tahmin et"e basılınca Gemini'ye karşılaştırma verileri (endeks ve olasılık, form, istatistikler, kadrolar, aralarındaki maçlar, lig maçıysa puan durumu, turnuvadaki skor biçimi) gönderilir. Model belirli bir biçimde (kazanan, skor, gerekçe) yanıt verir; yanıt ayrıştırılır ve tahmin, sonuç gibi turnuvanın kuralına göre doğrulanarak (eleme maçında beraberlik olamaz) maça kaydedilir. Maç oynandıktan sonra ekranda tahminin tutup tutmadığı ("Kazananı bildi", "Skoru da tam bildi", "Bilemedi") ve AI'ın genel isabet oranı görünür.
-- **Raporlar:** Solda rapor türü (turnuva raporu ya da takım kadroları) ve turnuva seçilir, sağda A4 önizleme anında yenilenir. Turnuva raporunda bilgiler, şampiyon, katılımcılar ve kadroları, lig için puan tablosu ya da eleme için eleme ağacı, tur tur fikstür ve istenirse AI Spiker özetleri (Gemini ile üretildiği belirtilerek) yer alır. Bir turun maçları iki sayfaya bölünmez. "PDF olarak kaydet" ve "Yazdır" düğmeleri vardır. Raporlar DevExpress XtraReports ile kodda oluşturulur.
-- **Doğrulama:** Kurallara aykırı bir giriş yapıldığında hata mesajı ilgili alanın yanında gösterilir. Örneğin aynı oyunda aynı takım adı, kadronun dolu olması (asıl oyuncu sayısı + 2 yedek) ya da turnuvadaki bir takımı silmeye çalışmak.
+## Telefonlara açma
+
+Sunucu varsayılan olarak yalnızca bu bilgisayarı dinler. **Paylaşım** ekranında iki seçenek vardır:
+
+| Seçenek | Nasıl çalışır | Gereken |
+|---|---|---|
+| **İnternete aç** | Cloudflare'in hesapsız geçici tüneli açılır, telefonlar her ağdan girer. `cloudflared.exe` ilk kullanımda Cloudflare'in GitHub sayfasından indirilir | İnternet |
+| **Yerel ağdan aç** | Aynı Wi-Fi'deki telefonlar bilgisayarın adresine girer. Windows güvenlik duvarı izin isteyebilir | Ortak ağ |
+
+- Tünelin adresi her açılışta değişir; QR'ın yeniden okutulması gerekir.
+- Bazı ağlar tüneli engelleyebilir. Bağlantı kurulamaz ya da koparsa uygulama uyarı gösterir.
+- Sayfa iki saniyede bir değişiklik olup olmadığını sorar; skor telefona birkaç saniye içinde düşer.
+- Lobi kapanınca telefon sayfası da kapanır.
+
+**İnternet gerektirenler:** Gemini özellikleri, "İnternete aç" ve WhatsApp'ta paylaşma. Geri kalan her şey internetsiz çalışır.
+
+## Yapay zekâ kurulumu (Gemini API)
+
+1. https://aistudio.google.com/apikey adresinden bir Gemini API anahtarı alın.
+2. **Ayarlar → Gemini ayarları** penceresine anahtarı yapıştırın ve model seçin (varsayılan `gemini-3.6-flash`; kota hatasında `gemini-3.5-flash-lite` denenebilir).
+
+| Kullanım | Gemini'ye giden | Sonuç |
+|---|---|---|
+| AI Spiker | Takımlar, kadrolar, skor, maç akışı, turnuvadaki anlamı | Maç özeti |
+| AI Tahmin | Endeks, form, istatistikler, aralarındaki maçlar | Skor tahmini ve gerekçe (yalnızca başlamamış maçta) |
+| Oyuncu tanıtımı | Kariyer, maç sayısı, MVP, kupalar | Kısa biyografi önerisi |
+| Duyuru | Turnuva, takımlar, tarihler, sonuçlar | En fazla 600 karakterlik duyuru |
+
+Metinler kaydedilmeden ya da paylaşılmadan önce düzeltilebilir. Yapay zekâ servisi `IYapayZekaServisi` arayüzünün arkasındadır; testlerde sahte bir servis kullanılır. Yapay zekâ hatalı ya da abartılı yazabilir.
+
+## Güvenlik
+
+- **API anahtarı** yalnızca o bilgisayarda, `%APPDATA%\Lobi\ayarlar.json` dosyasında düz metin olarak durur. Repoya girmez, telefon sayfasına gönderilmez. İstekte adres satırında değil `x-goog-api-key` başlığında gider. Gemini çağrıları yalnızca masaüstünden yapılır.
+- **Bağlantı anahtarları** 16 rastgele bayttır. Her anahtar tek bir işe yarar: takip, bir turnuvaya kayıt, bir takımın daveti ya da bir maçın hakemliği. Takip ve hakem bağlantısı yenilenebilir; eskisi o anda geçersiz olur.
+- **Hakem** yalnızca kendi maçına skor girer, maçı bitiremez.
+- **Telefondan gelen veri** masaüstüyle aynı kurallardan geçer. Takım adı ve nick sayfada metin olarak basılır, HTML olarak çalışmaz.
+- **Hız sınırı:** Cihaz başına saniyede 5 yazma, dakikada 3 takım başvurusu; aynı adresten saniyede en çok 100 yazma.
+- **Kişisel veri** istenmez: telefon numarası, e-posta ve hesap yoktur. Oy tekrarını önlemek için tarayıcıda rastgele bir cihaz kimliği tutulur. Tarayıcı verisini silen biri yeniden oy verebilir; oylama eğlence amaçlıdır.
+
+## Testler
+
+`tests/Lobi.Testler` projesinde 412 otomatik test vardır:
+
+```
+dotnet test tests/Lobi.Testler
+```
+
+Kapsam: fikstür ve sonuç kuralları, branşlar, canlı maç, istatistik ve krallıklar, kayıt ve davet akışı, oylama, web uçları ve yetkiler, eşzamanlı yazma, eski veritabanının yükseltilmesi, örnek paketler.
+
+Testler geçici bir veritabanı kullanır; gerçek Gemini servisine, gerçek Cloudflare tüneline ve gerçek telefona bağlanmaz. Windows Forms ekranları da otomatik testlerin dışındadır.
+
+## Bilinçli olarak kapsam dışı
+
+- Kullanıcı hesabı ve şifre: herkesin kapısı bir bağlantıdır.
+- Sohbet ve yorum: denetim gerektirir.
+- Para, jeton ve bahis.
+- Gerçek liglerden veri çekme.
+- E-posta, SMS ve telefona anlık bildirim: paylaşım bağlantı, WhatsApp ya da QR iledir.
+- E-sporda raunt raunt canlı skor: harita düzeyinde kalır.
+- Sürekli açık bir sunucu: telefon sayfası yalnızca Lobi açıkken çalışır.
+- Windows dışındaki masaüstü sistemleri.
 
 ## Diyagramlar
 
-Rapordaki diyagramlar `belgeler/diyagramlar` klasöründedir; kaynakları (PlantUML ve Python) `belgeler/diyagramlar/kaynak` altındadır.
+Kaynakları (PlantUML ve Python) `belgeler/diyagramlar/kaynak` altındadır. Tasarım dokümanı: [belgeler/tasarim](belgeler/tasarim/2026-12-27-lobi-sosyal-tasarim.md).
 
 | Diyagram | Dosya |
 |---|---|
-| Sınıf diyagramı – varlıklar | [01_sinif_varliklar.png](belgeler/diyagramlar/01_sinif_varliklar.png) |
-| Sınıf diyagramı – katmanlar ve servisler | [02_sinif_katmanlar.png](belgeler/diyagramlar/02_sinif_katmanlar.png) |
-| Use-case diyagramı | [03_usecase.png](belgeler/diyagramlar/03_usecase.png) |
-| Aktivite diyagramı – turnuva oluşturma ve sonuç girme | [04_aktivite.png](belgeler/diyagramlar/04_aktivite.png) |
-| Sequence diyagramı – maç sonucu girme | [05_sequence_sonuc.png](belgeler/diyagramlar/05_sequence_sonuc.png) |
-| Sequence diyagramı – AI ile maç tahmini | [06_sequence_tahmin.png](belgeler/diyagramlar/06_sequence_tahmin.png) |
-| Etkileşim (iletişim) diyagramı – oyuncunun takımını değiştirme | [07_etkilesim.png](belgeler/diyagramlar/07_etkilesim.png) |
-| ER diyagramı | [08_er.png](belgeler/diyagramlar/08_er.png) |
-| GANT iş akış diyagramı | [09_gant.png](belgeler/diyagramlar/09_gant.png) |
+| Sınıf 1 – temel varlıklar | [01_sinif_varliklar.png](belgeler/diyagramlar/01_sinif_varliklar.png) |
+| Sınıf 2 – katmanlar, servisler ve yapay zekâ | [02_sinif_katmanlar.png](belgeler/diyagramlar/02_sinif_katmanlar.png) |
+| Sınıf 3 – branş stratejisi, maç olayları ve sosyal varlıklar | [10_sinif_brans_sosyal.png](belgeler/diyagramlar/10_sinif_brans_sosyal.png) |
+| Sınıf 4 – web katmanı | [11_sinif_web.png](belgeler/diyagramlar/11_sinif_web.png) |
+| Use-case | [03_usecase.png](belgeler/diyagramlar/03_usecase.png) |
+| Aktivite 1 – turnuva oluşturma ve sonuç girme | [04_aktivite.png](belgeler/diyagramlar/04_aktivite.png) |
+| Aktivite 2 – bağlantıyla kayıt | [13_aktivite_kayit.png](belgeler/diyagramlar/13_aktivite_kayit.png) |
+| Sequence 1 – maç sonucu girme | [05_sequence_sonuc.png](belgeler/diyagramlar/05_sequence_sonuc.png) |
+| Sequence 2 – AI ile maç tahmini | [06_sequence_tahmin.png](belgeler/diyagramlar/06_sequence_tahmin.png) |
+| Sequence 3 – hakemden canlı skor, takipçinin yenilenmesi | [12_sequence_canli_skor.png](belgeler/diyagramlar/12_sequence_canli_skor.png) |
+| Etkileşim (iletişim) – oyuncunun takımını değiştirme | [07_etkilesim.png](belgeler/diyagramlar/07_etkilesim.png) |
+| ER | [08_er.png](belgeler/diyagramlar/08_er.png) |
+| GANT iş akışı | [09_gant.png](belgeler/diyagramlar/09_gant.png) |
 
-## Yol Haritası
+## Lisanslar
 
-- [x] Proje iskeleti ve katmanlı yapı
-- [x] Varlık sınıfları ve veritabanı
-- [x] Oyun / Takım / Oyuncu ekranları
-- [x] Turnuva oluşturma ve fikstür
-- [x] Maç sonuçları ve puan tablosu
-- [x] AI Spiker
-- [x] Ana sayfa paneli ve grafikler
-- [x] Eleme ağacı görseli
-- [x] PDF rapor
-- [x] Takım ve oyuncu profilleri (kariyer geçmişi, MVP, biyografi)
-- [x] AI ile maç öncesi tahmin
-- [x] İki takım karşılaştırması
-- [x] Kurulum dosyası (setup.exe)
-- [x] UML, ER ve GANT diyagramları
+Yazı tipi Archivo (SIL OFL) ve simgeler Lucide (ISC) uygulamaya gömülüdür; lisans metinleri dosyaların yanındadır. DevExpress bileşenleri deneme sürümüyle kullanılmıştır.
 
 ## Yapay Zekâ Araçlarının Kullanımı
 
-Bu projenin geliştirilmesinde kod yardımı için yapay zekâ araçlarından (Claude) yararlanılmıştır. Ayrıntılar proje raporunda belirtilmiştir.
+- **Geliştirme:** Bu projede Claude (Anthropic) kullanılmıştır. Claude benim yönlendirmemle kod, testler, ekran tasarımları, diyagramlar ve bu README'yi yazdı. Konuyu, kapsamı ve özellikleri ben belirledim, tasarım seçeneklerine ben karar verdim. Ayrıntılar proje raporundadır.
+- **Uygulamanın içinde:** Maç özeti, tahmin, oyuncu tanıtımı ve duyuru metinlerini Google Gemini üretir.

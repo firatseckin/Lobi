@@ -1,3 +1,4 @@
+import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -21,13 +22,19 @@ isler = [
     ("Eleme ağacı görseli ve PDF raporlar", d(21), d(22), GOR),
     ("Takım / oyuncu profilleri, MVP, transfer geçmişi", d(23), d(24), GEL),
     ("AI maç tahmini, Lobi endeksi, karşılaştırma", d(24), d(25), AI),
-    ("Kurulum dosyası (setup.exe), UML / ER / GANT", d(27), d(27), TES),
-    ("Proje raporunun yazılması", d(28), d(29), TES),
-    ("Raporun GitHub'a yüklenmesi", d(29), d(29), TES),
-    ("Sunum hazırlığı ve prova", d(30), d(30), TES),
+    ("Kurulum dosyası, UML / ER / GANT (ilk sürüm)", d(27), d(27), TES),
+    ("Lobi 2.0 tasarımı ve planı", d(27), d(27), AN),
+    ("Branşlar, canlı maç, sosyal veri modeli, testler", d(27), d(27), GEL),
+    ("Kayıt, oylama, istatistik; AI duyuru", d(27), d(27), GEL),
+    ("Lobi.Web: gömülü sunucu, API, tünel, QR", d(27), d(28), GEL),
+    ("Telefon sayfası, Fluent kabuk ve yeni ekranlar", d(28), d(28), GOR),
+    ("Örnek paketler, sahne modu, genel düzeltmeler", d(28), d(28), GEL),
+    ("Belgeler, diyagramlar ve kurulum güncellemesi", d(28), d(28), TES),
+    ("Proje raporu ve GitHub'a yüklenmesi", d(29), d(30), TES),
+    ("Telefonlarla prova ve sunum hazırlığı", d(29), d(30), TES),
 ]
-bugun = d(27)
-fig, ax = plt.subplots(figsize=(14, 7.6), dpi=170)
+bugun = d(28)
+fig, ax = plt.subplots(figsize=(14, 9.6), dpi=170)
 for i, (ad, bas, bit, tur) in enumerate(isler):
     y = len(isler) - i
     bitti = bit < bugun
@@ -40,7 +47,7 @@ y0 = 0
 ax.scatter([mdates.date2num(d(31)) + 0.5], [y0], marker="D", s=140, color="#E63946", zorder=5)
 ax.text(-0.01, y0, "Sunum (YM Lab 2)", transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=10.5, color="#E63946", fontweight="bold")
 ax.axvline(mdates.date2num(bugun) + 0.5, color="#E63946", linestyle="--", linewidth=1.2)
-ax.text(mdates.date2num(bugun) + 0.55, len(isler) + 0.75, "bugün (27 Ara)", color="#E63946", fontsize=9.5)
+ax.text(mdates.date2num(bugun) + 0.55, len(isler) + 0.75, "bugün (28 Ara)", color="#E63946", fontsize=9.5)
 
 ax.set_yticks([])
 ax.set_ylim(-0.8, len(isler) + 1.1)
@@ -58,6 +65,6 @@ for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
 ax.set_title("GANT İş Akış Diyagramı – Lobi (YMH219 dönem projesi)", fontsize=14, color="#2B2A40", pad=14, loc="left")
 lejant = [Patch(color=renk[k], label=k) for k in renk] + [Patch(facecolor="white", edgecolor="#888", hatch="///", label="planlanan")]
-ax.legend(handles=lejant, loc="lower left", ncol=6, frameon=False, fontsize=9.5, bbox_to_anchor=(0, -0.16))
+ax.legend(handles=lejant, loc="lower left", ncol=6, frameon=False, fontsize=9.5, bbox_to_anchor=(0, -0.13))
 plt.tight_layout()
-plt.savefig("cikti/09_gant.png", bbox_inches="tight", facecolor="white")
+plt.savefig(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "09_gant.png"), bbox_inches="tight", facecolor="white")

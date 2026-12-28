@@ -3,29 +3,29 @@
 title Sequence Diyagramı 1 – Maç sonucu girme
 autonumber
 
-actor Kullanıcı as K
+actor Organizatör as K
 participant "FiksturFormu" as F
 participant "SonucFormu" as S
 participant "MacServisi" as MS
 participant "LobiContext" as DB
-participant "Mac" as M
 participant "Turnuva\n(Lig / Eleme)" as T
-participant "VeriOlaylari" as V
+participant "Mac" as M
+participant "DegisiklikYayini" as D
 
 K -> F : Maç seç, "Sonuç gir"
 F -> MS : Getir(macId)
-MS -> DB : Maç + takımlar + kadrolar
-DB --> MS : Mac
+MS -> DB : maç, takımlar ve kadrolar
 MS --> F : Mac
 F -> S : ShowDialog()
-K -> S : Skor ve MVP gir, Kaydet
-S -> MS : SonucGir(macId, s1, s2, mvpId)
-MS -> DB : Turnuvayı maçlarıyla yükle
+K -> S : Skor, haritalar, istatistikler\nve MVP gir, Kaydet
+S -> MS : SonucKaydet(macId, SonucGirisi)
+note right of MS : Bütün yazma tek işlemde\n(Yazma.Yap, transaction)
+MS -> DB : turnuvayı maçlarıyla yükle
 MS -> T : SonucuDogrula(s1, s2)
 alt Eleme maçında beraberlik
   T --> MS : DogrulamaHatasi
-  MS --> S : hata
-  S --> K : Alanın yanında uyarı
+  MS --> S : hata, hiçbir şey yazılmaz
+  S --> K : uyarı mesajı
 else Geçerli skor
   MS -> M : SonucGir(s1, s2)
   MS -> M : MvpBelirle(oyuncu)
@@ -33,12 +33,17 @@ else Geçerli skor
     MS -> T : SonrakiTuruOlustur(buTur)
     T --> MS : yeni maçlar
   end
-  MS -> MS : Şampiyonu kontrol et,\nturnuva durumunu güncelle
-  MS -> DB : SaveChanges()
-  MS --> S : SonucOzeti(yeniTur, şampiyon)
+  MS -> MS : şampiyonu ve turnuva\ndurumunu güncelle
+  opt E-spor
+    MS -> M : HaritalariYaz(haritalar)
+    MS -> DB : oyuncu istatistiklerini (K/D/A) yaz
+  end
+  MS -> DB : SaveChanges() ve onay (commit)
+  MS -> D : Bildir(Sonuc, macId)
+  note right of D : Sürüm artar; telefonlar\nbir sonraki yoklamada yenilenir
+  MS --> S : SonucOzeti(yeniTurAdi, sampiyon)
   S --> F : DialogResult.OK
-  F -> V : Bildir()
-  V -> F : VerileriYenile() (tüm açık ekranlar)
-  F --> K : Güncel fikstür ve özet mesajı
+  F -> F : VerileriYenile() ve\nVeriOlaylari.Bildir()
+  F --> K : güncel fikstür
 end
 @enduml

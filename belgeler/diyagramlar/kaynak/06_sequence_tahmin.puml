@@ -3,7 +3,7 @@
 title Sequence Diyagramı 2 – AI ile maç öncesi tahmin
 autonumber
 
-actor Kullanıcı as K
+actor Organizatör as K
 participant "MacOnuFormu" as F
 participant "AiTahminServisi" as A
 participant "KarsilastirmaServisi" as KS
@@ -15,18 +15,19 @@ participant "Mac" as M
 
 K -> F : "AI ile tahmin et"
 F -> A : TahminYapAsync(macId)
+note right of F : Yalnızca başlamamış maçta
 A -> KS : MacIcin(macId)
 KS -> KS : İki takımın profili, form,\naralarındaki maçlar, puan durumu
 KS -> E : Hesapla(oynanan maçlar)
 E --> KS : endeksler
-KS -> E : KazanmaOlasiligi(e1, e2)
+KS -> E : Sans(e1, e2)
 KS --> A : Karsilastirma
 A -> A : IstemOlustur(karşılaştırma)
 A -> G : MetinUretAsync(sistemTalimatı, istem)
 G -> API : HTTP POST generateContent
 API --> G : "KAZANAN / SKOR / GEREKÇE"
 G --> A : yanıt metni
-A -> A : Ayristir(yanıt)
+A -> A : Ayristir(yanıt, kısaltma1, kısaltma2)
 alt Biçim bozuk ya da elemede beraberlik
   A --> F : YapayZekaHatasi
   F --> K : "Lütfen tekrar deneyin"

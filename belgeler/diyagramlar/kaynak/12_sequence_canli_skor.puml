@@ -1,0 +1,53 @@
+@startuml
+!include ortak.iuml
+title Sequence Diyagramı 3 – Hakemin telefonundan canlı skor, takipçinin sayfasının yenilenmesi
+autonumber
+
+actor Hakem as H
+participant "Telefon sayfası\n(hakem)" as HS
+participant "HakemUclari\n(Lobi.Web)" as HU
+participant "CanliMacServisi" as CS
+participant "Mac" as M
+participant "LobiContext" as DB
+participant "DegisiklikYayini" as D
+participant "AnaForm\n(masaüstü)" as A
+participant "TakipUclari\n(Lobi.Web)" as TU
+participant "Telefon sayfası\n(takipçi)" as TS
+actor Takipçi as T
+
+H -> HS : Gol: takım, atan, asist, dakika
+HS -> HU : POST /api/hakem/gol?k=anahtar
+HU -> HU : hız sınırı ve anahtar denetimi\n(anahtar yalnızca kendi maçını açar)
+alt Anahtar geçersiz ya da yenilenmiş
+  HU --> HS : 403 "Bağlantı geçersiz"
+else Anahtar geçerli
+  HU -> CS : GolEkle(macId, takım, atan, asist, dakika)
+  CS -> DB : maçı olaylarıyla yükle (tek işlem)
+  CS -> M : GolEkle(...)
+  alt Kurala aykırı (maç canlı değil, oyuncu takımda değil)
+    M --> CS : DogrulamaHatasi
+    CS --> HU : hata, kayıt yok
+    HU --> HS : 409 ya da 400, Türkçe mesaj
+  else Geçerli
+    M --> CS : MacOlayi
+    CS -> DB : SaveChanges()
+    CS -> D : Bildir(MacOlayi, macId)
+    D -> D : IcerikSurumu + 1
+    D -> A : Degisti olayı
+    A -> A : bildirim göster,\ngörünen ekranı yenile
+    HU --> HS : 200, güncel hakem paneli
+  end
+end
+
+loop her 2 saniyede bir
+  TS -> TU : GET /api/mac/{id}?k=...&v=eldeki sürüm
+  alt Sürüm aynı
+    TU --> TS : 204 (boş yanıt)
+  else Sürüm değişmiş
+    TU -> TU : yanıtı üret ya da\nönbellekten al
+    TU --> TS : 200, yeni skor ve olaylar
+    TS --> T : Güncel canlı skor
+  end
+end
+note over H, T : Maçı bitirmek hakemde yoktur; organizatör masaüstündeki canlı panelden bitirir.
+@enduml

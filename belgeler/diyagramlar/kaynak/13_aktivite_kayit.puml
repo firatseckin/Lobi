@@ -1,0 +1,59 @@
+@startuml
+!include ortak.iuml
+title Aktivite Diyagramı 2 – Bağlantıyla kayıt: başvurudan fikstüre
+
+|Organizatör (masaüstü)|
+start
+:Turnuvayı "Kayıtla topla" seçeneğiyle oluştur\n(format, kontenjan);
+:Kayıtları aç, bağlantıyı ya da\nkarekodu paylaş;
+if (Takım nasıl katılacak?) then (yeni takım)
+  |Kaptan (telefon)|
+  :Kayıt bağlantısını aç;
+  repeat
+    :Takım adı, kısaltma ve renk gir;
+    |Lobi|
+  repeat while (Kurallara uygun mu?\n(ad ve kısaltma, bekleyen sınırı)) is (hayır)
+  ->evet;
+  :Başvuruyu "Bekliyor" olarak kaydet,\ntakım davet bağlantısı üret;
+else (kayıtlı takım)
+  |Organizatör (masaüstü)|
+  :Takımı davet et,\ntakıma özel bağlantıyı gönder;
+  |Kaptan (telefon)|
+  :"Katılıyoruz" de;
+  |Lobi|
+  :Davet için "Bekliyor" başvurusu aç;
+endif
+|Kaptan (telefon)|
+:Davet bağlantısını oyuncularla paylaş;
+|Oyuncu (telefon)|
+:Bağlantıyı aç, nick ve rol gir;
+|Lobi|
+if (Kadroda yer var ve\nnick benzersiz mi?) then (evet)
+  :Oyuncuyu başvurunun\nkadrosuna ekle;
+else (hayır)
+  :Türkçe uyarı göster;
+endif
+|Organizatör (masaüstü)|
+:Başvuruyu ve kadroyu incele;
+if (Onaylandı mı?) then (evet)
+  |Lobi|
+  if (Kontenjanda yer var mı?) then (evet)
+    :Takımı (yeniyse) ve oyuncuları kaydet,\ntakımı turnuvaya ekle;
+  else (hayır)
+    :Uyar, başvuru\nbeklemede kalsın;
+  endif
+else (hayır)
+  |Lobi|
+  :Başvuruyu reddet,\ndavet bağlantısını kapat;
+endif
+|Organizatör (masaüstü)|
+:Kayıtları kapat ve fikstürü oluştur;
+|Lobi|
+if (Onaylı takım sayısı\nformata uygun mu?) then (evet)
+  :Fikstürü üret; bekleyen başvuruları reddet,\nkayıt ve davet bağlantılarını kapat;
+  stop
+else (hayır)
+  :Uyar, kayıtlar açık kalsın;
+  stop
+endif
+@enduml

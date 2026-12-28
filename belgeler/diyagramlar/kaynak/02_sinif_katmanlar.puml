@@ -5,19 +5,26 @@ hide empty members
 skinparam linetype ortho
 
 package "Lobi.UI  (Windows Forms + DevExpress)" as UI {
-  class AnaForm <<RibbonForm>> {
+  class AnaForm <<FluentDesignForm>> {
     +EkranAc<TForm>() : void
+    +SahneAc() : void
   }
   interface IYenilenebilir {
     +VerileriYenile() : void
   }
+  interface IOylariGosteren {
+    +OylariYenile() : void
+  }
   class ListeFormu <<temel form>>
   class DuzenlemeFormu <<temel form>>
+  abstract class ProfilFormu <<abstract>>
   class SonucFormu
   class OyuncuDuzenleFormu
-  abstract class ProfilFormu <<abstract>>
   class FiksturFormu
+  class CanliMacFormu
+  class BasvurularFormu
   class MacOnuFormu
+  class DuyuruFormu
   class TakimProfiliFormu
   class OyuncuProfiliFormu
   class RaporlarFormu
@@ -32,37 +39,49 @@ package "Lobi.Business  (iş kuralları)" as BL {
     +Sil(id) : void
     #{abstract} ListeSorgusu(db) : IQueryable<T>
     #KaydetmedenOnceKontrol(db, varlik)
+    #GuncellemedenOnceKontrol(db, mevcut, yeni)
     #KayitOncesiHazirla(db, mevcut, varlik)
     #SilmedenOnceKontrol(db, varlik)
   }
   class OyunServisi
   class TakimServisi
   class OyuncuServisi {
-    +BiyografiKaydet(id, metin) : void
+    +BiyografiKaydet(oyuncuId, biyografi) : void
   }
   class TurnuvaServisi {
     +Olustur(istek : TurnuvaIstegi) : Turnuva
-    +DetayGetir(id) : Turnuva?
+    +KayitliOlustur(istek : TurnuvaIstegi) : Turnuva
   }
   class MacServisi {
-    +SonucGir(macId, s1, s2, mvp?) : SonucOzeti
+    +SonucKaydet(macId, giris : SonucGirisi) : SonucOzeti
     +SonucuSil(macId) : void
     +PuanDurumu(turnuvaId) : List<PuanSatiri>
     +TahminKaydet(macId, s1, s2, gerekce) : void
-    +TahminBasarisi() : TahminBasarisi
     +{static} Sampiyon(turnuva) : Takim?
   }
+  class CanliMacServisi {
+    +CanliBaslat(macId) : void
+    +HaritaEkle(...) / GolEkle(...) : MacOlayi
+    +SonOlayiGeriAl(macId) : void
+    +Bitir(macId, mvpOyuncuId) : SonucOzeti
+  }
+  class KayitServisi {
+    +BasvuruOlustur(anahtar, istek) : BasvuruSonucu
+    +OyuncuKatil(anahtar, nick, rol) : void
+    +Onayla(basvuruId) / Reddet(basvuruId) : void
+    +KayitlariKapatVeFiksturuOlustur(...) : void
+  }
   class ProfilServisi {
-    +TakimProfili(id) : TakimProfili
-    +OyuncuProfili(id) : OyuncuProfili
+    +TakimProfili(takimId) : TakimProfili
+    +OyuncuProfili(oyuncuId) : OyuncuProfili
   }
   class KarsilastirmaServisi {
     +MacIcin(macId) : Karsilastirma
-    +Takimlar(t1, t2) : Karsilastirma
+    +Takimlar(takim1Id, takim2Id) : Karsilastirma
   }
   class LobiEndeksi <<static>> {
     +{static} Hesapla(maclar) : Dictionary<int, double>
-    +{static} KazanmaOlasiligi(ra, rb) : double
+    +{static} Sans(puan1, puan2) : KazanmaSansi
   }
   class AiSpikerServisi {
     +OzetUretAsync(macId) : Task<string>
@@ -74,35 +93,32 @@ package "Lobi.Business  (iş kuralları)" as BL {
   class AiTanitimServisi {
     +TanitimYazAsync(oyuncuId) : Task<string>
   }
+  class AiDuyuruServisi {
+    +YazAsync(tur, turnuvaId, gun, baglanti) : Task<string>
+  }
   interface IYapayZekaServisi {
     +SaglayiciAdi : string
-    +MetinUretAsync(talimat, istem) : Task<string>
+    +MetinUretAsync(sistemTalimati, istem) : Task<string>
   }
   class GeminiServisi {
     -_http : HttpClient
   }
   class YapayZekaAyarlari {
-    +Yukle() : YapayZekaAyarlari
+    +{static} Yukle() : YapayZekaAyarlari
     +ServisOlustur() : IYapayZekaServisi
   }
   class YapayZekaHatasi <<exception>>
 }
 
 package "Lobi.DataAccess  (EF Core + SQLite)" as DAL {
-  class LobiContext <<DbContext>> {
-    +Oyunlar, Takimlar, Oyuncular
-    +Turnuvalar, Maclar, TransferKayitlari
-  }
+  class LobiContext <<DbContext>>
   interface "IRepository<T>" as IRepo {
     +TumunuGetir() : List<T>
     +Bul(kosul) : List<T>
-    +Ekle(T) / Guncelle(T) / Sil(T)
+    +IdIleGetir(anahtar) : T?
+    +Ekle(T) / Guncelle(T) / Sil(T) : void
   }
   class "Repository<T>" as Repo
-}
-
-package "Lobi.Entities" as ENT {
-  abstract class BaseEntity
 }
 
 Crud <|-- OyunServisi
@@ -110,36 +126,46 @@ Crud <|-- TakimServisi
 Crud <|-- OyuncuServisi
 IRepo <|.. Repo
 IYapayZekaServisi <|.. GeminiServisi
-Crud ..> Repo : kullanır
+Crud ..> Repo
 Repo --> LobiContext
-TurnuvaServisi --> LobiContext
-MacServisi --> LobiContext
-ProfilServisi --> LobiContext
+TurnuvaServisi ..> LobiContext
+MacServisi ..> LobiContext
+CanliMacServisi ..> MacServisi
+KayitServisi ..> TurnuvaServisi
+KayitServisi ..> TakimServisi
+KayitServisi ..> OyuncuServisi
 KarsilastirmaServisi --> ProfilServisi
 KarsilastirmaServisi ..> LobiEndeksi
 AiTahminServisi --> KarsilastirmaServisi
 AiTahminServisi --> MacServisi
+AiSpikerServisi --> MacServisi
 AiTanitimServisi --> ProfilServisi
 AiSpikerServisi o--> IYapayZekaServisi
 AiTahminServisi o--> IYapayZekaServisi
 AiTanitimServisi o--> IYapayZekaServisi
-YapayZekaAyarlari ..> GeminiServisi : oluşturur
-GeminiServisi ..> YapayZekaHatasi : fırlatır
-LobiContext ..> BaseEntity
+AiDuyuruServisi o--> IYapayZekaServisi
+YapayZekaAyarlari ..> GeminiServisi
+GeminiServisi ..> YapayZekaHatasi
 
+IYenilenebilir <|-- IOylariGosteren
 IYenilenebilir <|.. ListeFormu
 IYenilenebilir <|.. FiksturFormu
 IYenilenebilir <|.. ProfilFormu
-IYenilenebilir <|.. MacOnuFormu
+IYenilenebilir <|.. CanliMacFormu
+IYenilenebilir <|.. BasvurularFormu
+IYenilenebilir <|.. DuyuruFormu
+IOylariGosteren <|.. MacOnuFormu
 ProfilFormu <|-- TakimProfiliFormu
 ProfilFormu <|-- OyuncuProfiliFormu
-AnaForm o-- IYenilenebilir : MDI sekmeleri
-ListeFormu ..> Crud
-FiksturFormu ..> MacServisi
-MacOnuFormu ..> AiTahminServisi
-OyuncuProfiliFormu ..> AiTanitimServisi
-RaporlarFormu ..> TurnuvaRaporu
+AnaForm o-- IYenilenebilir
 DuzenlemeFormu <|-- SonucFormu
 DuzenlemeFormu <|-- OyuncuDuzenleFormu
+RaporlarFormu ..> TurnuvaRaporu
 SonucFormu ..> MacServisi
+OyuncuDuzenleFormu ..> OyuncuServisi
+CanliMacFormu ..> CanliMacServisi
+BasvurularFormu ..> KayitServisi
+MacOnuFormu ..> AiTahminServisi
+OyuncuProfiliFormu ..> AiTanitimServisi
+DuyuruFormu ..> AiDuyuruServisi
 @enduml

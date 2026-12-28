@@ -14,6 +14,8 @@ entity "Oyunlar" as Oyunlar {
   * Ad : TEXT(50) <<UNIQUE>>
   * Kisaltma : TEXT(10)
   * TakimBasinaOyuncu : INTEGER
+  * BransTuru : INTEGER  (0 e-spor, 1 saha sporu)
+  * Ornek : INTEGER
   * OlusturmaTarihi : TEXT
 }
 
@@ -25,6 +27,7 @@ entity "Takimlar" as Takimlar {
   * Kisaltma : TEXT(5)
   * RozetRengi : TEXT(7)
   Logo : BLOB
+  * Ornek : INTEGER
   * OlusturmaTarihi : TEXT
 }
 
@@ -36,6 +39,7 @@ entity "Oyuncular" as Oyuncular {
   Rol : TEXT(20)
   Biyografi : TEXT(600)
   TakimaKatilmaTarihi : TEXT
+  * Ornek : INTEGER
   * OlusturmaTarihi : TEXT
 }
 
@@ -60,9 +64,12 @@ entity "Turnuvalar" as Turnuvalar {
   * BaslangicTarihi : TEXT
   * OdulHavuzu : TEXT (decimal)
   * Durum : TEXT(20)
+  SeriUzunlugu : INTEGER  (1 | 3 | 5)
+  Kontenjan : INTEGER
   CiftDevreli : INTEGER (lig)
   GalibiyetPuani : INTEGER (lig)
   BeraberlikPuani : INTEGER (lig)
+  * Ornek : INTEGER
   * OlusturmaTarihi : TEXT
 }
 
@@ -86,6 +93,9 @@ entity "Maclar" as Maclar {
   Skor1 : INTEGER
   Skor2 : INTEGER
   * Durum : TEXT(20)
+  AnlikSkor1 : INTEGER
+  AnlikSkor2 : INTEGER
+  YayinBaglantisi : TEXT(300)
   AiOzet : TEXT(2000)
   MvpOyuncuId : INTEGER <<FK>>
   AiTahmin : TEXT(1000)
@@ -93,6 +103,86 @@ entity "Maclar" as Maclar {
   TahminSkor2 : INTEGER
   TahminTarihi : TEXT
   * OlusturmaTarihi : TEXT
+}
+
+entity "MacOlaylari" as Olay {
+  * Id : INTEGER <<PK>>
+  --
+  * MacId : INTEGER <<FK>>
+  * Tur : TEXT(10)  (Harita | Gol)
+  * TakimId : INTEGER <<FK>>
+  OyuncuId : INTEGER <<FK>>
+  AsistOyuncuId : INTEGER <<FK>>
+  Dakika : INTEGER
+  HaritaAdi : TEXT(40)
+  HaritaSkor1 : INTEGER
+  HaritaSkor2 : INTEGER
+  * Zaman : TEXT
+}
+
+entity "OyuncuMacIstatistikleri" as Ist {
+  * MacId : INTEGER <<PK, FK>>
+  * OyuncuId : INTEGER <<PK, FK>>
+  --
+  * Deger1 : INTEGER  (kill)
+  * Deger2 : INTEGER  (death)
+  * Deger3 : INTEGER  (asist)
+}
+
+entity "ErisimAnahtarlari" as Anahtar {
+  * Id : INTEGER <<PK>>
+  --
+  * Anahtar : TEXT(22) <<UNIQUE>>
+  * Tur : TEXT(15)  (Takip | Kayit |
+      TakimDaveti | Hakem)
+  TurnuvaId : INTEGER <<FK>>
+  TakimId : INTEGER <<FK>>
+  MacId : INTEGER <<FK>>
+  BasvuruId : INTEGER <<FK>>
+  * Aktif : INTEGER
+  * OlusturmaTarihi : TEXT
+}
+
+entity "TaraftarOylari" as Oy {
+  * Id : INTEGER <<PK>>
+  --
+  * MacId : INTEGER <<FK>>
+  * CihazKimligi : TEXT(64)
+  * Tur : TEXT(10)  (Kazanan | Mvp)
+  TakimId : INTEGER <<FK>>
+  OyuncuId : INTEGER <<FK>>
+  * Tarih : TEXT
+}
+
+entity "TepkiSayaclari" as Tepki {
+  * MacId : INTEGER <<PK, FK>>
+  * Emoji : TEXT(8) <<PK>>
+  --
+  * Adet : INTEGER
+}
+
+entity "Basvurular" as Basvuru {
+  * Id : INTEGER <<PK>>
+  --
+  * TurnuvaId : INTEGER <<FK>>
+  MevcutTakimId : INTEGER <<FK>>
+  * Davetli : INTEGER
+  * TakimAdi : TEXT(50)
+  * Kisaltma : TEXT(5)
+  * RozetRengi : TEXT(7)
+  * Durum : TEXT(15)  (Bekliyor |
+      Onaylandi | Reddedildi)
+  * Ornek : INTEGER
+  * Tarih : TEXT
+}
+
+entity "BasvuruOyunculari" as BO {
+  * Id : INTEGER <<PK>>
+  --
+  * BasvuruId : INTEGER <<FK>>
+  * Nick : TEXT(30)
+  Rol : TEXT(20)
+  * Ornek : INTEGER
 }
 
 Oyunlar ||--o{ Takimlar : "sahip olur"
@@ -105,12 +195,33 @@ Takimlar ||--o{ TT : "katılır"
 Turnuvalar ||--o{ Maclar : "içerir"
 Takimlar ||--o{ Maclar : "Takım 1 / Takım 2"
 Oyuncular |o--o{ Maclar : "MVP"
-note right of Maclar
+Maclar ||--o{ Olay : "canlı akış"
+Takimlar ||--o{ Olay
+Oyuncular |o--o{ Olay : "gol / asist"
+Maclar ||--o{ Ist
+Oyuncular ||--o{ Ist : "K / D / A"
+Maclar ||--o{ Oy : "oylama"
+Takimlar |o--o{ Oy
+Oyuncular |o--o{ Oy
+Maclar ||--o{ Tepki : "emoji"
+Turnuvalar ||--o{ Basvuru : "başvuru"
+Takimlar |o--o{ Basvuru
+Basvuru ||--o{ BO : "aday kadro"
+Turnuvalar |o--o{ Anahtar : "kayıt"
+Takimlar |o--o{ Anahtar : "davet"
+Maclar |o--o{ Anahtar : "hakem"
+Basvuru |o--o{ Anahtar : "davet"
+
+note top of Maclar
   CHECK: Takim1Id <> Takim2Id
   CHECK: Skor1, Skor2 >= 0 (ya da boş)
 end note
-note right of Turnuvalar
+note top of Turnuvalar
   Lig ve Eleme turnuvaları tek tabloda
   (TPH kalıtım, "Format" ayırıcı sütun)
+end note
+note bottom of Oy
+  (MacId, CihazKimligi, Tur) benzersiz:
+  her cihaz her oylamada bir oy
 end note
 @enduml

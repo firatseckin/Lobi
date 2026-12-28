@@ -1,0 +1,102 @@
+@startuml
+!include ortak.iuml
+title Sınıf Diyagramı 4 – Web katmanı (Lobi.Web)
+hide empty members
+
+package "Lobi.UI" {
+  class PaylasimFormu
+  class SahneModuFormu
+  class AnaForm
+}
+
+package "Lobi.Web  (gömülü ASP.NET Core sunucusu)" {
+  class WebYayini <<sealed>> {
+    +{static} Ortak : WebYayini
+    +InternetAdresi : string? {readOnly}
+    +YerelAgAcik : bool {readOnly}
+    +HazirlaAsync() : Task
+    +InterneteAcAsync() : Task
+    +YerelAgAsync(ac : bool) : Task
+    +Baglanti(tur, anahtar) : string?
+    +Kapat() : void
+    +<<event>> Degisti : Action?
+  }
+  class LobiSunucusu <<sealed>> {
+    +{static} VarsayilanPort : int = 5080
+    +YerelAdres : string {readOnly}
+    +BaslatAsync(tercihPort, yerelAg) : Task
+    +DurdurAsync() : Task
+  }
+  class TunelYoneticisi <<sealed>> {
+    +Adres : string? {readOnly}
+    +Bagli : bool {readOnly}
+    +BaslatAsync(port, ilerleme, iptal) : Task<TunelSonucu>
+    +Durdur() : void
+  }
+  class SurecGrubu <<sealed>>
+  class HizSiniri <<sealed>> {
+    +IzinVer(cihaz, adres, hakemAnahtari) : bool
+  }
+  class BasvuruSiniri <<sealed>> {
+    +YerAyir(cihaz) : bool
+  }
+  class YanitOnbellegi <<sealed>> {
+    +AlAsync(ad, surum, uret, iptal) : Task<byte[]>
+  }
+  class TakipUclari <<static>> {
+    GET /api/surum, /api/ozet
+    GET /api/turnuva/{id}, /api/mac/{id}
+    POST /api/mac/{id}/oy, /mvp-oy, /tepki
+  }
+  class KayitUclari <<static>> {
+    GET, POST /api/kayit
+    GET, POST /api/takim-davet
+    GET /api/takim-davet/qr
+    POST /api/davet/katil
+  }
+  class HakemUclari <<static>> {
+    GET /api/hakem
+    POST /api/hakem/baslat, /harita, /gol
+    POST /api/hakem/anlik, /geri-al
+  }
+  class "wwwroot" as Sayfa <<gömülü dosyalar>> {
+    index.html, uygulama.js, cekirdek.js
+    stil.css, mobil.css
+  }
+}
+
+package "Lobi.Business" {
+  class ErisimServisi {
+    +Coz(anahtar, tur) : ErisimAnahtari?
+  }
+  class TaraftarServisi
+  class KayitServisi
+  class CanliMacServisi
+  class DegisiklikYayini <<static>> {
+    +{static} IcerikSurumu : long
+    +{static} OySurumu(macId) : long
+    +{static} Bildir(tur, id) : void
+  }
+}
+
+PaylasimFormu ..> WebYayini
+SahneModuFormu ..> WebYayini
+AnaForm ..> WebYayini
+WebYayini *-- LobiSunucusu
+WebYayini *-- TunelYoneticisi
+TunelYoneticisi ..> SurecGrubu
+LobiSunucusu *-- HizSiniri
+LobiSunucusu *-- BasvuruSiniri
+LobiSunucusu ..> YanitOnbellegi
+LobiSunucusu ..> TakipUclari
+LobiSunucusu ..> KayitUclari
+LobiSunucusu ..> HakemUclari
+LobiSunucusu ..> Sayfa : sunar
+TakipUclari ..> TaraftarServisi
+TakipUclari ..> ErisimServisi
+KayitUclari ..> KayitServisi
+HakemUclari ..> CanliMacServisi
+TaraftarServisi ..> DegisiklikYayini
+KayitServisi ..> DegisiklikYayini
+CanliMacServisi ..> DegisiklikYayini
+@enduml

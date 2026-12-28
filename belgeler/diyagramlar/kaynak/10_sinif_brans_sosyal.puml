@@ -1,0 +1,150 @@
+@startuml
+!include ortak.iuml
+title Sınıf Diyagramı 3 – Branş stratejisi, maç olayları ve sosyal varlıklar (Lobi.Entities)
+hide empty members
+
+abstract class Brans <<strateji>> {
+  +{abstract} Ad : string
+  +{abstract} SkorBirimi : string
+  +{abstract} HaritaKullanir : bool
+  +{abstract} GolOlayiKullanir : bool
+  +{abstract} IstatistikAlanlari : IReadOnlyList<IstatistikAlani>
+  +{abstract} Kralliklar : IReadOnlyList<KrallikTuru>
+  +{abstract} Toplamlar(maclar, satirlar) : Dictionary<...>
+  +MvpOner(mac, satirlar) : int?
+  #{abstract} KazananinEnIyisi(mac, takimId, satirlar) : int?
+  +{static} Getir(tur : BransTuru) : Brans
+}
+class EsporBransi <<sealed>> {
+  Skor birimi: harita
+  İstatistik: kill, death, asist
+}
+class SahaSporuBransi <<sealed>> {
+  Skor birimi: gol
+  {field} İstatistik: gol, asist (olaylardan)
+}
+enum BransTuru {
+  Espor
+  SahaSporu
+}
+class IstatistikAlani <<record>> {
+  +Kod : string
+  +Ad : string
+  +YuksekIyi : bool
+}
+class KrallikTuru <<record>> {
+  +Kod : string
+  +Baslik : string
+}
+class Oyun {
+  +BransTuru : BransTuru
+  +Brans : Brans {readOnly}
+}
+
+class Mac {
+  +Durum : MacDurumu {readOnly}
+  +Olaylar : ICollection<MacOlayi>
+  {field} +CanliSkor : (int, int) {readOnly}
+  +HaritaEkle(...) : MacOlayi
+  +GolEkle(...) : MacOlayi
+  +SonOlayiGeriAl() : MacOlayi
+}
+class MacOlayi {
+  +MacId : int {init}
+  +Tur : OlayTuru {init}
+  +TakimId : int {init}
+  +OyuncuId : int? {init}
+  +AsistOyuncuId : int? {init}
+  +Dakika : int? {init}
+  +HaritaAdi : string? {init}
+  +HaritaSkor1 / HaritaSkor2 : int? {init}
+  +Zaman : DateTime {init}
+}
+enum OlayTuru {
+  Harita
+  Gol
+}
+class OyuncuMacIstatistigi {
+  -_deger1, _deger2, _deger3 : int
+  +MacId : int
+  +OyuncuId : int
+  +Deger1 / Deger2 / Deger3 : int
+}
+
+class TaraftarOyu {
+  -_cihazKimligi : string
+  +MacId : int
+  +CihazKimligi : string
+  +Tur : OyTuru
+  +TakimId : int?
+  +OyuncuId : int?
+}
+enum OyTuru {
+  Kazanan
+  Mvp
+}
+class TepkiSayaci {
+  +MacId : int
+  +Emoji : string
+  +Adet : int
+}
+
+abstract class BaseEntity <<abstract>>
+class ErisimAnahtari {
+  -_anahtar : string
+  +Anahtar : string
+  +Tur : ErisimTuru
+  +TurnuvaId, TakimId, MacId, BasvuruId : int?
+  +Aktif : bool
+}
+enum ErisimTuru {
+  Takip
+  Kayit
+  TakimDaveti
+  Hakem
+}
+abstract class Turnuva <<abstract>>
+class Basvuru {
+  +TurnuvaId : int
+  +MevcutTakimId : int?
+  +Davetli : bool
+  +TakimAdi : string
+  +Kisaltma : string
+  +RozetRengi : string
+  +Durum : BasvuruDurumu
+  +Oyuncular : ICollection<BasvuruOyuncusu>
+}
+class BasvuruOyuncusu {
+  +BasvuruId : int
+  +Nick : string
+  +Rol : string?
+}
+enum BasvuruDurumu {
+  Bekliyor
+  Onaylandi
+  Reddedildi
+}
+
+Brans <|-- EsporBransi
+Brans <|-- SahaSporuBransi
+Brans ..> IstatistikAlani
+Brans ..> KrallikTuru
+Oyun --> Brans : davranışı buradan alır
+Oyun --> BransTuru
+Mac ..> Brans : kuralı sorar
+Mac "1" *-- "0..*" MacOlayi
+MacOlayi --> OlayTuru
+Mac "1" -- "0..*" OyuncuMacIstatistigi
+Mac "1" -- "0..*" TaraftarOyu
+Mac "1" -- "0..*" TepkiSayaci
+TaraftarOyu --> OyTuru
+Turnuva "1" *-- "0..*" Mac
+Turnuva "1" -- "0..*" Basvuru
+Basvuru "1" *-- "0..*" BasvuruOyuncusu
+Basvuru --> BasvuruDurumu
+BaseEntity <|-- ErisimAnahtari
+ErisimAnahtari --> ErisimTuru
+ErisimAnahtari "0..*" ..> "0..1" Turnuva
+ErisimAnahtari "0..*" ..> "0..1" Mac
+ErisimAnahtari "0..*" ..> "0..1" Basvuru
+@enduml

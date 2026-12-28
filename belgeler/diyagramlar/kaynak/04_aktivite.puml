@@ -1,16 +1,16 @@
 @startuml
 !include ortak.iuml
-title Aktivite Diyagramı – Turnuva oluşturma ve maç sonucu girme
+title Aktivite Diyagramı 1 – Turnuva oluşturma ve maç sonucu girme
 
-|Kullanıcı|
+|Organizatör|
 start
 :Yeni turnuva penceresini aç;
-:Ad, oyun, format (lig / eleme),\nbaşlangıç tarihi ve ödül havuzunu gir;
+:Ad, oyun, format (lig / eleme),\nseri uzunluğu (e-spor), tarih ve ödülü gir;
 :Katılacak takımları seç;
 |Lobi|
 if (Bilgiler geçerli mi?\n(ad, aynı oyun, takım sayısı)) then (hayır)
   :Uyarıyı ilgili alanın yanında göster;
-  |Kullanıcı|
+  |Organizatör|
   :Bilgileri düzelt;
   detach
 else (evet)
@@ -24,8 +24,8 @@ else (evet)
 endif
 
 repeat
-  |Kullanıcı|
-  :Fikstürden bir maç seç ve skoru gir\n(isteğe bağlı MVP seç);
+  |Organizatör|
+  :Fikstürden bir maç seç; skoru gir ya da maçı\ncanlı başlatıp bitir (isteğe bağlı MVP seç);
   |Lobi|
   if (Skor kurala uygun mu?\n(eleme maçında beraberlik yok)) then (hayır)
     :Uyarı göster;
@@ -44,11 +44,11 @@ repeat
         :Puan tablosunu yeniden hesapla;
       endif
     endif
-    :Açık ekranları yenile\n(fikstür, puan tablosu, eleme ağacı, ana sayfa);
+    :Açık ekranları (fikstür, puan tablosu,\nana sayfa) ve telefonları yenile;
   endif
 repeat while (Turnuva tamamlandı mı?) is (hayır)
 ->evet;
-|Kullanıcı|
+|Organizatör|
 :Turnuva raporunu PDF olarak al;
 stop
 @enduml

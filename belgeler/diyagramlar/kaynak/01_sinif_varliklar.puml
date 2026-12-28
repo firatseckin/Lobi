@@ -1,8 +1,7 @@
 @startuml
 !include ortak.iuml
-title Sınıf Diyagramı 1 – Varlıklar (Lobi.Entities)
+title Sınıf Diyagramı 1 – Temel varlıklar (Lobi.Entities)
 hide empty members
-
 
 abstract class BaseEntity <<abstract>> {
   +Id : int
@@ -15,6 +14,9 @@ class Oyun {
   +Ad : string
   +Kisaltma : string
   +TakimBasinaOyuncu : int
+  +BransTuru : BransTuru
+  +Brans : Brans {readOnly}
+  +Ornek : bool
   +Takimlar : ICollection<Takim>
   +Turnuvalar : ICollection<Turnuva>
 }
@@ -27,17 +29,21 @@ class Takim {
   +Kisaltma : string
   +RozetRengi : string
   +Logo : byte[]?
+  +Ornek : bool
   +OyunId : int
   +Oyuncular : ICollection<Oyuncu>
+  +Turnuvalari : ICollection<TurnuvaTakim>
 }
 
 class Oyuncu {
   +{static} BiyografiSiniri : int = 600
   -_nick : string
+  -_rol : string?
   -_biyografi : string?
   +Nick : string
   +Rol : string?
   +Biyografi : string?
+  +Ornek : bool
   +TakimId : int
   +TakimaKatilmaTarihi : DateTime?
   +Transferler : ICollection<TransferKaydi>
@@ -50,25 +56,32 @@ class TransferKaydi {
   +YeniTakimId : int?
   +YeniTakimAdi : string
   +Tarih : DateTime
-  +IlkKayitMi : bool
+  +IlkKayitMi : bool {readOnly}
 }
 
 abstract class Turnuva <<abstract>> {
   -_ad : string
+  -_odulHavuzu : decimal
+  -_seriUzunlugu : int?
   +Ad : string
   +BaslangicTarihi : DateTime
   +OdulHavuzu : decimal
   +Durum : TurnuvaDurumu
+  {field} +SeriUzunlugu : int?  (BO1 / BO3 / BO5)
+  +Kontenjan : int?
+  +Ornek : bool
   +OyunId : int
   +Katilimcilar : ICollection<TurnuvaTakim>
   +Maclar : ICollection<Mac>
   +{abstract} FormatAdi : string
+  +{abstract} EnFazlaTakim : int
   +{abstract} TurAdi(tur : int) : string
-  +{abstract} TakimSayisiUygunMu(n : int, out neden) : bool
+  +{abstract} TakimSayisiUygunMu(takimSayisi : int, out neden) : bool
   +{abstract} FiksturOlustur(takimlar) : IReadOnlyList<Mac>
   +SonucuDogrula(skor1 : int, skor2 : int) : void
+  +SeriBittiMi(skor1 : int, skor2 : int) : bool
   #FiksturOncesiKontrol(takimlar) : void
-  #MacOlustur(t1, t2, tur, eslesmeNo) : Mac
+  #MacOlustur(takim1, takim2, tur, eslesmeNo) : Mac
 }
 
 class LigTurnuvasi {
@@ -81,7 +94,7 @@ class LigTurnuvasi {
 
 class ElemeTurnuvasi {
   +FiksturOlustur(takimlar) : IReadOnlyList<Mac>
-  +SonrakiTuruOlustur(buTur) : IReadOnlyList<Mac>
+  +SonrakiTuruOlustur(buTurunMaclari) : IReadOnlyList<Mac>
   +SonucuDogrula(skor1, skor2) : void
   +{static} TurAdiniBul(tur, toplamTakim) : string
 }
@@ -95,25 +108,29 @@ class TurnuvaTakim <<ara tablo>> {
 
 class Mac {
   +TurnuvaId : int
-  +Takim1Id : int
-  +Takim2Id : int
+  +Takim1Id / Takim2Id : int
   +Tur : int
   +EslesmeNo : int
   +Tarih : DateTime?
-  +Skor1 : int? {readOnly}
-  +Skor2 : int? {readOnly}
+  +Skor1 / Skor2 : int? {readOnly}
   +Durum : MacDurumu {readOnly}
+  +AnlikSkor1 / AnlikSkor2 : int? {readOnly}
   +AiOzet : string?
   +MvpOyuncuId : int? {readOnly}
   +AiTahmin : string? {readOnly}
   +TahminSkor1 / TahminSkor2 : int? {readOnly}
-  +Kazanan : Takim?
-  +TahminKazananiBildi : bool?
-  +SonucGir(skor1, skor2) : void
-  +SonucuSil() : void
+  +YayinBaglantisi : string?
+  +Olaylar : ICollection<MacOlayi>
+  {field} +CanliSkor : (int, int) {readOnly}
+  +Kazanan : Takim? {readOnly}
+  +CanliBaslat() / CanliIptal() : void
+  +HaritaEkle(haritaAdi, skor1, skor2) : MacOlayi
+  +GolEkle(takimId, atan, asist, dakika) : MacOlayi
+  +AnlikHaritaSkoru(skor1, skor2) : void
+  +SonOlayiGeriAl() : MacOlayi
+  +SonucGir(skor1, skor2) / SonucuSil() : void
   +MvpBelirle(oyuncu : Oyuncu?) : void
-  +TahminKaydet(skor1, skor2, gerekce) : void
-  +TahminiSil() : void
+  +TahminKaydet(skor1, skor2, gerekce) / TahminiSil() : void
 }
 
 class PuanSatiri <<hesaplanan>> {
@@ -134,10 +151,12 @@ enum TurnuvaDurumu {
 enum MacDurumu {
   Planlandi
   Oynandi
+  Canli
 }
 
 class DogrulamaHatasi <<exception>> {
-  +Alan : string?
+  +Alan : string? {readOnly}
+  +Tur : HataTuru {readOnly}
 }
 
 BaseEntity <|-- Oyun
