@@ -203,7 +203,8 @@ public sealed class WebYayiniTestleri(SahteCloudflared sahte) : IClassFixture<Sa
         "2026-12-28T10:00:01Z INF Registered tunnel connection connIndex=0 connection=5c0f event=0 ip=198.41.192.7 location=ist01 protocol=quic";
 
     private WebYayini Yayin(TimeSpan? baglantiBekleme = null) => _yayin = new WebYayini(
-        new TunelYoneticisi(_klasor, baglantiBekleme: baglantiBekleme), new LobiSunucusu(agAdresi: SahteAg));
+        new TunelYoneticisi(_klasor, baglantiBekleme: baglantiBekleme, yayinda: (_, _) => Task.FromResult<bool?>(true)),
+            new LobiSunucusu(agAdresi: SahteAg));
 
     private static List<IPAddress> Dinlenenler(WebYayini yayin) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()

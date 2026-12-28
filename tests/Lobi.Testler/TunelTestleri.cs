@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using Lobi.Web;
@@ -83,7 +84,8 @@ public sealed class TunelTestleri(SahteCloudflared sahte) : IClassFixture<SahteC
     public async Task Baslat_BaglantiKurulmazsaAdresiVerirAmaBagliDemez_SonradanKurulurDuzelir()
     {
         sahte.Kur(_klasor, "bagsiz");
-        using var tunel = Yonetici(baglantiBekleme: TimeSpan.FromSeconds(1));
+        // Bağlantı kurulamadıysa yayın beklenmez: uyarıyla birlikte adres hemen verilir.
+        using var tunel = Yonetici(baglantiBekleme: TimeSpan.FromSeconds(1), yayinda: _ => false);
         int haber = 0;
         tunel.BaglantiDegisti += () => Interlocked.Increment(ref haber);
 
@@ -260,6 +262,116 @@ public sealed class TunelTestleri(SahteCloudflared sahte) : IClassFixture<SahteC
         Assert.True(Kapandi(cocuk), "cloudflared'in alt süreci açık kaldı");
     }
 
+    // ---- Yayın (DNS) ----
+
+    // Cloudflare tüneli bağlı saysa da adresi dakikalarca yayınlamayabiliyor; o sırada okutulan kod açılmaz.
+    [Fact]
+    public async Task Baslat_AdresDnsteYayinlanmadanVerilmez()
+    {
+        sahte.Kur(_klasor, "adres");
+        var yayinla = new TaskCompletionSource();
+        var sorulan = new ConcurrentQueue<string>();
+        using var tunel = Yonetici(yayinda: adres =>
+        {
+            sorulan.Enqueue(adres);
+            return yayinla.Task.IsCompleted;
+        });
+        var ilerleme = new Ilerleme();
+
+        var acma = tunel.BaslatAsync(5080, ilerleme, default);
+        await Bekle(() => sorulan.Count >= 3);
+
+        Assert.False(acma.IsCompleted);
+        Assert.Null(tunel.Adres);
+        Assert.Contains(ilerleme.Mesajlar, m => m.Contains("henüz yayında değil"));
+        yayinla.SetResult();
+        var sonuc = await acma.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(new TunelSonucu(true, SahteAdres, null), sonuc);
+        Assert.Equal(SahteAdres, tunel.Adres);
+        Assert.All(sorulan, adres => Assert.Equal(SahteAdres, adres));
+    }
+
+    [Fact]
+    public async Task Baslat_YayinDenetlenemiyorsaUcDenemeSonraAdresiVerir()
+    {
+        sahte.Kur(_klasor, "adres");
+        int soru = 0;
+        using var tunel = Yonetici(yayinda: _ =>
+        {
+            Interlocked.Increment(ref soru);
+            return null;
+        });
+
+        var sonuc = await tunel.BaslatAsync(5080, null, default).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(new TunelSonucu(true, SahteAdres, null), sonuc);
+        Assert.Equal(3, soru);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Baslat_YayinBeklerkenDurdurVeyaIptalSureciKapatir(bool durdurIle)
+    {
+        sahte.Kur(_klasor, "adres");
+        int soru = 0;
+        using var tunel = Yonetici(yayinda: _ =>
+        {
+            Interlocked.Increment(ref soru);
+            return false;
+        }, yayinAraligi: TimeSpan.FromSeconds(30));
+        using var iptal = new CancellationTokenSource();
+
+        var baslatma = tunel.BaslatAsync(5080, null, iptal.Token);
+        await Bekle(() => Volatile.Read(ref soru) == 1);
+        var surec = Pidler().Surec;
+        if (durdurIle)
+            tunel.Durdur();
+        else
+            iptal.Cancel();
+        var sonuc = await baslatma.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(sonuc.Basarili);
+        Assert.Contains("iptal", sonuc.Hata);
+        Assert.Null(tunel.Adres);
+        Assert.True(Kapandi(surec), "cloudflared açık kaldı");
+    }
+
+    [Fact]
+    public async Task Baslat_YayinBeklerkenSurecKapanirsaAraligiBeklemedenHataDoner()
+    {
+        sahte.Kur(_klasor, "adres");
+        int soru = 0;
+        using var tunel = Yonetici(yayinda: _ =>
+        {
+            Interlocked.Increment(ref soru);
+            return false;
+        }, yayinAraligi: TimeSpan.FromSeconds(30));
+
+        var baslatma = tunel.BaslatAsync(5080, null, default);
+        await Bekle(() => Volatile.Read(ref soru) == 1);
+        using (var disaridan = Process.GetProcessById(Pidler().Surec))
+            disaridan.Kill();
+        var sonuc = await baslatma.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(sonuc.Basarili);
+        Assert.Contains("kapandı", sonuc.Hata);
+        Assert.Null(tunel.Adres);
+    }
+
+    [Theory]
+    [InlineData("""{"Status":0,"Answer":[{"name":"a-b.trycloudflare.com","type":1,"data":"104.16.230.132"}]}""", true)]
+    [InlineData("""{"Status":3,"Authority":[{"name":"trycloudflare.com","type":6}]}""", false)]
+    [InlineData("""{"Status":0}""", false)]
+    [InlineData("""{"Status":2}""", null)]
+    [InlineData("""{}""", null)]
+    [InlineData("[]", null)]
+    [InlineData("<html>Giriş yapın</html>", null)]
+    [InlineData("", null)]
+    public void YayinDurumu_DnsYanitiniOkur(string yanit, bool? beklenen) =>
+        Assert.Equal(beklenen, TunelYoneticisi.YayinDurumu(yanit));
+
     // ---- İndirme ----
 
     [Fact]
@@ -319,8 +431,11 @@ public sealed class TunelTestleri(SahteCloudflared sahte) : IClassFixture<SahteC
     }
 
     /// <summary>Verilmezse indirme yapılmaz: bir test yanlışlıkla indirmeye kalkarsa hata alır.</summary>
-    private TunelYoneticisi Yonetici(TimeSpan? adresBekleme = null, SahteIndirme? indirme = null, TimeSpan? baglantiBekleme = null) =>
-        new(_klasor, adresBekleme, indirme ?? new SahteIndirme(), baglantiBekleme);
+    // Yayın denetimi de sahtedir: verilmezse adres yayında sayılır, hiçbir test DNS sormaz.
+    private TunelYoneticisi Yonetici(TimeSpan? adresBekleme = null, SahteIndirme? indirme = null, TimeSpan? baglantiBekleme = null,
+        Func<string, bool?>? yayinda = null, TimeSpan? yayinAraligi = null) =>
+        new(_klasor, adresBekleme, indirme ?? new SahteIndirme(), baglantiBekleme,
+            (adres, _) => Task.FromResult(yayinda is null ? true : yayinda(adres)), yayinAraligi ?? TimeSpan.FromMilliseconds(50));
 
     private (int Surec, int Cocuk) Pidler()
     {
@@ -383,9 +498,23 @@ public sealed class TunelTestleri(SahteCloudflared sahte) : IClassFixture<SahteC
 
     private sealed class Ilerleme : IProgress<string>
     {
-        public List<string> Mesajlar { get; } = [];
+        private readonly List<string> _mesajlar = [];
 
-        public void Report(string value) => Mesajlar.Add(value);
+        /// <summary>O anki mesajların kopyası: tünel arka planda yazarken de okunabilir.</summary>
+        public List<string> Mesajlar
+        {
+            get
+            {
+                lock (_mesajlar)
+                    return [.. _mesajlar];
+            }
+        }
+
+        public void Report(string value)
+        {
+            lock (_mesajlar)
+                _mesajlar.Add(value);
+        }
     }
 }
 

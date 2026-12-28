@@ -130,7 +130,7 @@ public sealed class WebYayini
 
         int eskiPort = _sunucu.Port;
         await _sunucu.BaslatAsync(eskiPort > 0 ? eskiPort : LobiSunucusu.VarsayilanPort, ac).ConfigureAwait(false);
-        if (InternetAdresi is not null && _sunucu.Port != eskiPort)
+        if ((InternetAdresi is not null || Aciliyor) && _sunucu.Port != eskiPort)
             _tunel.Durdur(); // tünel artık dinlenmeyen porta bağlı; kopma mesajı görünür
     });
 

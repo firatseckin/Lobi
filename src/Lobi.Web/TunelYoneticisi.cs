@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Lobi.Web;
@@ -23,6 +24,8 @@ public sealed partial class TunelYoneticisi : IDisposable
     private readonly TimeSpan _adresBekleme;
     private readonly TimeSpan _baglantiBekleme;
     private readonly HttpMessageHandler? _indirme;
+    private readonly Func<string, CancellationToken, Task<bool?>> _yayinda;
+    private readonly TimeSpan _yayinAraligi;
     private readonly SemaphoreSlim _sira = new(1, 1);
     private readonly object _kilit = new();
     private CancellationTokenSource? _baslatma;
@@ -32,13 +35,18 @@ public sealed partial class TunelYoneticisi : IDisposable
     /// <param name="adresBekleme">Adres için beklenecek süre; verilmezse 30 sn (testler için).</param>
     /// <param name="indirme">İndirmenin HTTP işleyicisi; verilmezse gerçek ağ (testler için).</param>
     /// <param name="baglantiBekleme">Adres geldikten sonra bağlantı için beklenecek süre; verilmezse 25 sn.</param>
+    /// <param name="yayinda">Adresin DNS'te yayınlanıp yayınlanmadığı; verilmezse gerçek sorgu (testler için).</param>
+    /// <param name="yayinAraligi">İki DNS sorgusu arası; verilmezse 5 sn (testler için).</param>
     public TunelYoneticisi(
-        string araclarKlasoru, TimeSpan? adresBekleme = null, HttpMessageHandler? indirme = null, TimeSpan? baglantiBekleme = null)
+        string araclarKlasoru, TimeSpan? adresBekleme = null, HttpMessageHandler? indirme = null, TimeSpan? baglantiBekleme = null,
+        Func<string, CancellationToken, Task<bool?>>? yayinda = null, TimeSpan? yayinAraligi = null)
     {
         _exe = Path.GetFullPath(Path.Combine(araclarKlasoru, "cloudflared.exe"));
         _adresBekleme = adresBekleme ?? TimeSpan.FromSeconds(30);
         _baglantiBekleme = baglantiBekleme ?? TimeSpan.FromSeconds(25);
         _indirme = indirme;
+        _yayinda = yayinda ?? DnsSorAsync;
+        _yayinAraligi = yayinAraligi ?? TimeSpan.FromSeconds(5);
     }
 
     /// <summary>Uygulamanın kullandığı klasör: %LOCALAPPDATA%\Lobi\araclar.</summary>
@@ -270,6 +278,20 @@ public sealed partial class TunelYoneticisi : IDisposable
                 Birak(tunel);
                 throw;
             }
+
+            // Bağlantı kurulamadıysa beklenmez: adres uyarıyla birlikte verilir, yerel ağ önerilir.
+            if (tunel.Bagli)
+            {
+                try
+                {
+                    await YayiniBekleAsync(tunel, adres, ilerleme, vazgec).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    Birak(tunel);
+                    throw;
+                }
+            }
         }
 
         lock (_kilit)
@@ -291,6 +313,76 @@ public sealed partial class TunelYoneticisi : IDisposable
         AdresDegisti?.Invoke(Adres);
         ilerleme?.Report("Tünel hazır.");
         return new TunelSonucu(true, adres, null);
+    }
+
+    /// <summary>
+    /// Adres DNS'te görünene kadar (ya da süreç kapanana kadar) bekler. Cloudflare, bağlantı kurulduktan sonra
+    /// adresi dakikalarca yayınlamayabiliyor; o sırada karekodu okutan telefon "siteye ulaşılamıyor" görür.
+    /// </summary>
+    private async Task YayiniBekleAsync(Tunel tunel, string adres, IProgress<string>? ilerleme, CancellationToken vazgec)
+    {
+        var sure = Stopwatch.StartNew();
+        int bilinmeyen = 0;
+        while (!tunel.Kapandi.Task.IsCompleted)
+        {
+            bool? durum = await _yayinda(adres, vazgec).ConfigureAwait(false);
+            // Üç kez üst üste sorulamadıysa (ağ sorguyu engelliyorsa) sonsuza dek beklenmez.
+            bilinmeyen = durum is null ? bilinmeyen + 1 : 0;
+            if (durum == true || bilinmeyen == 3)
+                return;
+
+            ilerleme?.Report($"Adres henüz yayında değil ({sure.Elapsed:m\\:ss}). 10 dakikayı bulabilir; " +
+                "beklemek istemezsen Yerel ağdan aç.");
+            await Task.WhenAny(tunel.Kapandi.Task, Task.Delay(_yayinAraligi, vazgec)).ConfigureAwait(false);
+            vazgec.ThrowIfCancellationRequested();
+        }
+    }
+
+    private static readonly HttpClient DnsIstemcisi = new() { Timeout = TimeSpan.FromSeconds(5) };
+
+    /// <summary>Adresi Cloudflare'in HTTPS DNS'ine sorar: bilgisayarın DNS önbelleği sonucu yanıltmasın.</summary>
+    private static async Task<bool?> DnsSorAsync(string adres, CancellationToken vazgec)
+    {
+        try
+        {
+            using var istek = new HttpRequestMessage(HttpMethod.Get,
+                $"https://cloudflare-dns.com/dns-query?name={new Uri(adres).Host}&type=A");
+            istek.Headers.Accept.ParseAdd("application/dns-json");
+            using var yanit = await DnsIstemcisi.SendAsync(istek, vazgec).ConfigureAwait(false);
+            return yanit.IsSuccessStatusCode
+                ? YayinDurumu(await yanit.Content.ReadAsStringAsync(vazgec).ConfigureAwait(false))
+                : null;
+        }
+        catch (Exception hata) when (!vazgec.IsCancellationRequested
+            && hata is HttpRequestException or OperationCanceledException or IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>DNS yanıtına göre: yayında (true), henüz değil (false), anlaşılamadı (null).</summary>
+    public static bool? YayinDurumu(string dnsYaniti)
+    {
+        try
+        {
+            using var belge = JsonDocument.Parse(dnsYaniti);
+            var kok = belge.RootElement;
+            if (kok.ValueKind != JsonValueKind.Object || !kok.TryGetProperty("Status", out var durum)
+                || durum.ValueKind != JsonValueKind.Number)
+                return null;
+
+            return durum.GetInt32() switch
+            {
+                0 => kok.TryGetProperty("Answer", out var cevap)
+                    && cevap.ValueKind == JsonValueKind.Array && cevap.GetArrayLength() > 0,
+                3 => false, // NXDOMAIN
+                _ => (bool?)null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private Tunel SureciBaslat(int port, TaskCompletionSource<string?> bulunan, CancellationToken vazgec)
@@ -404,6 +496,9 @@ public sealed partial class TunelYoneticisi : IDisposable
         /// <summary>İlk bağlantı kurulunca (ya da süreç kapanınca) tamamlanır.</summary>
         public TaskCompletionSource IlkBaglanti { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>Tünel bırakılınca (durdurma ya da sürecin kapanması) tamamlanır.</summary>
+        public TaskCompletionSource Kapandi { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         /// <summary>Bağlantıyı ekler ya da çıkarır; <see cref="Bagli"/> bununla değiştiyse true. Kilit altında çağrılır.</summary>
         public bool BaglantiyiIsle(int sira, bool kuruldu)
         {
@@ -420,6 +515,8 @@ public sealed partial class TunelYoneticisi : IDisposable
         {
             if (Interlocked.Exchange(ref _kapatildi, 1) != 0)
                 return;
+
+            Kapandi.TrySetResult();
 
             try
             {

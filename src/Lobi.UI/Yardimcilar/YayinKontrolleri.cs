@@ -15,6 +15,7 @@ internal sealed class QrGorunumu : CizimKontrolu
     private string? _baglanti;
     private string _baslik = string.Empty;
     private Bitmap? _kod;
+    private bool _hazirlaniyor;
 
     public QrGorunumu()
     {
@@ -30,9 +31,10 @@ internal sealed class QrGorunumu : CizimKontrolu
         _baslik = baslik;
         AccessibleName = baglanti is null ? $"{baslik}: karekod hazır değil" : $"{baslik} karekodu, büyütmek için basın";
         Cursor = baglanti is null ? Cursors.Default : Cursors.Hand;
-        if (_baglanti == baglanti)
+        bool hazirlaniyor = baglanti is null && WebYayini.Ortak.Aciliyor;
+        if (_baglanti == baglanti && _hazirlaniyor == hazirlaniyor)
             return;
-        _baglanti = baglanti;
+        (_baglanti, _hazirlaniyor) = (baglanti, hazirlaniyor);
         KoduSil();
         Invalidate();
     }
@@ -48,7 +50,8 @@ internal sealed class QrGorunumu : CizimKontrolu
 
         if (_baglanti is null)
         {
-            TextRenderer.DrawText(g, "Telefonlar için önce\nİnternete aç", Font, ClientRectangle, renk.Metin2,
+            string aciklama = _hazirlaniyor ? "Adres hazırlanıyor,\nbiraz bekle" : "Telefonlar için önce\nİnternete aç";
+            TextRenderer.DrawText(g, aciklama, Font, ClientRectangle, renk.Metin2,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
         }
         else
@@ -288,7 +291,8 @@ internal sealed class YayinPaneli : Control
         _btnInternet.Text = aciliyor ? "Vazgeç" : internette ? "İnterneti kapat" : hata is not null ? "Yeniden dene" : "İnternete aç";
         Boya(_btnInternet, null, ana: !aciliyor && !internette);
         _btnYerel.Text = yerel ? "Yerel ağı kapat" : "Yerel ağdan aç";
-        _btnYerel.Enabled = !aciliyor && !_yerelSuruyor && _yayin.SunucuCalisiyor;
+        // İnternet beklenirken de açılabilir: adresin yayınlanması dakikalar sürebiliyor.
+        _btnYerel.Enabled = !_yerelSuruyor && _yayin.SunucuCalisiyor;
         _btnYerel.Visible = yerel || !bagli; // internet çalışırken yerel ağa gerek yoktur
         Boya(_btnYerel, "wifi");
         _ilerleme.Visible = aciliyor;
