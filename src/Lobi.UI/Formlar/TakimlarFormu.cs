@@ -60,9 +60,7 @@ public class TakimlarFormu : ListeFormu
         set => _kartlar.Position = value;
     }
 
-    protected override bool KayitYok => _takimlar.Count == 0;
-
-    private protected override BosBilgi BosBilgisi() => new BosBilgi("shield", "Henüz takım yok",
+    private protected override BosBilgi BosBilgisi() => _takimlar.Count > 0 ? _serit.SonucYok("takım") : new BosBilgi("shield", "Henüz takım yok",
         "Takımı buradan ekle ya da turnuvayı \"Kayıtla topla\" ile kur, kaptanlar takımını telefondan oluştursun.", "Takım ekle", YeniKayit);
 
     protected override void Yukle()
@@ -75,10 +73,14 @@ public class TakimlarFormu : ListeFormu
         Suz();
     }
 
-    private void Suz() => Izgara.DataSource = _takimlar
-        .Where(t => _serit.OyunId is not int oyun || t.OyunId == oyun)
-        .Where(t => Arama.Uyar(_serit.Aranan, t.Ad, t.Kisaltma, t.Oyun.Ad))
-        .ToList();
+    private void Suz()
+    {
+        Izgara.DataSource = _takimlar
+            .Where(t => _serit.OyunId is not int oyun || t.OyunId == oyun)
+            .Where(t => Arama.Uyar(_serit.Aranan, t.Ad, t.Kisaltma, t.Oyun.Ad))
+            .ToList();
+        ListeyiGoster();
+    }
 
     private void KartlariKur()
     {
@@ -125,13 +127,6 @@ public class TakimlarFormu : ListeFormu
         };
         _kartlar.ItemDoubleClick += (_, _) => Guvenli(SatiraCiftTiklandi);
         _kartlar.KeyDown += (_, e) => TusaBasildi(e);
-        _kartlar.CustomDrawEmptyForeground += (_, e) =>
-        {
-            e.Appearance.ForeColor = TasarimRenkleri.Secili.Metin2;
-            e.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
-            e.Appearance.TextOptions.VAlignment = VertAlignment.Center;
-            e.Appearance.DrawString(e.Cache, "Bu aramaya uyan takım yok.", e.Bounds);
-        };
         Izgara.Resize += (_, _) => KartlariBoyutla();
         KartlariBoyutla();
     }
@@ -247,9 +242,14 @@ public class TakimlarFormu : ListeFormu
 
     protected override void YeniKayit()
     {
+        var oncekiler = _takimlar.Select(t => t.Id).ToHashSet();
         using var form = new TakimDuzenleFormu(null);
-        if (form.ShowDialog(this) == DialogResult.OK)
-            Degisti();
+        if (form.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        _serit.Temizle(); // yeni takım, açık sekmeye ya da aramaya uymasa da görünsün
+        Degisti();
+        YeniyeOdaklan(oncekiler);
     }
 
     protected override void SeciliyiDuzenle()

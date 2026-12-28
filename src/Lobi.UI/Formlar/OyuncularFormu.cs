@@ -76,18 +76,9 @@ public class OyuncularFormu : ListeFormu
         };
         Gorunum.CustomDrawGroupRow += TakimSatiriniCiz;
         Gorunum.CustomDrawCell += RoluCiz;
-        Gorunum.CustomDrawEmptyForeground += (_, e) =>
-        {
-            e.Appearance.ForeColor = TasarimRenkleri.Secili.Metin2;
-            e.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
-            e.Appearance.TextOptions.VAlignment = VertAlignment.Center;
-            e.Appearance.DrawString(e.Cache, "Bu aramaya uyan oyuncu yok.", e.Bounds);
-        };
     }
 
-    protected override bool KayitYok => _oyuncular.Count == 0;
-
-    private protected override BosBilgi BosBilgisi() => new BosBilgi("user", "Henüz oyuncu yok",
+    private protected override BosBilgi BosBilgisi() => _oyuncular.Count > 0 ? _serit.SonucYok("oyuncu") : new BosBilgi("user", "Henüz oyuncu yok",
         "Oyuncular bir takımın kadrosuna eklenir. Takımın varsa buradan ekle; kaptanın davet bağlantısıyla telefondan da katılabilirler.",
         "Oyuncu ekle", YeniKayit);
 
@@ -108,6 +99,7 @@ public class OyuncularFormu : ListeFormu
             .Where(o => Arama.Uyar(_serit.Aranan, o.Nick, o.Rol, o.Takim.Ad, o.Takim.Kisaltma, o.Takim.Oyun.Ad))
             .ToList();
         Gorunum.ExpandAllGroups();
+        ListeyiGoster();
     }
 
     private void TakimSatiriniCiz(object? sender, RowObjectCustomDrawEventArgs e)
@@ -179,12 +171,18 @@ public class OyuncularFormu : ListeFormu
 
     protected override void YeniKayit()
     {
-        // Seçili satırın takımı yeni oyuncu için varsayılan takım olur.
+        // Seçili satırın takımı yeni oyuncu için varsayılan takım olur. Odak takım başlığındaysa GetFocusedRow o
+        // takımın ilk oyuncusunu verir; takım yine doğrudur.
         int? takimId = (Gorunum.GetFocusedRow() as Oyuncu)?.TakimId;
 
+        var oncekiler = _oyuncular.Select(o => o.Id).ToHashSet();
         using var form = new OyuncuDuzenleFormu(null, takimId);
-        if (form.ShowDialog(this) == DialogResult.OK)
-            Degisti();
+        if (form.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        _serit.Temizle(); // yeni oyuncu, açık sekmeye ya da aramaya uymasa da görünsün
+        Degisti();
+        YeniyeOdaklan(oncekiler);
     }
 
     protected override void SeciliyiDuzenle()

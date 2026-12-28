@@ -12,6 +12,7 @@ internal sealed class SuzmeSeridi : Control
     private readonly SearchControl _ara = new();
     private IReadOnlyList<(Oyun Oyun, int Sayi)> _oyunlar = [];
     private string _secili = Hepsi;
+    private bool _temizleniyor;
 
     /// <param name="ipucu">Arama kutusu boşken yazan metin ("Takım ara").</param>
     public SuzmeSeridi(string ipucu)
@@ -23,7 +24,7 @@ internal sealed class SuzmeSeridi : Control
         _ara.Properties.AutoHeight = false;
         _ara.Properties.Appearance.Font = EkranOgeleri.GovdeYazisi();
         _ara.AccessibleName = ipucu;
-        _ara.EditValueChanged += (_, _) => Degisti?.Invoke();
+        _ara.EditValueChanged += (_, _) => { if (!_temizleniyor) Degisti?.Invoke(); };
         _sekmeler.Secildi += kod =>
         {
             _secili = kod;
@@ -50,11 +51,32 @@ internal sealed class SuzmeSeridi : Control
         SekmeleriGoster();
     }
 
+    /// <summary>Aramayı ve oyun seçimini kaldırır; bütün kayıtlar yeniden görünür.</summary>
     public void Temizle()
     {
-        _secili = Hepsi;
-        _ara.Text = string.Empty;
+        _temizleniyor = true;
+        try
+        {
+            _secili = Hepsi;
+            _ara.Text = string.Empty;
+        }
+        finally
+        {
+            _temizleniyor = false;
+        }
+
         SekmeleriGoster();
+        Degisti?.Invoke();
+    }
+
+    /// <summary>Süzgece uyan kayıt yokken listenin yerinde görünecek açıklama ve "Aramayı temizle" düğmesi.</summary>
+    /// <param name="tur">Aranan şey: "takım", "oyuncu".</param>
+    public BosBilgi SonucYok(string tur)
+    {
+        string? oyun = _oyunlar.FirstOrDefault(o => o.Oyun.Id == OyunId).Oyun?.Ad;
+        return new BosBilgi("search", $"Aramaya uyan {tur} yok",
+            oyun is null ? $"\"{Aranan}\" hiçbir kayıtta geçmiyor." : $"\"{Aranan}\", {oyun} sekmesinde geçmiyor. Başka bir oyunda olabilir.",
+            "Aramayı temizle", Temizle);
     }
 
     private void SekmeleriGoster()

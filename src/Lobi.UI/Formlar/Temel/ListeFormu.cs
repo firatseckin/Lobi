@@ -5,6 +5,7 @@ using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraGrid.Views.Tile;
 using Lobi.Entities;
 using Lobi.UI.Yardimcilar;
 
@@ -84,11 +85,28 @@ public class ListeFormu : XtraForm, IYenilenebilir
     /// <summary>Verileri yeniden yükler, seçili kaydı ve bakılan yeri korur.</summary>
     public void VerileriYenile()
     {
-        int? seciliId = (Etkin.GetFocusedRow() as BaseEntity)?.Id;
-        int konum = Konum;
+        int? seciliId = (OdaktakiKayit as BaseEntity)?.Id;
+        int odak = Etkin.FocusedRowHandle, konum = Konum;
+        bool grupta = Etkin == Gorunum && Gorunum.IsGroupRow(odak);
 
         Yukle();
-        bool bos = KayitYok;
+        ListeyiGoster();
+        Gorunum.ExpandAllGroups();
+
+        if (seciliId is int id)
+            KaydaOdaklan(id);
+        else if (grupta && Etkin.IsValidRowHandle(odak))
+            Etkin.FocusedRowHandle = odak; // odak grup başlığındaysa bir kayda kaymasın
+        Konum = konum; // telefondan gelen değişiklik kullanıcının baktığı yeri kaydırmasın
+    }
+
+    /// <summary>
+    /// Listeyi ya da görünecek kayıt yoksa yerine açıklamayı gösterir; kayıt gerektiren düğmeler de buna göre açılır.
+    /// Ekran kendi süzgecini uygulayınca da çağrılır.
+    /// </summary>
+    protected void ListeyiGoster()
+    {
+        bool bos = Izgara.DataSource is not ICollection { Count: > 0 };
         if (bos)
             _bos.Goster(BosBilgisi());
         _bos.Visible = bos;
@@ -96,11 +114,6 @@ public class ListeFormu : XtraForm, IYenilenebilir
         foreach (var dugme in _kayitDugmeleri)
             dugme.Enabled = !bos;
         TemayiUygula();
-        Gorunum.ExpandAllGroups();
-
-        if (seciliId is int id)
-            KaydaOdaklan(id);
-        Konum = konum; // telefondan gelen değişiklik kullanıcının baktığı yeri kaydırmasın
     }
 
     /// <summary>Kaydırma konumu.</summary>
@@ -110,10 +123,10 @@ public class ListeFormu : XtraForm, IYenilenebilir
         set => Gorunum.TopRowIndex = value;
     }
 
-    /// <summary>Hiç kayıt yok mu; süzgeç kullanan ekran, süzülmemiş sayıya bakar.</summary>
-    protected virtual bool KayitYok => Izgara.DataSource is not ICollection { Count: > 0 };
-
-    /// <summary>Hiç kayıt yokken tablonun yerinde görünen açıklama.</summary>
+    /// <summary>
+    /// Görünecek kayıt yokken tablonun yerinde duran açıklama. Kendi süzgeci olan ekran, hiç kayıt olmamasıyla
+    /// aramanın sonuç vermemesini burada ayırır.
+    /// </summary>
     private protected virtual BosBilgi BosBilgisi() => new("inbox", "Henüz kayıt yok", "Eklediğin kayıtlar burada listelenir.");
 
     protected virtual void Yukle()
@@ -143,10 +156,15 @@ public class ListeFormu : XtraForm, IYenilenebilir
             Guvenli(SatiraCiftTiklandi);
     }
 
-    /// <summary>Odaktaki satırın kaydı; grup satırı ya da boş tabloda kullanıcıyı uyarıp null döner.</summary>
+    /// <summary>
+    /// Odaktaki kayıt; odak grup başlığındaysa null. GetFocusedRow tek başına yetmez: başlıkta grubun ilk kaydını döndürür.
+    /// </summary>
+    private object? OdaktakiKayit => Etkin.IsDataRow(Etkin.FocusedRowHandle) ? Etkin.GetFocusedRow() : null;
+
+    /// <summary>Odaktaki satırın kaydı; grup başlığında ya da boş tabloda kullanıcıyı uyarıp null döner.</summary>
     protected T? SeciliKayit<T>() where T : class
     {
-        if (Etkin.GetFocusedRow() is T kayit)
+        if (OdaktakiKayit is T kayit)
             return kayit;
 
         XtraMessageBox.Show(this, "Önce listeden bir kayıt seçin.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -163,6 +181,20 @@ public class ListeFormu : XtraForm, IYenilenebilir
             Etkin.FocusedRowHandle = i;
             if (Etkin == Gorunum)
                 Gorunum.MakeRowVisible(i);
+            return;
+        }
+    }
+
+    /// <summary>Eklemeden önceki kimliklerde olmayan kaydı seçer ve görünür yere getirir.</summary>
+    protected void YeniyeOdaklan(IReadOnlySet<int> oncekiler)
+    {
+        for (int i = 0; i < Etkin.DataRowCount; i++)
+        {
+            if (Etkin.GetRow(i) is not BaseEntity kayit || oncekiler.Contains(kayit.Id))
+                continue;
+
+            KaydaOdaklan(kayit.Id);
+            (Etkin as TileView)?.MakeRowVisible(i);
             return;
         }
     }

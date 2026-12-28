@@ -86,7 +86,7 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
             Buton(macButonlari, "Sonuç gir", Simgeler.Onayla, SeciliMacaSonucGir),
             Buton(macButonlari, "Sonucu sil", Simgeler.Sil, SeciliMacinSonucunuSil),
             Buton(macButonlari, "AI Spiker", Simgeler.Mikrofon, SeciliMaciSpikerdaAc),
-            Buton(macButonlari, "AI Tahmin", Simgeler.YapayZeka, () => MacOnuFormu.Ac(ParentForm, SeciliMac()?.Id))
+            Buton(macButonlari, "AI Tahmin", Simgeler.YapayZeka, () => { if (SeciliMac() is { } mac) MacOnuFormu.Ac(ParentForm, mac.Id); })
         ];
         Buton(macButonlari, "Duyuru yaz", "megaphone", () => DuyuruFormu.Ac(ParentForm, _turnuvaId));
         Buton(macButonlari, "PDF rapor", Simgeler.Pdf, () => RaporlarFormu.Ac(ParentForm, _turnuvaId));
@@ -148,8 +148,9 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
     public void VerileriYenile()
     {
-        int? seciliMac = (_gvMaclar.GetFocusedRow() as MacSatiri)?.Id;
-        int ustSatir = _gvMaclar.TopRowIndex;
+        int? seciliMac = OdaktakiMac?.Id;
+        int odak = _gvMaclar.FocusedRowHandle, ustSatir = _gvMaclar.TopRowIndex;
+        bool grupta = _gvMaclar.IsGroupRow(odak);
 
         _turnuva = _servis.DetayGetir(_turnuvaId);
         if (_turnuva is null)
@@ -197,9 +198,13 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
             .ToList();
         _gvMaclar.ExpandAllGroups();
         // İlk açılışta canlı, yoksa sıradaki maç seçili gelir: "Canlı başlat" hemen doğru maçta durur.
-        if ((seciliMac ?? SiradakiMac(t)?.Id) is int id)
+        if (_ilkYukleme)
+            seciliMac = SiradakiMac(t)?.Id;
+        if (seciliMac is int id)
             MacaOdaklan(id);
-        if (seciliMac is not null)
+        else if (grupta && _gvMaclar.IsValidRowHandle(odak))
+            _gvMaclar.FocusedRowHandle = odak; // odak tur başlığındaysa bir maça kaymasın
+        if (!_ilkYukleme)
             _gvMaclar.TopRowIndex = ustSatir; // telefondan gelen gol kullanıcının baktığı yeri kaydırmasın
         SecimiYansit();
 
@@ -241,16 +246,22 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
     /// <summary>
     /// Seçili maçı ağaçta çerçeveler ve düğmeleri durumuna göre ayarlar: "Canlı başlat" ya da "Canlı panel" yazar,
-    /// oynanmış maçta ikisi de kapalıdır.
+    /// maç seçili değilken ve oynanmış maçta ikisi de kapalıdır.
     /// </summary>
     private void SecimiYansit()
     {
-        var mac = _gvMaclar.GetFocusedRow() as MacSatiri;
+        var mac = OdaktakiMac;
         _agac.SeciliMac = mac?.Id;
         _btnCanli.Text = mac?.DurumKodu == MacDurumu.Canli ? "Canlı panel" : "Canlı başlat";
-        _btnCanli.Enabled = _btnHakem.Enabled = mac?.DurumKodu != MacDurumu.Oynandi;
+        _btnCanli.Enabled = _btnHakem.Enabled = mac is not null && mac.DurumKodu != MacDurumu.Oynandi;
         DugmeleriBoya();
     }
+
+    /// <summary>
+    /// İki sekmenin ortak seçimi; odak tur başlığındaysa null. GetFocusedRow tek başına yetmez: başlıkta turun ilk maçını döndürür.
+    /// </summary>
+    private MacSatiri? OdaktakiMac =>
+        _gvMaclar.IsDataRow(_gvMaclar.FocusedRowHandle) ? _gvMaclar.GetFocusedRow() as MacSatiri : null;
 
     private void DugmeleriBoya()
     {
@@ -305,13 +316,14 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
     private MacSatiri? SeciliMac()
     {
-        if (_gvMaclar.GetFocusedRow() is MacSatiri mac)
+        if (OdaktakiMac is { } mac)
             return mac;
 
         XtraMessageBox.Show(this, "Önce listeden bir maç seçin.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return null;
     }
 
+    /// <summary>Maçı iki sekmede birden seçer; bulunamazsa eski maç seçili kalmasın diye seçimi kaldırır.</summary>
     private void MacaOdaklan(int macId)
     {
         for (int i = 0; i < _gvMaclar.DataRowCount; i++)
@@ -322,6 +334,8 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
                 return;
             }
         }
+
+        _gvMaclar.FocusedRowHandle = -1; // ilk tur başlığı: maç seçili değil (ızgara geçersiz satırı kabul etmez)
     }
 
     /// <summary>Başlık ve bilgi satırını alt alta dizer; yazı tipi ve ekran ölçeği ne olursa olsun çakışmazlar.</summary>
@@ -335,6 +349,10 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private void MacTablosunuHazirla()
     {
         TabloAyarlari(_gvMaclar);
+        // Ağaçta tıklanan her maç bu listede de bulunmalı; süzgeç onu gizlerse seçim eski maçta kalırdı.
+        _gvMaclar.OptionsCustomization.AllowFilter = false;
+        _gvMaclar.OptionsFilter.AllowFilterEditor = false;
+        _gvMaclar.OptionsFind.AllowFindPanel = false;
         var resim = ResimEditoru(_izgaraMaclar);
 
         var tur = _gvMaclar.Columns.AddField(nameof(MacSatiri.Tur));
