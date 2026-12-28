@@ -29,6 +29,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private readonly LabelControl _lblBaslik = Baslik("Ana sayfa", 21f);
     private readonly LabelControl _lblTarih = Etiket();
     private readonly SimpleButton _btnYeni;
+    private readonly SimpleButton _btnSahne;
 
     private readonly KartPaneli _macKarti = new();
     private readonly SkorDuvari _duvar = new() { AltKoseDuz = true };
@@ -69,13 +70,15 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
         AutoScroll = true;
 
         _btnYeni = Dugme(this, "Yeni turnuva", YeniTurnuva);
+        _btnSahne = Dugme(this, "Sahne modu", () => (ParentForm as AnaForm)?.SahneAc());
+        _btnSahne.ToolTip = "Canlı skoru, eleme ağacını ve krallıkları projeksiyonda tam ekran göster (F11)";
         _btnMac = Dugme(this, string.Empty, () => _macIslemi?.Invoke());
         _btnTumMaclar = Dugme(this, "Tüm maçlar", Ekran<MaclarFormu>);
         _btnTumMaclar.PaintStyle = PaintStyles.Light;
         _btnQr = Dugme(this, string.Empty, QrDugmesineBasildi);
         foreach (var etiket in new[] { _lblTarih, _lblMac, _lblMacAlt, _lblQr })
             etiket.Appearance.Font = GovdeYazisi();
-        foreach (var dugme in new[] { _btnYeni, _btnMac, _btnTumMaclar, _btnQr })
+        foreach (var dugme in new[] { _btnYeni, _btnSahne, _btnMac, _btnTumMaclar, _btnQr })
             dugme.Appearance.Font = GovdeYazisi();
         _lblMac.Appearance.FontStyleDelta = FontStyle.Bold;
 
@@ -100,7 +103,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _turnuvaKarti.Controls.AddRange(_turnuvalar);
         _turnuvaKarti.Controls.Add(_bosTurnuva);
 
-        Controls.AddRange(new Control[] { _lblBaslik, _lblTarih, _btnYeni, _macKarti, _lblMaclar, _btnTumMaclar });
+        Controls.AddRange(new Control[] { _lblBaslik, _lblTarih, _btnSahne, _btnYeni, _macKarti, _lblMaclar, _btnTumMaclar });
         Controls.AddRange(_maclar);
         Controls.AddRange(new Control[] { _bosMacKarti, _qrKarti, _sampiyon, _bosSampiyonKarti, _turnuvaKarti });
 
@@ -350,6 +353,7 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _lblTarih.Appearance.ForeColor = _lblMacAlt.Appearance.ForeColor = _lblQr.Appearance.ForeColor = renk.Metin2;
         _btnTumMaclar.Appearance.ForeColor = renk.MorMetin;
         Boya(_btnYeni, "plus", ana: true);
+        Boya(_btnSahne, "presentation");
         if (_veri is not null)
         {
             DuvariGoster(_veri); // düğme simgesinin rengi
@@ -389,9 +393,11 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
         int kaydir = AutoScrollPosition.Y;
         int sol = O(22), sag = ClientSize.Width - O(24);
         int yeni = Genislik(_btnYeni);
+        int sahne = Genislik(_btnSahne);
         _btnYeni.Bounds = new Rectangle(sag - yeni, kaydir + O(12), yeni, O(36));
-        _lblBaslik.Bounds = new Rectangle(sol, kaydir + O(6), _btnYeni.Left - sol - O(8), O(34));
-        _lblTarih.Bounds = new Rectangle(sol, kaydir + O(40), _btnYeni.Left - sol - O(8), O(20));
+        _btnSahne.Bounds = new Rectangle(_btnYeni.Left - O(8) - sahne, kaydir + O(12), sahne, O(36));
+        _lblBaslik.Bounds = new Rectangle(sol, kaydir + O(6), _btnSahne.Left - sol - O(8), O(34));
+        _lblTarih.Bounds = new Rectangle(sol, kaydir + O(40), _btnSahne.Left - sol - O(8), O(20));
 
         int ust = O(74), sagSutun = Math.Clamp((int)(ClientSize.Width * 0.28), O(312), O(400));
         int solSutun = sag - sagSutun - O(20) - sol;

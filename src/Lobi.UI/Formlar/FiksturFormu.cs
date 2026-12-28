@@ -140,6 +140,9 @@ public class FiksturFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
     public int TurnuvaId => _turnuvaId;
 
+    /// <summary>Ekranda eleme ağacı varsa turnuvanın kimliği; ligde ve fikstür oluşmadan null.</summary>
+    public int? AgacTurnuvaId => _turnuva is ElemeTurnuvasi { Maclar.Count: > 0 } ? _turnuvaId : null;
+
     /// <summary>Turnuvanın fikstür ekranını açar; zaten açıksa ona geçer.</summary>
     public static void Ac(Form? anaForm, int turnuvaId)
     {

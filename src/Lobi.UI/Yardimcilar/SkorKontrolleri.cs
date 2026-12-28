@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using DevExpress.XtraEditors;
+using Lobi.Business.Servisler;
 using Lobi.Entities;
 
 namespace Lobi.UI.Yardimcilar;
@@ -360,7 +361,54 @@ internal sealed class KartPaneli : Panel
 }
 
 /// <summary>Olay akışındaki bir satır: solda dakika ya da harita sırası, plaka, metin ve sağda skor.</summary>
-internal sealed record OlaySatiri(string Sol, Takim Takim, string Metin, string? Ek, string Skor);
+internal sealed record OlaySatiri(string Sol, Takim Takim, string Metin, string? Ek, string Skor)
+{
+    /// <summary>Maçın olayları, en yenisi başta. Golde sağdaki skor o golden sonraki skordur.</summary>
+    public static List<OlaySatiri> Listele(Mac mac, NickBulucu nickler)
+    {
+        var satirlar = new List<OlaySatiri>();
+        int skor1 = 0, skor2 = 0, haritaNo = 0;
+        foreach (var olay in mac.Olaylar.OrderBy(o => o.Id))
+        {
+            bool birinci = olay.TakimId == mac.Takim1Id;
+            var takim = birinci ? mac.Takim1 : mac.Takim2;
+            if (birinci)
+                skor1++;
+            else
+                skor2++;
+
+            satirlar.Add(olay.Tur == OlayTuru.Harita
+                ? new OlaySatiri($"{++haritaNo}. harita", takim, olay.HaritaAdi ?? string.Empty, null, $"{olay.HaritaSkor1}–{olay.HaritaSkor2}")
+                : new OlaySatiri(
+                    olay.Dakika is int dakika ? $"{dakika}. dk" : "–",
+                    takim,
+                    olay.OyuncuId is int atan ? nickler.Bul(mac, atan) : "Gol",
+                    olay.AsistOyuncuId is int asist ? $"asist {nickler.Bul(mac, asist)}" : null,
+                    $"{skor1}–{skor2}"));
+        }
+
+        satirlar.Reverse();
+        return satirlar;
+    }
+}
+
+/// <summary>Maç olaylarındaki oyuncuların adları; bir kez bulunan ad saklanır.</summary>
+internal sealed class NickBulucu
+{
+    private readonly Dictionary<int, string> _nickler = new();
+
+    /// <param name="mac">Kadroları yüklü olmalıdır.</param>
+    public string Bul(Mac mac, int oyuncuId)
+    {
+        var kadrodaki = mac.Takim1.Oyuncular.Concat(mac.Takim2.Oyuncular).FirstOrDefault(o => o.Id == oyuncuId);
+        if (kadrodaki is not null)
+            return kadrodaki.Nick;
+        // Maçtan sonra takım değiştiren oyuncu iki kadroda da yoktur.
+        if (!_nickler.TryGetValue(oyuncuId, out var nick))
+            _nickler[oyuncuId] = nick = new OyuncuServisi().Getir(oyuncuId)?.Nick ?? "Silinmiş oyuncu";
+        return nick;
+    }
+}
 
 /// <summary>Canlı maçın olay akışı; en yeni olay en üsttedir, sığmazsa kaydırılır.</summary>
 internal sealed class OlayListesi : XtraScrollableControl
@@ -375,6 +423,18 @@ internal sealed class OlayListesi : XtraScrollableControl
     {
         _tuval = new Tuval(this);
         Controls.Add(_tuval);
+    }
+
+    /// <summary><see cref="CizimKontrolu.SahneOlcegi"/> ile aynı; satır yüksekliğini de belirler.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public float? SahneOlcegi
+    {
+        get => _tuval.SahneOlcegi;
+        set
+        {
+            _tuval.SahneOlcegi = value;
+            TuvaliBoyutla();
+        }
     }
 
     public void Goster(IReadOnlyList<OlaySatiri> satirlar, string bosMesaj)
@@ -402,7 +462,7 @@ internal sealed class OlayListesi : XtraScrollableControl
     private void TuvaliBoyutla()
     {
         // Boş listede tuval mesaj için bütün alanı kaplar; kaydırma çubuğuna yer yalnızca satırlar sığmayınca ayrılır.
-        int yukseklik = _satirlar.Count == 0 ? Height : _satirlar.Count * LogicalToDeviceUnits(SatirYuksekligi);
+        int yukseklik = _satirlar.Count == 0 ? Height : _satirlar.Count * _tuval.Satir;
         int cubuk = yukseklik > Height ? SystemInformation.GetVerticalScrollBarWidthForDpi(DeviceDpi) + LogicalToDeviceUnits(4) : 0;
         _tuval.Size = new Size(Math.Max(0, Width - cubuk), yukseklik);
         AutoScrollMinSize = new Size(0, yukseklik);
@@ -412,6 +472,8 @@ internal sealed class OlayListesi : XtraScrollableControl
 
     private sealed class Tuval(OlayListesi liste) : CizimKontrolu
     {
+        public int Satir => O(SatirYuksekligi);
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -428,7 +490,7 @@ internal sealed class OlayListesi : XtraScrollableControl
                 return;
             }
 
-            int h = O(SatirYuksekligi);
+            int h = Satir;
             int skorGenisligi = O(72);
             int plaka = O(24);
             using var cizgi = new Pen(renk.Cizgi);

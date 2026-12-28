@@ -35,6 +35,7 @@ public partial class AnaForm : FluentDesignForm
     private EkranKaydi? _etkin;
     private AccordionControlElement? _tiklananOge;
     private Bildirimler? _bildirimler;
+    private SahneModuFormu? _sahne;
     private int _bekleyenBasvuru; // menüdeki Başvurular öğesinin rozeti
     private bool _webdenDegisti; // telefondan gelen, henüz ekrana yansımamış değişiklik var
     private bool _oyDegisti; // aynısı, yalnızca taraftar oyları için
@@ -133,6 +134,50 @@ public partial class AnaForm : FluentDesignForm
         Goster(kayit);
         FazlaEkranlariKapat();
         return (TForm)kayit.Form;
+    }
+
+    /// <summary>
+    /// Sahne modunu ana pencerenin bulunduğu ekranda açar. Görünen ekran neyi gösteriyorsa sahne de onunla başlar:
+    /// eleme fikstüründe ağaç, canlı panelde o maç, krallıklarda o tablo; ötekilerde canlı skor.
+    /// </summary>
+    public void SahneAc()
+    {
+        var istek = _etkin?.Form switch
+        {
+            CanliMacFormu panel => new SahneIstegi(SahneGorunumu.Skor, MacId: panel.MacId),
+            FiksturFormu { AgacTurnuvaId: int turnuva } => new SahneIstegi(SahneGorunumu.Agac, TurnuvaId: turnuva),
+            KrallikFormu { Gosterilen: var (oyun, kod) } => new SahneIstegi(SahneGorunumu.Krallik, OyunId: oyun, KrallikKodu: kod),
+            _ => new SahneIstegi(SahneGorunumu.Skor)
+        };
+        if (_sahne is not null)
+        {
+            _sahne.Goster(istek);
+            _sahne.Activate();
+            return;
+        }
+
+        var sahne = new SahneModuFormu(istek) { Bounds = Screen.FromControl(this).Bounds };
+        sahne.FormClosed += (_, _) =>
+        {
+            _sahne = null;
+            if (_bildirimler is not null)
+                _bildirimler.Sessiz = false;
+            if (!_kapaniyor)
+                Activate();
+        };
+        _sahne = sahne;
+        if (_bildirimler is not null)
+            _bildirimler.Sessiz = true;
+        sahne.Show(this);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData != Keys.F11)
+            return base.ProcessCmdKey(ref msg, keyData);
+        if (!SahneModuFormu.TusBasiliTutuluyor(msg))
+            Islem.Guvenli(this, SahneAc);
+        return true;
     }
 
     private AccordionControlElement? VarsayilanOge(Form form) => form switch

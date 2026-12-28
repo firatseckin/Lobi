@@ -16,7 +16,21 @@ internal abstract class CizimKontrolu : Control
     /// <summary>Yazı ölçerken verilecek sınır; Size.Empty verilirse "..." ile kısaltılan yazı sıfıra sığdırılmaya çalışılır.</summary>
     protected static readonly Size Sinirsiz = new(int.MaxValue, int.MaxValue);
 
-    protected float Olcek => DeviceDpi / 96f;
+    /// <summary>
+    /// Sahne modunda ölçek ekran ayarından değil projeksiyonun boyundan gelir; null ise ekranın kendi ölçeği kullanılır.
+    /// </summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public float? SahneOlcegi
+    {
+        get;
+        set
+        {
+            field = value;
+            Invalidate();
+        }
+    }
+
+    protected float Olcek => SahneOlcegi ?? DeviceDpi / 96f;
 
     protected int O(float piksel) => (int)Math.Round(piksel * Olcek);
 

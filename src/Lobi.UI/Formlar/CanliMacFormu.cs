@@ -18,12 +18,13 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
     private readonly int _macId;
     private readonly CanliMacServisi _servis = new();
     private readonly MacServisi _macServisi = new();
-    private readonly Dictionary<int, string> _nickler = new();
+    private readonly NickBulucu _nickler = new();
 
     private readonly LabelControl _lblBaslik = Etiket();
     private readonly LabelControl _lblAlt = Etiket();
     private readonly SimpleButton _btnHakem;
     private readonly SimpleButton _btnYayin;
+    private readonly SimpleButton _btnSahne;
     private readonly SkorDuvari _duvar = new();
     private readonly KartPaneli _girisKarti = new();
     private readonly KartPaneli _olayKarti = new();
@@ -77,6 +78,8 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
         _btnHakem = Dugme("Hakem QR'ı", () => BaglantiFormu.Hakem(this, _macId));
         _btnYayin = Dugme("Yayın bağlantısı", YayinBaglantisiniDuzenle);
+        _btnSahne = Dugme("Sahne modu", () => (ParentForm as AnaForm)?.SahneAc());
+        _btnSahne.ToolTip = "Bu maçı projeksiyonda tam ekran göster (F11)";
         _btnKaydet = Dugme("Kaydet", GirisiKaydet);
         _btnGeriAl = Dugme("Son olayı geri al", SonOlayiGeriAl);
         _btnIptal = Dugme("Başlatmayı geri al", BaslatmayiGeriAl);
@@ -132,7 +135,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _olayKarti.Controls.AddRange(new Control[] { _lblOlaylar, _btnGeriAl, _olaylar });
         Controls.AddRange(new Control[]
         {
-            _lblBaslik, _lblAlt, _btnHakem, _btnYayin, _duvar, _girisKarti, _olayKarti, _lblIpucu, _btnIptal, _btnAna
+            _lblBaslik, _lblAlt, _btnSahne, _btnHakem, _btnYayin, _duvar, _girisKarti, _olayKarti, _lblIpucu, _btnIptal, _btnAna
         });
 
         TemayiUygula();
@@ -197,7 +200,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
                 kontrol.Enabled = girilebilir;
         }
 
-        var satirlar = OlaySatirlari(mac);
+        var satirlar = OlaySatiri.Listele(mac, _nickler);
         _olaylar.Goster(satirlar, espor ? "Henüz biten harita yok." : "Henüz gol yok.");
         _btnGeriAl.Enabled = canli && satirlar.Count > 0;
         _btnHakem.Enabled = !oynandi;
@@ -221,7 +224,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         if (!espor)
         {
             return new IstatistikServisi().MvpOnerisi(mac.Id) is int id
-                ? $"Bitirince MVP önerisi {Nick(id)} olarak gelir, değiştirebilirsin."
+                ? $"Bitirince MVP önerisi {_nickler.Bul(mac, id)} olarak gelir, değiştirebilirsin."
                 : "Girdiğin goller takip eden telefonlarda birkaç saniyede görünür.";
         }
 
@@ -454,45 +457,6 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         VeriOlaylari.Bildir(this);
     }
 
-    /// <summary>Olay satırları, en yenisi başta. Golde sağdaki skor o golden sonraki skordur.</summary>
-    private List<OlaySatiri> OlaySatirlari(Mac mac)
-    {
-        var satirlar = new List<OlaySatiri>();
-        int skor1 = 0, skor2 = 0, haritaNo = 0;
-        foreach (var olay in mac.Olaylar.OrderBy(o => o.Id))
-        {
-            bool birinci = olay.TakimId == mac.Takim1Id;
-            var takim = birinci ? mac.Takim1 : mac.Takim2;
-            if (birinci)
-                skor1++;
-            else
-                skor2++;
-
-            satirlar.Add(olay.Tur == OlayTuru.Harita
-                ? new OlaySatiri($"{++haritaNo}. harita", takim, olay.HaritaAdi ?? string.Empty, null, $"{olay.HaritaSkor1}–{olay.HaritaSkor2}")
-                : new OlaySatiri(
-                    olay.Dakika is int dakika ? $"{dakika}. dk" : "–",
-                    takim,
-                    olay.OyuncuId is int atan ? Nick(atan) : "Gol",
-                    olay.AsistOyuncuId is int asist ? $"asist {Nick(asist)}" : null,
-                    $"{skor1}–{skor2}"));
-        }
-
-        satirlar.Reverse();
-        return satirlar;
-    }
-
-    private string Nick(int oyuncuId)
-    {
-        var kadrodaki = _mac!.Takim1.Oyuncular.Concat(_mac.Takim2.Oyuncular).FirstOrDefault(o => o.Id == oyuncuId);
-        if (kadrodaki is not null)
-            return kadrodaki.Nick;
-        // Maçtan sonra takım değiştiren oyuncu iki kadroda da yoktur.
-        if (!_nickler.TryGetValue(oyuncuId, out var nick))
-            _nickler[oyuncuId] = nick = new OyuncuServisi().Getir(oyuncuId)?.Nick ?? "Silinmiş oyuncu";
-        return nick;
-    }
-
     private void TemayiUygula()
     {
         var renk = TasarimRenkleri.Secili;
@@ -502,7 +466,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _olaylar.TemayiUygula();
         _sayac1.TemayiUygula();
         _sayac2.TemayiUygula();
-        foreach (var (dugme, simge) in new[] { (_btnHakem, "qr-code"), (_btnYayin, "link"), (_btnGeriAl, "undo-2"), (_btnIptal, "undo-2") })
+        foreach (var (dugme, simge) in new[] { (_btnHakem, "qr-code"), (_btnYayin, "link"), (_btnSahne, "presentation"), (_btnGeriAl, "undo-2"), (_btnIptal, "undo-2") })
             dugme.ImageOptions.SvgImage = Simgeler.Cizgi(simge, renk.Metin);
         TakimSeciminiGoster();
         if (_mac is not null)
@@ -526,7 +490,7 @@ public class CanliMacFormu : XtraForm, IYenilenebilir, IKendiBasligi
         int y = O(4);
 
         int x = sag;
-        foreach (var dugme in new[] { _btnYayin, _btnHakem })
+        foreach (var dugme in new[] { _btnYayin, _btnHakem, _btnSahne })
         {
             int w = DugmeGenisligi(dugme);
             x -= w;

@@ -34,6 +34,20 @@ internal sealed class Bildirimler : IDisposable
         };
     }
 
+    /// <summary>Sahne modu açıkken true: baloncuklar projeksiyonun üstüne çıkmaz, açık olanlar kapanır.</summary>
+    public bool Sessiz
+    {
+        get;
+        set
+        {
+            field = value;
+            if (!value)
+                return;
+            foreach (var form in _baloncuk.AlertFormList.ToList())
+                form.Close();
+        }
+    }
+
     /// <summary>
     /// Değişikliği işler; arayüz iş parçacığında çağrılır. Bildirim gösterilememesi hiçbir işi durdurmaz.
     /// </summary>
@@ -41,7 +55,8 @@ internal sealed class Bildirimler : IDisposable
     {
         try
         {
-            if (_servis.Isle(degisiklik) is { } bildirim)
+            // Sessizken de işlenir: sonradan aynı olay yeni sanılmasın.
+            if (_servis.Isle(degisiklik) is { } bildirim && !Sessiz)
                 _baloncuk.Show(_anaForm, new AlertInfo(bildirim.Baslik, bildirim.Metin) { Tag = bildirim });
         }
         catch (Exception hata)

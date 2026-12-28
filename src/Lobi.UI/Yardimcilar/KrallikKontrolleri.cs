@@ -7,6 +7,7 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
+using Lobi.Business.Servisler;
 using Lobi.Entities;
 
 namespace Lobi.UI.Yardimcilar;
@@ -22,6 +23,57 @@ namespace Lobi.UI.Yardimcilar;
 internal sealed record KralSatiri(
     int Sira, int? OyuncuId, string Ad, Takim Takim, string Deger, double Oran, string Ozet, string KisaOzet,
     IReadOnlyList<string> Sutunlar);
+
+/// <summary>Krallık tablolarını ekrana hazır satırlara çevirir; Krallıklar ekranı ve sahne modu kullanır.</summary>
+internal static class KralSatirlari
+{
+    /// <summary>Satırlar ve sağdaki sayı sütunlarının başlıkları.</summary>
+    public static (List<KralSatiri> Satirlar, List<string> Basliklar) Getir(Oyun oyun, KrallikTuru tur, int? turnuvaId, int enCok) =>
+        tur.Kod == KrallikTuru.HaritaKodu ? Haritalar(oyun.Id, turnuvaId) : Oyuncular(oyun, tur, turnuvaId, enCok);
+
+    private static (List<KralSatiri>, List<string>) Oyuncular(Oyun oyun, KrallikTuru tur, int? turnuvaId, int enCok)
+    {
+        var brans = oyun.Brans;
+        var asil = brans.KrallikAlanlari.FirstOrDefault(a => a.Kod == tur.Kod); // MVP bir istatistik alanı değildir
+        var digerleri = brans.IstatistikAlanlari.Where(a => a.Kod != tur.Kod).ToList();
+        var tablo = new IstatistikServisi().KrallikAyrintilari(oyun.Id, tur.Kod, turnuvaId, enCok);
+        decimal enIyi = tablo.Count == 0 ? 1 : tablo[0].Satir.Deger;
+
+        var satirlar = tablo.Select(a =>
+        {
+            var s = a.Satir;
+            string deger = Metinler.Deger(tur.Kod, s.Deger);
+            string diger = Metinler.Degerler(digerleri, a.Toplamlar);
+            // Küçük kartta tek bir yan bilgiye yer var; sıfırsa yazılmaz.
+            string kisa = Metinler.Degerler(
+                digerleri.Where(d => d.YuksekIyi && a.Toplamlar.GetValueOrDefault(d.Kod) > 0).Take(1), a.Toplamlar);
+            // K/D zaten kill ve death'ten çıkar; cümlede oran değil onlar yazar.
+            string baslica = asil is null ? $"{deger} MVP" : tur.Kod == "KD" ? string.Empty : $"{deger} {Metinler.KucukAd(asil)}";
+            return new KralSatiri(
+                s.Sira, s.OyuncuId, s.Nick, a.Takim, deger, (double)(s.Deger / enIyi),
+                $"{s.MacSayisi} maçta {string.Join(", ", new[] { baslica, diger }.Where(m => m.Length > 0))}",
+                kisa,
+                [
+                    deger,
+                    .. digerleri.Select(d => a.Toplamlar.TryGetValue(d.Kod, out var v) ? Metinler.Deger(d.Kod, v) : "–"),
+                    s.MacSayisi.ToString()
+                ]);
+        }).ToList();
+        return (satirlar, [asil?.Ad ?? "MVP", .. digerleri.Select(d => d.Ad), "Maç"]);
+    }
+
+    private static (List<KralSatiri>, List<string>) Haritalar(int oyunId, int? turnuvaId)
+    {
+        var tablo = new IstatistikServisi().HaritaSiralamasi(oyunId, turnuvaId);
+        double enIyi = tablo.Count == 0 ? 1 : Math.Max(1, tablo[0].Satir.Yuzde);
+        var satirlar = tablo.Select(t => new KralSatiri(
+            t.Satir.Sira, null, t.Takim.Ad, t.Takim, $"%{t.Satir.Yuzde}", t.Satir.Yuzde / enIyi,
+            $"{t.Satir.Oynanan} haritada {t.Satir.Kazanilan} galibiyet",
+            $"{t.Satir.Oynanan} haritada {t.Satir.Kazanilan} galibiyet",
+            [$"%{t.Satir.Yuzde}", t.Satir.Kazanilan.ToString(), t.Satir.Oynanan.ToString()])).ToList();
+        return (satirlar, ["Oran", "Kazanılan", "Oynanan"]);
+    }
+}
 
 /// <summary>Fareyle ve klavyeyle basılabilen, kendi çizen kontrollerin ortak davranışı.</summary>
 internal abstract class BasilabilirCizim : CizimKontrolu

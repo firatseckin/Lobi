@@ -20,7 +20,6 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
     /// <summary>Turnuva listesinde "Tüm turnuvalar" satırının değeri.</summary>
     private const int TumTurnuvalar = 0;
 
-    private readonly IstatistikServisi _servis = new();
     private readonly LabelControl _lblBaslik = Baslik("Krallıklar", 21f);
     private readonly LabelControl _lblAlt = Etiket();
     private readonly LabelControl _lblOyun = Etiket("Oyun");
@@ -83,6 +82,9 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
         FormClosed += (_, _) => UserLookAndFeel.Default.StyleChanged -= temaDegisti;
     }
 
+    /// <summary>Gösterilen oyun ve tablonun kodu; oyun yoksa null.</summary>
+    public (int? OyunId, string? Kod) Gosterilen => (_oyunId, _kod);
+
     private void SecimKur(LookUpEdit lkp, string ad, int listeGenisligi)
     {
         lkp.Properties.ValueMember = nameof(Secenek.Id);
@@ -141,7 +143,7 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
         _sekmeler.Goster(kralliklar.Select(k => new Sekme(k.Kod, k.Baslik)).ToList(), tur.Kod, "Krallık türü");
 
         int? turnuva = _turnuvaId == TumTurnuvalar ? null : _turnuvaId;
-        var (satirlar, basliklar) = tur.Kod == KrallikTuru.HaritaKodu ? HaritaSatirlari(oyun.Id, turnuva) : OyuncuSatirlari(oyun, tur, turnuva);
+        var (satirlar, basliklar) = KralSatirlari.Getir(oyun, tur, turnuva, SatirSiniri);
         if (satirlar.Count == 0)
         {
             bool macVar = oyununTurnuvalari.Any(t => (turnuva is null || t.Id == turnuva) && t.Maclar.Any(m => m.Durum == MacDurumu.Oynandi));
@@ -165,49 +167,6 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
             lkp.Properties.DataSource = yeni;
         lkp.Properties.DropDownRows = Math.Clamp(yeni.Count, 1, 12);
         lkp.EditValue = secili;
-    }
-
-    private (List<KralSatiri>, List<string>) OyuncuSatirlari(Oyun oyun, KrallikTuru tur, int? turnuvaId)
-    {
-        var brans = oyun.Brans;
-        var asil = brans.KrallikAlanlari.FirstOrDefault(a => a.Kod == tur.Kod); // MVP bir istatistik alanı değildir
-        var digerleri = brans.IstatistikAlanlari.Where(a => a.Kod != tur.Kod).ToList();
-        var tablo = _servis.KrallikAyrintilari(oyun.Id, tur.Kod, turnuvaId, SatirSiniri);
-        decimal enIyi = tablo.Count == 0 ? 1 : tablo[0].Satir.Deger;
-
-        var satirlar = tablo.Select(a =>
-        {
-            var s = a.Satir;
-            string deger = Metinler.Deger(tur.Kod, s.Deger);
-            string diger = Metinler.Degerler(digerleri, a.Toplamlar);
-            // Küçük kartta tek bir yan bilgiye yer var; sıfırsa yazılmaz.
-            string kisa = Metinler.Degerler(
-                digerleri.Where(d => d.YuksekIyi && a.Toplamlar.GetValueOrDefault(d.Kod) > 0).Take(1), a.Toplamlar);
-            // K/D zaten kill ve death'ten çıkar; cümlede oran değil onlar yazar.
-            string baslica = asil is null ? $"{deger} MVP" : tur.Kod == "KD" ? string.Empty : $"{deger} {Metinler.KucukAd(asil)}";
-            return new KralSatiri(
-                s.Sira, s.OyuncuId, s.Nick, a.Takim, deger, (double)(s.Deger / enIyi),
-                $"{s.MacSayisi} maçta {string.Join(", ", new[] { baslica, diger }.Where(m => m.Length > 0))}",
-                kisa,
-                [
-                    deger,
-                    .. digerleri.Select(d => a.Toplamlar.TryGetValue(d.Kod, out var v) ? Metinler.Deger(d.Kod, v) : "–"),
-                    s.MacSayisi.ToString()
-                ]);
-        }).ToList();
-        return (satirlar, [asil?.Ad ?? "MVP", .. digerleri.Select(d => d.Ad), "Maç"]);
-    }
-
-    private (List<KralSatiri>, List<string>) HaritaSatirlari(int oyunId, int? turnuvaId)
-    {
-        var tablo = _servis.HaritaSiralamasi(oyunId, turnuvaId);
-        double enIyi = tablo.Count == 0 ? 1 : Math.Max(1, tablo[0].Satir.Yuzde);
-        var satirlar = tablo.Select(t => new KralSatiri(
-            t.Satir.Sira, null, t.Takim.Ad, t.Takim, $"%{t.Satir.Yuzde}", t.Satir.Yuzde / enIyi,
-            $"{t.Satir.Oynanan} haritada {t.Satir.Kazanilan} galibiyet",
-            $"{t.Satir.Oynanan} haritada {t.Satir.Kazanilan} galibiyet",
-            [$"%{t.Satir.Yuzde}", t.Satir.Kazanilan.ToString(), t.Satir.Oynanan.ToString()])).ToList();
-        return (satirlar, ["Oran", "Kazanılan", "Oynanan"]);
     }
 
     /// <summary>Boş tabloda, bu verinin uygulamanın neresinden girildiğini anlatır.</summary>
