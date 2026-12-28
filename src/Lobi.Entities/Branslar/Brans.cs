@@ -51,6 +51,14 @@ public abstract class Brans
         IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar);
 
     /// <summary>
+    /// <see cref="Toplamlar"/>'ın tek takım için yapılanı. Satırda takım yazmayan branşta <paramref name="satirlar"/>
+    /// önceden o takımın satırlarına indirilmiş olmalıdır.
+    /// </summary>
+    public virtual Dictionary<int, Dictionary<string, decimal>> TakimToplamlari(
+        IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar, int takimId) =>
+        Toplamlar(maclar, satirlar);
+
+    /// <summary>
     /// Maçın MVP önerisi: kazanan (canlı maçta o an önde olan) takımın en iyi değerlere sahip oyuncusu.
     /// Maç başlamadıysa, skor eşitse ya da o takımın verisi yoksa null. Maçın takımları, kadroları ve
     /// olayları yüklü olmalıdır.

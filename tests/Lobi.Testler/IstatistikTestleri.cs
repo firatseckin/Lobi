@@ -315,6 +315,114 @@ public sealed class IstatistikTestleri : IDisposable
     }
 
     [Fact]
+    public void Transfer_SahaMacSayisiKariyerDonemlerineGoredir()
+    {
+        int eski = _ornek.ValorantTakimIdleri[0], yeni = _ornek.ValorantTakimIdleri[3];
+        var oyuncu = Oyuncular(eski)[0];
+        var ilk = Saha(ay: 2);
+        var eskiMaclar = TakiminMaclari(ilk, eski);
+        Oyna(eskiMaclar[0], (eski, oyuncu, null), (eski, oyuncu, null));
+        Oyna(eskiMaclar[1], (eski, oyuncu, null));
+        Oyna(eskiMaclar[2]); // golü yok ama takımdaydı: sayılır
+        foreach (var mac in TakiminMaclari(ilk, yeni).Where(m => eskiMaclar.All(e => e.Id != m.Id)))
+            Oyna(mac); // katılmadan önce oynandı: sayılmaz
+        TransferEt(oyuncu, yeni, new DateTime(2026, 3, 1));
+        var yeniMaclar = TakiminMaclari(Saha(ay: 4), yeni);
+        Oyna(yeniMaclar[0], (yeni, oyuncu, null));
+        Oyna(yeniMaclar[1]);
+
+        var profil = new ProfilServisi().OyuncuProfili(oyuncu);
+
+        Assert.Equal((5, 4m, 0.8m), (profil.IstatistikOzeti.MacSayisi, profil.IstatistikOzeti.Toplamlar["G"], profil.IstatistikOzeti.MacBasina["G"]));
+        Assert.Equal(profil.Istatistik.Mac, profil.IstatistikOzeti.MacSayisi); // aynı ekranda iki farklı maç sayısı olmasın
+        var kral = Assert.Single(_servis.Krallik(_ornek.ValorantId, "G"));
+        Assert.Equal((oyuncu, 4m, 5), (kral.OyuncuId, kral.Deger, kral.MacSayisi));
+    }
+
+    [Fact]
+    public void Transfer_SonMaclarYeniTakiminEskiMaclariniSaymaz()
+    {
+        int eski = _ornek.ValorantTakimIdleri[0], yeni = _ornek.ValorantTakimIdleri[3];
+        var oyuncu = Oyuncular(eski)[0];
+        foreach (var mac in TakiminMaclari(Saha(ay: 2), eski))
+            Oyna(mac, (eski, oyuncu, null), (eski, oyuncu, null));
+        foreach (var mac in TakiminMaclari(Saha(ay: 4), yeni).Where(m => m.Takim1Id != eski && m.Takim2Id != eski))
+            Oyna(mac); // daha yeni ama oyuncu henüz bu takımda değildi
+        TransferEt(oyuncu, yeni, new DateTime(2026, 5, 1));
+
+        var son = _servis.OyuncuOzeti(oyuncu, sonMac: 2);
+
+        Assert.Equal((2, 4m), (son.MacSayisi, son.Toplamlar["G"]));
+        Assert.Equal((3, 6m), (_servis.OyuncuOzeti(oyuncu).MacSayisi, _servis.OyuncuOzeti(oyuncu).Toplamlar["G"]));
+    }
+
+    [Fact]
+    public void Transfer_SahaTakimLideriYalnizcaOTakimIcinAtilanGolleriSayar()
+    {
+        int eski = _ornek.ValorantTakimIdleri[0], yeni = _ornek.ValorantTakimIdleri[3];
+        var oyuncu = Oyuncular(eski)[0];
+        var takimArkadasi = Oyuncular(yeni)[0];
+        Oyna(TakiminMaclari(Saha(ay: 2), eski)[0], (eski, oyuncu, null), (eski, oyuncu, null), (eski, oyuncu, null));
+        TransferEt(oyuncu, yeni, new DateTime(2026, 3, 1));
+        var maclar = TakiminMaclari(Saha(ay: 4), yeni);
+        Oyna(maclar[0], (yeni, oyuncu, null), (yeni, takimArkadasi, null), (yeni, takimArkadasi, null));
+        Oyna(maclar[1]);
+
+        var ozet = _servis.TakimIstatistikleri(yeni);
+
+        var lider = Assert.Single(ozet.Liderler);
+        Assert.Equal(("G", takimArkadasi, 2m), (lider.Alan.Kod, lider.OyuncuId, lider.Deger));
+        Assert.Equal((2, 1m), (ozet.Oyuncular[oyuncu].MacSayisi, ozet.Oyuncular[oyuncu].Toplamlar["G"]));
+        Assert.Equal(4m, _servis.OyuncuOzeti(oyuncu).Toplamlar["G"]); // oyuncunun kendi toplamı bölünmez
+    }
+
+    [Fact]
+    public void Transfer_EsporTakimLideriKariyerDonemineGoredir()
+    {
+        int eski = _ornek.LolTakimIdleri[0], yeni = _ornek.LolTakimIdleri[3];
+        var oyuncu = Oyuncular(eski)[0];
+        var takimArkadasi = Oyuncular(yeni)[0];
+        // Eski takımıyla yeni takımına karşı oynadığı maç da yeni takımın hanesine yazılmaz.
+        var karsi = TakiminMaclari(Espor(ay: 2), eski).Single(m => m.Takim1Id == yeni || m.Takim2Id == yeni);
+        _maclar.SonucGir(karsi.Id, 2, 0);
+        _servis.IstatistikGir(karsi.Id, [new(oyuncu, 30, 1, 9)]);
+        TransferEt(oyuncu, yeni, new DateTime(2026, 3, 1));
+        var mac = TakiminMaclari(Espor(ay: 4), yeni)[0];
+        _maclar.SonucGir(mac.Id, 2, 0);
+        _servis.IstatistikGir(mac.Id, [new(oyuncu, 4, 4, 0), new(takimArkadasi, 6, 3, 0)]);
+
+        var ozet = _servis.TakimIstatistikleri(yeni);
+
+        Assert.Equal(
+            new[] { ("K", takimArkadasi, 6m), ("KD", takimArkadasi, 2m) },
+            ozet.Liderler.Select(l => (l.Alan.Kod, l.OyuncuId, l.Deger)));
+        Assert.Equal((1, 4m), (ozet.Oyuncular[oyuncu].MacSayisi, ozet.Oyuncular[oyuncu].Toplamlar["K"]));
+        Assert.Equal(34m, _servis.OyuncuOzeti(oyuncu).Toplamlar["K"]);
+    }
+
+    /// <summary>Oyuncu uygulamaya maçın tarihinden sonra eklenmişse o günü kapsayan dönem yoktur; verisi yine takımınındır.</summary>
+    [Fact]
+    public void EsporTakimLideri_DonemiOlmayanMactaBugunkuTakimSayilir()
+    {
+        var mac = OynanmisEsporMaci();
+        var oyuncu = Oyuncular(mac.Takim1Id)[0];
+        using (var db = _veritabani.Context())
+        {
+            var kayit = db.Oyuncular.Find(oyuncu)!;
+            kayit.TakimaKatilmaTarihi = new DateTime(2026, 6, 1);
+            db.TransferKayitlari.Add(new TransferKaydi
+            {
+                OyuncuId = oyuncu, YeniTakimId = mac.Takim1Id, YeniTakimAdi = "Takım", Tarih = new DateTime(2026, 6, 1)
+            });
+            db.SaveChanges();
+        }
+
+        _servis.IstatistikGir(mac.Id, [new(oyuncu, 5, 1, 0)]);
+
+        Assert.Equal(oyuncu, _servis.TakimIstatistikleri(mac.Takim1Id).Liderler[0].OyuncuId);
+    }
+
+    [Fact]
     public void SonucuSil_IstatistikleriDeSiler()
     {
         var turnuva = Espor();
@@ -360,13 +468,32 @@ public sealed class IstatistikTestleri : IDisposable
         Assert.Throws<DogrulamaHatasi>(() => _servis.OyuncuOzeti(9999));
     }
 
-    private Turnuva Espor() => Lig(_ornek.LolId, _ornek.LolTakimIdleri);
+    private Turnuva Espor(int ay = 2) => Lig(_ornek.LolId, _ornek.LolTakimIdleri, ay);
 
-    private Turnuva Saha() => Lig(_ornek.ValorantId, _ornek.ValorantTakimIdleri);
+    private Turnuva Saha(int ay = 2) => Lig(_ornek.ValorantId, _ornek.ValorantTakimIdleri, ay);
 
-    private Turnuva Lig(int oyunId, IReadOnlyList<int> takimlar) =>
+    private Turnuva Lig(int oyunId, IReadOnlyList<int> takimlar, int ay) =>
         new TurnuvaServisi().Olustur(new TurnuvaIstegi(
-            $"Lig {++_turnuvaSayaci}", oyunId, TurnuvaFormati.Lig, new DateTime(2026, 2, 1), 0, false, takimlar, false));
+            $"Lig {++_turnuvaSayaci}", oyunId, TurnuvaFormati.Lig, new DateTime(2026, ay, 1), 0, false, takimlar, false));
+
+    /// <summary>Oyuncuyu verilen tarihte geçirir; <see cref="OyuncuServisi"/> her zaman bugünün tarihini yazar.</summary>
+    private void TransferEt(int oyuncuId, int yeniTakimId, DateTime tarih)
+    {
+        using var db = _veritabani.Context();
+        var oyuncu = db.Oyuncular.Find(oyuncuId)!;
+        db.TransferKayitlari.Add(new TransferKaydi
+        {
+            OyuncuId = oyuncuId,
+            EskiTakimId = oyuncu.TakimId,
+            EskiTakimAdi = db.Takimlar.Find(oyuncu.TakimId)!.Ad,
+            YeniTakimId = yeniTakimId,
+            YeniTakimAdi = db.Takimlar.Find(yeniTakimId)!.Ad,
+            Tarih = tarih
+        });
+        oyuncu.TakimId = yeniTakimId;
+        oyuncu.TakimaKatilmaTarihi = tarih;
+        db.SaveChanges();
+    }
 
     private Mac OynanmisEsporMaci()
     {

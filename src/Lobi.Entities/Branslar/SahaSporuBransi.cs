@@ -31,6 +31,11 @@ public sealed class SahaSporuBransi : Brans
         IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar) =>
         Say(maclar.Where(m => m.Durum == MacDurumu.Oynandi).SelectMany(m => m.Olaylar));
 
+    /// <summary>Golün kimin için atıldığı olayda yazar; oyuncunun bugünkü takımına bakılmaz.</summary>
+    public override Dictionary<int, Dictionary<string, decimal>> TakimToplamlari(
+        IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar, int takimId) =>
+        Say(maclar.Where(m => m.Durum == MacDurumu.Oynandi).SelectMany(m => m.Olaylar).Where(o => o.TakimId == takimId));
+
     /// <summary>En yüksek gol × 2 + asist; eşitlikte çok gol.</summary>
     protected override int? KazananinEnIyisi(Mac mac, int kazananTakimId, IReadOnlyList<OyuncuMacIstatistigi> satirlar) =>
         // Takım olaydan okunur: oyuncu maçtan sonra transfer olsa da golü o gün oynadığı takımındır.

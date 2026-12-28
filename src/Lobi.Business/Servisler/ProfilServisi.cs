@@ -338,7 +338,7 @@ public class ProfilServisi
             .Select(g => new { g.Key, Sayi = g.Count() })
             .ToDictionary(x => x.Key, x => x.Sayi);
 
-    private static bool DonemIcinde(DateTime? tarih, KariyerDonemi donem) =>
+    internal static bool DonemIcinde(DateTime? tarih, KariyerDonemi donem) =>
         tarih is DateTime t
         && (donem.Baslangic is null || t >= donem.Baslangic)
         && (donem.Bitis is null || t < donem.Bitis);

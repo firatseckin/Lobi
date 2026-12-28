@@ -22,7 +22,7 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
 
     private readonly IstatistikServisi _servis = new();
     private readonly LabelControl _lblBaslik = Baslik("Krallıklar", 21f);
-    private readonly LabelControl _lblAlt = Etiket("Yalnızca verisi girilen maçlar sayılır");
+    private readonly LabelControl _lblAlt = Etiket();
     private readonly LabelControl _lblOyun = Etiket("Oyun");
     private readonly LabelControl _lblTurnuva = Etiket("Turnuva");
     private readonly LookUpEdit _lkpOyun = new();
@@ -126,6 +126,9 @@ public class KrallikFormu : XtraForm, IYenilenebilir, IKendiBasligi
         var oyun = oyunlar.FirstOrDefault(o => o.Id == _oyunId);
         foreach (var kontrol in new Control[] { _lblOyun, _lkpOyun, _lblTurnuva, _lkpTurnuva, _sekmeler })
             kontrol.Visible = oyun is not null;
+        _lblAlt.Text = oyun is null ? string.Empty
+            : oyun.Brans.TakimMaclariSayilir ? "Oyuncu takımdayken oynanan bütün maçlar sayılır"
+            : "Yalnızca verisi girilen maçlar sayılır";
         if (oyun is null)
         {
             BosGoster("Henüz oyun yok", "Oyunlar ekranından bir oyun ekle, turnuva kur; maçlar oynandıkça sıralamalar burada oluşur.");

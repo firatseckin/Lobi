@@ -209,7 +209,7 @@ public class OyuncuProfiliFormu : ProfilFormu, IYarimIs
                 karolar.Add(new(Metinler.Deger(alan.Kod, son.Toplamlar[alan.Kod]), alan.Ad, $"son {SonMacSayisi} maçta"));
             }
 
-            karolar.Add(new(ozet.MacSayisi.ToString(), "Maç", brans.TakimMaclariSayilir ? "takımının oynadığı" : "istatistiği girilen"));
+            karolar.Add(new(ozet.MacSayisi.ToString(), "Maç", brans.TakimMaclariSayilir ? "takımdayken oynanan" : "istatistiği girilen"));
         }
 
         _istatistikler.Goster(karolar, brans.GolOlayiKullanir

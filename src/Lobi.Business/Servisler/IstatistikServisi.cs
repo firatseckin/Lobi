@@ -19,7 +19,7 @@ public record IstatistikGirisSatiri(int OyuncuId, string Nick, int? TakimId, Ist
 /// <summary>
 /// Krallık tablosunun bir satırı. Eşit değerdeki oyuncular aynı sırayı paylaşır; <paramref name="TakimAdi"/>
 /// oyuncunun şu anki takımıdır. <paramref name="MacSayisi"/> e-sporda oyuncunun verisi olan, saha sporunda
-/// takımının oynadığı maç sayısıdır (<see cref="Brans.TakimMaclariSayilir"/>).
+/// oyuncu takımdayken oynanan maçların sayısıdır (<see cref="Brans.TakimMaclariSayilir"/>).
 /// </summary>
 public record KrallikSatiri(int Sira, int OyuncuId, string Nick, string TakimAdi, decimal Deger, int MacSayisi);
 
@@ -43,7 +43,7 @@ public record TakimLideri(IstatistikAlani Alan, int OyuncuId, string Nick, decim
 
 /// <summary>
 /// Takım profilindeki istatistikler: kadrodaki her oyuncunun özeti (oyuncuId → özet) ve verisi olan alanların
-/// liderleri. Değerler oyuncunun bu oyundaki bütün maçlarındandır; transfer olan oyuncunun eskileri de sayılır.
+/// liderleri. Yalnızca bu takım için yapılanlar sayılır; transfer olan oyuncunun önceki takımındaki değerleri girmez.
 /// </summary>
 public record TakimIstatistikleri(
     IReadOnlyDictionary<int, OyuncuIstatistikOzeti> Oyuncular,
@@ -168,7 +168,7 @@ public class IstatistikServisi
             .AsNoTracking()
             .Where(o => oyuncuIdleri.Contains(o.Id))
             .ToDictionary(o => o.Id);
-        var macSayilari = MacSayilari(brans, maclar, satirlar, oyuncular.Values);
+        var macSayilari = MacSayilari(db, brans, maclar, satirlar, oyuncular.Keys);
 
         // Yükseği iyi olan alanda sıfır listeye girmez; death gibi alanda ise sıfır en iyi değerdir.
         var degerler = toplamlar
@@ -199,7 +199,7 @@ public class IstatistikServisi
             .Where(o => idler.Contains(o.Id))
             .ToDictionary(o => o.Id);
         // İstatistiği girilmemiş e-spor maçında da MVP seçilebildiği için maç sayısı MVP sayısından az olamaz.
-        var macSayilari = MacSayilari(brans, maclar, satirlar, oyuncular.Values)
+        var macSayilari = MacSayilari(db, brans, maclar, satirlar, oyuncular.Keys)
             .ToDictionary(x => x.Key, x => Math.Max(x.Value, sayilar[x.Key]));
 
         return Sirala(
@@ -356,10 +356,22 @@ public class IstatistikServisi
             ?? throw new DogrulamaHatasi("Takım bulunamadı; silinmiş olabilir.");
         var brans = takim.Oyun.Brans;
 
-        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Turnuva.OyunId == takim.OyunId));
-        var toplamlar = brans.Toplamlar(maclar, satirlar);
-        var macSayilari = MacSayilari(brans, maclar, satirlar, takim.Oyuncular);
+        var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Takim1Id == takimId || m.Takim2Id == takimId));
         var kadro = takim.Oyuncular.ToDictionary(o => o.Id);
+        var kariyerler = Kariyerler(db, kadro.Keys);
+        var macBul = maclar.ToDictionary(m => m.Id);
+
+        // Yalnızca bu takım için yapılanlar: gol olayının takımı bellidir, e-spor satırı kariyer dönemiyle eşlenir.
+        var takimSatirlari = satirlar
+            .Where(s => kariyerler.TryGetValue(s.OyuncuId, out var k) && TakimAdinaOynadi(k, macBul[s.MacId], takimId))
+            .ToList();
+        var toplamlar = brans.TakimToplamlari(maclar, takimSatirlari, takimId);
+        var takimSatirlariMacla = takimSatirlari.ToLookup(s => s.MacId);
+        var verisiOlanlar = maclar.ToDictionary(
+            m => m.Id, m => brans.TakimToplamlari([m], takimSatirlariMacla[m.Id].ToList(), takimId));
+        var macSayilari = kadro.Keys.ToDictionary(id => id, id => maclar.Count(m =>
+            verisiOlanlar[m.Id].ContainsKey(id)
+            || brans.TakimMaclariSayilir && MactakiTakimi(kariyerler[id], m) == takimId));
 
         var liderler = new List<TakimLideri>();
         foreach (var alan in brans.KrallikAlanlari.Where(a => a.YuksekIyi))
@@ -387,7 +399,7 @@ public class IstatistikServisi
         int oyunId = oyuncu.Takim.OyunId;
 
         var (maclar, satirlar) = VeriyiYukle(db, db.Maclar.Where(m => m.Turnuva.OyunId == oyunId));
-        var sayilanlar = SayilanMaclar(brans, maclar, satirlar, [oyuncu])[oyuncuId];
+        var sayilanlar = SayilanMaclar(db, brans, maclar, satirlar, [oyuncuId])[oyuncuId];
         if (sonMac is int adet)
         {
             sayilanlar = sayilanlar
@@ -465,25 +477,61 @@ public class IstatistikServisi
             db.OyuncuMacIstatistikleri.AsNoTracking().Where(i => oynananlar.Any(m => m.Id == i.MacId)).ToList());
     }
 
-    /// <summary>
-    /// Verilen oyuncuların maç sayıları: verisi olan maçlar ve, branş öyle sayıyorsa, takımının oynadığı
-    /// diğer maçlar. Verisi olan maçlar hep sayıldığı için transfer olan oyuncunun eski maçları kaybolmaz.
-    /// </summary>
-    private static Dictionary<int, int> MacSayilari(
-        Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar, IEnumerable<Oyuncu> oyuncular) =>
-        SayilanMaclar(brans, maclar, satirlar, oyuncular).ToDictionary(x => x.Key, x => x.Value.Count);
+    private static Dictionary<int, int> MacSayilari(LobiContext db,
+        Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar, IEnumerable<int> oyuncuIdleri) =>
+        SayilanMaclar(db, brans, maclar, satirlar, oyuncuIdleri).ToDictionary(x => x.Key, x => x.Value.Count);
 
-    /// <summary><see cref="MacSayilari"/> kuralının saydığı maçların kendisi.</summary>
-    private static Dictionary<int, List<Mac>> SayilanMaclar(
-        Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar, IEnumerable<Oyuncu> oyuncular)
+    /// <summary>
+    /// Verilen oyuncuların sayılan maçları: verisi olan maçlar ve, branş öyle sayıyorsa, takımının oyuncu o
+    /// takımdayken oynadığı diğer maçlar (<see cref="ProfilServisi"/> ile aynı kariyer dönemleri).
+    /// </summary>
+    private static Dictionary<int, List<Mac>> SayilanMaclar(LobiContext db,
+        Brans brans, List<Mac> maclar, List<OyuncuMacIstatistigi> satirlar, IEnumerable<int> oyuncuIdleri)
     {
+        var idler = oyuncuIdleri.ToList();
+        var kariyerler = brans.TakimMaclariSayilir ? Kariyerler(db, idler) : [];
         var macSatirlari = satirlar.ToLookup(s => s.MacId);
         var verisiOlanlar = maclar.ToDictionary(m => m.Id, m => brans.Toplamlar([m], macSatirlari[m.Id].ToList()));
 
-        return oyuncular.ToDictionary(o => o.Id, o => maclar.Where(m =>
-            verisiOlanlar[m.Id].ContainsKey(o.Id)
-            || brans.TakimMaclariSayilir && (m.Takim1Id == o.TakimId || m.Takim2Id == o.TakimId)).ToList());
+        return idler.ToDictionary(id => id, id => maclar
+            .Where(m => verisiOlanlar[m.Id].ContainsKey(id)
+                || kariyerler.TryGetValue(id, out var kariyer) && MactakiTakimi(kariyer, m) is not null)
+            .ToList());
     }
+
+    /// <summary>Oyuncuların kariyer dönemleri (oyuncuId → dönemler).</summary>
+    private static Dictionary<int, List<KariyerDonemi>> Kariyerler(LobiContext db, IReadOnlyCollection<int> oyuncuIdleri)
+    {
+        var oyuncular = db.Oyuncular
+            .Include(o => o.Takim)
+            .Include(o => o.Transferler)
+            .AsSplitQuery()
+            .AsNoTrackingWithIdentityResolution()
+            .Where(o => oyuncuIdleri.Contains(o.Id))
+            .ToList();
+        var takimIdleri = oyuncular
+            .SelectMany(o => o.Transferler.SelectMany(t => new[] { t.EskiTakimId, t.YeniTakimId }).OfType<int>().Append(o.TakimId))
+            .Distinct()
+            .ToList();
+        var takimlar = db.Takimlar.AsNoTracking().Where(t => takimIdleri.Contains(t.Id)).ToDictionary(t => t.Id);
+        return oyuncular.ToDictionary(o => o.Id, o => ProfilServisi.KariyerOlustur(o, takimlar));
+    }
+
+    /// <summary>Oyuncunun maç günü oynadığı takım bu maçtaysa kimliği; değilse ya da o güne ait dönem yoksa null.</summary>
+    private static int? MactakiTakimi(IEnumerable<KariyerDonemi> kariyer, Mac mac) =>
+        kariyer
+            .Where(d => ProfilServisi.DonemIcinde(mac.Tarih, d))
+            .Select(d => d.Takim?.Id)
+            .FirstOrDefault(id => id == mac.Takim1Id || id == mac.Takim2Id);
+
+    /// <summary>
+    /// E-spor satırında takım yazmaz; oyuncunun o günkü dönemine bakılır. Oyuncu uygulamaya maçtan sonra
+    /// eklendiyse o günü kapsayan dönem yoktur, bugünkü takımı sayılır.
+    /// </summary>
+    private static bool TakimAdinaOynadi(IReadOnlyCollection<KariyerDonemi> kariyer, Mac mac, int takimId) =>
+        kariyer.Any(d => ProfilServisi.DonemIcinde(mac.Tarih, d))
+            ? MactakiTakimi(kariyer, mac) == takimId
+            : kariyer.Any(d => d.Guncel && d.Takim?.Id == takimId) && (mac.Takim1Id == takimId || mac.Takim2Id == takimId);
 
     private static DogrulamaHatasi MacBulunamadi() =>
         new("Maç bulunamadı; turnuvası silinmiş olabilir. Listeyi yenileyin.");
