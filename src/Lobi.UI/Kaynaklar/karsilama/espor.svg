@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 230" width="380" height="230">
+  <path fill="none" stroke="#ffffff" stroke-width="3" d="M118 45H142V68H166M118 91H142V68M118 137H142V160H166M118 183H142V160M256 68H274V114H292M256 160H274V114"/>
+  <rect x="28" y="28" width="90" height="34" rx="4" fill="#ffd100"/>
+  <rect x="28" y="74" width="90" height="34" rx="4" fill="#d32f2f"/>
+  <rect x="28" y="120" width="90" height="34" rx="4" fill="#8bc34a"/>
+  <rect x="28" y="166" width="90" height="34" rx="4" fill="#90caf9"/>
+  <rect x="166" y="51" width="90" height="34" rx="4" fill="#ffd100"/>
+  <rect x="166" y="143" width="90" height="34" rx="4" fill="#8bc34a"/>
+  <rect x="292" y="92" width="62" height="44" rx="4" fill="#ffc13d"/>
+  <g transform="translate(309 100) scale(1.17)" fill="none" stroke="#2a1c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+  </g>
+</svg>

@@ -10,7 +10,7 @@ Lobi; oyun, takım ve oyuncu kayıtlarını tutan, lig ve eleme usulü turnuvala
 Kurulum hakkında:
 - Uygulama yalnızca bu Windows kullanıcısı için kurulur, yönetici izni gerekmez.
 - .NET çalışma ortamı kurulumun içindedir; ayrıca bir şey kurmanız gerekmez.
-- İlk açılışta örnek verilerle (3 oyun, 24 takım, 120 oyuncu) bir veritabanı oluşturulur.
+- İlk açılışta boş bir veritabanı oluşturulur ve nasıl başlayacağınız sorulur: boş başlayabilir ya da e-spor ve halı saha örneklerinden birini yükleyebilirsiniz. Örnekler sonradan Ayarlar'dan kaldırılabilir.
 - Yapay zekâ özelliklerini kullanmak için uygulamada menünün altındaki Ayarlar'dan kendi Gemini API anahtarınızı girin.
 
 Takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir; hiçbir kurumla bağlantısı yoktur.

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using DevExpress.XtraEditors;
 using DevExpress.XtraSplashScreen;
 using Lobi.Business;
+using Lobi.Business.Servisler;
+using Lobi.UI.Formlar;
 using Lobi.UI.Yardimcilar;
 using Lobi.Web;
 
@@ -26,9 +28,19 @@ static class Program
         var sure = Stopwatch.StartNew();
         AcilisEkraniniGoster();
 
+        void AcilisEkraniniKapat()
+        {
+            int kalan = AcilisEkraniEnAzMs - (int)sure.ElapsedMilliseconds;
+            if (kalan > 0)
+                Thread.Sleep(kalan); // açılış ekranı kendi iş parçacığında çalıştığı için animasyon durmaz
+            SplashScreenManager.CloseForm(false);
+        }
+
+        bool karsilama;
         try
         {
             VeritabaniServisi.Hazirla();
+            karsilama = new OrnekVeriServisi().KarsilamaGerekliMi();
         }
         catch (Exception ex)
         {
@@ -39,13 +51,18 @@ static class Program
             return;
         }
 
+        // Ana pencere seçimden sonra kurulur; böylece ana sayfa doğrudan yüklenen örnekle açılır.
+        if (karsilama)
+        {
+            AcilisEkraniniKapat();
+            using var form = new KarsilamaFormu();
+            form.ShowDialog();
+        }
+
         var anaForm = new AnaForm();
         anaForm.Shown += (_, _) =>
         {
-            int kalan = AcilisEkraniEnAzMs - (int)sure.ElapsedMilliseconds;
-            if (kalan > 0)
-                Thread.Sleep(kalan); // açılış ekranı kendi iş parçacığında çalıştığı için animasyon durmaz
-            SplashScreenManager.CloseForm(false);
+            AcilisEkraniniKapat();
             anaForm.Activate();
         };
         try

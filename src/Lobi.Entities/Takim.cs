@@ -36,6 +36,11 @@ public class Takim : BaseEntity
     /// <summary>Kullanıcının yüklediği logo resmi; yüklenmediyse null.</summary>
     public byte[]? Logo { get; set; }
 
+    /// <summary>
+    /// Örnek paketle mi geldi. Örnekler Ayarlar'dan topluca kaldırılabilir; kullanıcının eklediği kayda dokunulmaz.
+    /// </summary>
+    public bool Ornek { get; set; }
+
     public int OyunId { get; set; }
 
     public Oyun Oyun { get; set; } = null!;

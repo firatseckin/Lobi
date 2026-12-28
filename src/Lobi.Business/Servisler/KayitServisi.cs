@@ -269,13 +269,14 @@ public class KayitServisi
             else
             {
                 takim = YeniTakim(basvuru, turnuva.OyunId);
+                takim.Ornek = basvuru.Ornek;
                 new TakimServisi().IslemIcindeEkle(db, takim);
                 basvuru.MevcutTakimId = takim.Id;
             }
 
             var oyuncular = new OyuncuServisi();
             foreach (var aday in basvuru.Oyuncular.OrderBy(o => o.Id))
-                oyuncular.IslemIcindeEkle(db, new Oyuncu { Nick = aday.Nick, Rol = aday.Rol, TakimId = takim.Id });
+                oyuncular.IslemIcindeEkle(db, new Oyuncu { Nick = aday.Nick, Rol = aday.Rol, TakimId = takim.Id, Ornek = aday.Ornek });
 
             db.TurnuvaTakimlari.Add(new TurnuvaTakim { TurnuvaId = turnuva.Id, TakimId = takim.Id, Sira = sira });
             basvuru.Durum = BasvuruDurumu.Onaylandi;

@@ -48,6 +48,9 @@ public class Oyuncu : BaseEntity
         }
     }
 
+    /// <summary>Örnek paketle mi geldi; örnek bir takıma sonradan eklenen oyuncuda false.</summary>
+    public bool Ornek { get; set; }
+
     public int TakimId { get; set; }
 
     public Takim Takim { get; set; } = null!;

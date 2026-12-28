@@ -36,6 +36,9 @@ public class Oyun : BaseEntity
     /// <summary>Branşa özgü davranış (skor birimi, olay türleri, istatistik alanları).</summary>
     public Brans Brans => Brans.Getir(BransTuru);
 
+    /// <summary>Örnek paketle mi geldi; kullanıcının eklediği kayıtta false.</summary>
+    public bool Ornek { get; set; }
+
     public ICollection<Takim> Takimlar { get; set; } = new List<Takim>();
 
     public ICollection<Turnuva> Turnuvalar { get; set; } = new List<Turnuva>();

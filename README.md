@@ -52,7 +52,7 @@ Bağımlılık yönü: `UI → Business → DataAccess → Entities`
 1. Proje teslimiyle verilen `Lobi_Kurulum_1.0.0.exe` dosyasını (yaklaşık 99 MB) alın ya da aşağıdaki betikle kendiniz üretin.
 2. Dosyayı çalıştırın. Kurulum yönetici izni istemez; uygulama yalnızca o Windows kullanıcısı için `%LOCALAPPDATA%\Programs\Lobi` klasörüne kurulur.
 3. Sihirbazı **Sonraki** ile ilerletin. İsterseniz kurulum klasörünü değiştirebilir, masaüstü simgesini kapatabilirsiniz. **Kur**'a basın.
-4. Son sayfada "Lobi uygulamasını çalıştır" işaretliyken **Bitti**'ye basın. İlk açılışta örnek verilerle `lobi.db` oluşturulur.
+4. Son sayfada "Lobi uygulamasını çalıştır" işaretliyken **Bitti**'ye basın. İlk açılışta boş `lobi.db` oluşturulur ve karşılama ekranı boş mu yoksa bir örnekle mi başlayacağınızı sorar.
 
 Gereksinim: Windows 10 veya 11 (64 bit). .NET çalışma ortamı uygulamayla birlikte paketlendiği için ayrıca bir şey kurmak gerekmez. Kaldırmak için **Ayarlar → Uygulamalar → Lobi** yeterlidir; kaldırma veritabanını da siler.
 
@@ -93,7 +93,7 @@ powershell -ExecutionPolicy Bypass -File kurulum\derle.ps1
 
 ## Veritabanı
 
-- SQLite veritabanı (`lobi.db`) ilk çalıştırmada uygulama klasöründe otomatik oluşturulur ve örnek veriyle doldurulur: 3 oyun, 24 takım, 120 oyuncu. Ayrı bir kurulum gerekmez.
+- SQLite veritabanı (`lobi.db`) ilk çalıştırmada uygulama klasöründe otomatik oluşturulur; ayrı bir kurulum gerekmez. Boş veritabanında karşılama ekranı gelir: boş başlanır ya da e-spor (3 oyun, 24 takım, 120 oyuncu) veya halı saha (8 takım, 56 oyuncu) örneği yüklenir. Örnekler Ayarlar'dan kaldırılabilir; **Demo hazırla** iki örneği başlangıç durumuna döndürür.
 - Şema EF Core migration'larıyla yönetilir (`src/Lobi.DataAccess/Migrations`). Yeni migration eklemek için:
   ```
   dotnet tool restore

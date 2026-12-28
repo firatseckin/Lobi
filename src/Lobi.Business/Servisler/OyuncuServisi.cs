@@ -88,6 +88,7 @@ public class OyuncuServisi : CrudServisi<Oyuncu>
         "LoL" => new[] { "Üst", "Orman", "Orta", "Nişancı", "Destek" },
         "VAL" => new[] { "Düellocu", "Öncü", "Kontrol Uzmanı", "Gözcü", "Kaptan" },
         "CS2" => new[] { "Giriş", "AWP", "Destek", "Lurker", "Kaptan" },
+        "HS" => new[] { "Kaleci", "Defans", "Orta Saha", "Forvet" },
         _ => new[] { "Kaptan", "Yedek" }
     };
 }

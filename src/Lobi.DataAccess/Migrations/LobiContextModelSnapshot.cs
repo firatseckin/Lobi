@@ -39,6 +39,9 @@ namespace Lobi.DataAccess.Migrations
                     b.Property<int?>("MevcutTakimId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Ornek")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("RozetRengi")
                         .IsRequired()
                         .HasMaxLength(7)
@@ -77,6 +80,9 @@ namespace Lobi.DataAccess.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Ornek")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Rol")
                         .HasMaxLength(20)
@@ -299,6 +305,9 @@ namespace Lobi.DataAccess.Migrations
                     b.Property<DateTime>("OlusturmaTarihi")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Ornek")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("TakimBasinaOyuncu")
                         .HasColumnType("INTEGER");
 
@@ -327,6 +336,9 @@ namespace Lobi.DataAccess.Migrations
 
                     b.Property<DateTime>("OlusturmaTarihi")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Ornek")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Rol")
                         .HasMaxLength(20)
@@ -390,6 +402,9 @@ namespace Lobi.DataAccess.Migrations
 
                     b.Property<DateTime>("OlusturmaTarihi")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Ornek")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("OyunId")
                         .HasColumnType("INTEGER");
@@ -537,6 +552,9 @@ namespace Lobi.DataAccess.Migrations
 
                     b.Property<DateTime>("OlusturmaTarihi")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Ornek")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("OyunId")
                         .HasColumnType("INTEGER");

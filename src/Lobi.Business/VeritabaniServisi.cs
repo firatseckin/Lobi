@@ -1,17 +1,21 @@
 using Lobi.DataAccess;
-using Lobi.DataAccess.Tohumlama;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lobi.Business;
 
 /// <summary>Veritabanındaki kayıt sayılarının özeti.</summary>
-public record VeritabaniOzeti(int OyunSayisi, int TakimSayisi, int OyuncuSayisi, int TurnuvaSayisi, bool OrnekVeriEklendi);
+public record VeritabaniOzeti(int OyunSayisi, int TakimSayisi, int OyuncuSayisi, int TurnuvaSayisi)
+{
+    /// <summary>Hiç kayıt yok; takım, oyuncu ve turnuva oyunsuz var olamaz.</summary>
+    public bool Bos => OyunSayisi == 0;
+}
 
 public static class VeritabaniServisi
 {
     /// <summary>
-    /// Uygulama açılırken çağrılır: veritabanını en son şemaya getirir (migration),
-    /// boşsa örnek veriyi, henüz yoksa örnek kariyer geçmişlerini ekler ve kayıt sayılarını döndürür.
+    /// Uygulama açılırken çağrılır: veritabanını en son şemaya getirir (migration) ve kayıt sayılarını döndürür.
+    /// Örnek veri eklemez; veritabanı boşsa ne yapılacağını kullanıcı karşılama ekranında seçer
+    /// (<see cref="Servisler.OrnekVeriServisi"/>).
     /// </summary>
     public static VeritabaniOzeti Hazirla()
     {
@@ -19,24 +23,19 @@ public static class VeritabaniServisi
         using var db = new LobiContext();
         db.Database.Migrate();
         db.WalModunuAc();
-        bool eklendi = OrnekVeri.Ekle(db);
-        bool kariyerEklendi = OrnekVeri.KariyerleriEkle(db);
-        if (eklendi || kariyerEklendi)
-            DegisiklikYayini.Bildir();
-        return OzetOlustur(db, eklendi);
+        return OzetOlustur(db);
     }
 
     /// <summary>Güncel kayıt sayıları (ekranlarda değişiklik olunca durum çubuğu için).</summary>
     public static VeritabaniOzeti Ozet()
     {
         using var db = new LobiContext();
-        return OzetOlustur(db, false);
+        return OzetOlustur(db);
     }
 
-    private static VeritabaniOzeti OzetOlustur(LobiContext db, bool ornekVeriEklendi) => new(
+    private static VeritabaniOzeti OzetOlustur(LobiContext db) => new(
         db.Oyunlar.Count(),
         db.Takimlar.Count(),
         db.Oyuncular.Count(),
-        db.Turnuvalar.Count(),
-        ornekVeriEklendi);
+        db.Turnuvalar.Count());
 }

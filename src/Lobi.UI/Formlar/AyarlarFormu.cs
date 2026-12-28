@@ -5,12 +5,13 @@ using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using Lobi.Business;
+using Lobi.Business.Servisler;
 using Lobi.Business.YapayZeka;
 using Lobi.UI.Yardimcilar;
 
 namespace Lobi.UI.Formlar;
 
-/// <summary>Ayarlar ekranı: tema, yapay zekâ anahtarı ve veritabanı özeti. Tema seçimi sonraki açılışta da hatırlanır.</summary>
+/// <summary>Ayarlar ekranı: tema, yapay zekâ anahtarı, veritabanı özeti ve örnek veriler. Tema seçimi sonraki açılışta da hatırlanır.</summary>
 public class AyarlarFormu : XtraForm, IYenilenebilir
 {
     private readonly SimpleButton _btnKoyu;
@@ -19,7 +20,14 @@ public class AyarlarFormu : XtraForm, IYenilenebilir
     private readonly ComboBoxEdit _cmbPalet = new();
     private readonly LabelControl _lblYapayZeka = new();
     private readonly LabelControl _lblVeritabani = new();
+    private readonly OrnekVeriServisi _ornekServisi = new();
+    private readonly LabelControl _lblOrnek = new();
+    private readonly SimpleButton _btnDemo;
+    private readonly SimpleButton _btnKaldir;
+    private readonly SimpleButton _btnEspor;
+    private readonly SimpleButton _btnHaliSaha;
     private bool _yukleniyor;
+    private bool _ornekIslemi; // örnek yükleme ya da kaldırma arka planda sürüyor
 
     public AyarlarFormu()
     {
@@ -56,6 +64,19 @@ public class AyarlarFormu : XtraForm, IYenilenebilir
 
         Bolum("Veritabanı", ref y);
         Yerlestir(_lblVeritabani, x, y, 620, 20);
+        y += 48;
+
+        Bolum("Örnek veriler", ref y);
+        Yerlestir(_lblOrnek, x, y, 760, 20);
+        y += 30;
+        _btnDemo = Dugme("Demo hazırla", DemoHazirla);
+        _btnKaldir = Dugme("Örnek verileri kaldır", OrnekleriKaldir);
+        _btnEspor = Dugme("E-spor örneğini yükle", () => OrnekYukle(OrnekPaket.Espor));
+        _btnHaliSaha = Dugme("Halı saha örneğini yükle", () => OrnekYukle(OrnekPaket.HaliSaha));
+        Yerlestir(_btnDemo, x, y, 140, 36);
+        Yerlestir(_btnKaldir, x + 148, y, 176, 36);
+        Yerlestir(_btnEspor, x + 332, y, 184, 36);
+        Yerlestir(_btnHaliSaha, x + 524, y, 200, 36);
 
         Load += (_, _) => Islem.Guvenli(this, VerileriYenile);
 
@@ -75,7 +96,95 @@ public class AyarlarFormu : XtraForm, IYenilenebilir
 
         var ozet = VeritabaniServisi.Ozet();
         _lblVeritabani.Text = $"{ozet.OyunSayisi} oyun, {ozet.TakimSayisi} takım, {ozet.OyuncuSayisi} oyuncu, {ozet.TurnuvaSayisi} turnuva";
+        OrnekDurumunuGoster();
     }
+
+    private void OrnekDurumunuGoster()
+    {
+        if (_ornekIslemi)
+            return;
+
+        var ornek = _ornekServisi.Ozet();
+        _lblOrnek.Text = ornek.Var
+            ? $"Örnek kayıtlar: {Sayilar(ornek.TurnuvaSayisi, ornek.TakimSayisi, ornek.OyuncuSayisi)}. Demo hazırla, sunum için başlangıç durumuna döndürür."
+            : "Örnek kayıt yok. Demo hazırla iki örneği birden yükler.";
+        _btnDemo.Enabled = _btnEspor.Enabled = _btnHaliSaha.Enabled = true;
+        _btnKaldir.Enabled = ornek.Var;
+    }
+
+    private const string Sifirlanacaklar =
+        "Sıfırlanacaklar:\n" +
+        "•  örnek maçlara girilen sonuçlar, canlı skorlar, istatistikler ve taraftar oyları\n" +
+        "•  örnek turnuvalara gelen başvurular ve örnek maçların hakem bağlantıları\n" +
+        "•  örnek takım ve oyuncularda yaptığın değişiklikler\n\n" +
+        "Senin eklediğin oyun, takım, oyuncu ve turnuvalar olduğu gibi kalır; onların kullandığı örnek takımlar da silinmez.";
+
+    private void DemoHazirla()
+    {
+        if (!Onayla("Demo hazırlansın mı?\n\nÖrnek kayıtlar silinip E-Spor Ligi ve Halı Saha Ligi örnekleri baştan yüklenecek.\n\n" + Sifirlanacaklar))
+            return;
+
+        OrnekIslemi("Demo hazırlanıyor, birkaç saniye sürebilir...", _ornekServisi.DemoHazirla,
+            s => $"Demo hazır: {Sayilar(s.TurnuvaSayisi, s.TakimSayisi, s.OyuncuSayisi)} yüklendi.");
+    }
+
+    private void OrnekleriKaldir()
+    {
+        if (!Onayla("Örnek veriler kaldırılsın mı?\n\nÖrnek turnuvalar, takımlar ve oyuncular silinecek.\n\n" + Sifirlanacaklar))
+            return;
+
+        OrnekIslemi("Örnek veriler kaldırılıyor...", _ornekServisi.OrnekleriKaldir,
+            s => $"{Sayilar(s.TurnuvaSayisi, s.TakimSayisi, s.OyuncuSayisi)} kaldırıldı.");
+    }
+
+    private void OrnekYukle(OrnekPaket paket) =>
+        OrnekIslemi("Örnek yükleniyor, birkaç saniye sürebilir...", () => _ornekServisi.Yukle(paket),
+            s => s.TurnuvaSayisi + s.TakimSayisi == 0
+                ? "Yeni bir kayıt eklenmedi."
+                : $"{Sayilar(s.TurnuvaSayisi, s.TakimSayisi, s.OyuncuSayisi)} eklendi.");
+
+    /// <summary>İşlemi arka planda yapar, bitince ekranları yeniler ve atlananlarla birlikte sonucu söyler.</summary>
+    private async void OrnekIslemi(string surerken, Func<OrnekVeriSonucu> islem, Func<OrnekVeriSonucu, string> bitince)
+    {
+        _ornekIslemi = true;
+        _btnDemo.Enabled = _btnKaldir.Enabled = _btnEspor.Enabled = _btnHaliSaha.Enabled = false;
+        _lblOrnek.Text = surerken;
+        OrnekVeriSonucu? sonuc = null;
+        Exception? hata = null;
+        try
+        {
+            sonuc = await Task.Run(islem);
+        }
+        catch (Exception ex)
+        {
+            hata = ex;
+        }
+
+        _ornekIslemi = false;
+        if (IsDisposed)
+            return;
+
+        Islem.Guvenli(this, () =>
+        {
+            VerileriYenile();
+            if (sonuc is null)
+            {
+                XtraMessageBox.Show(this, "İşlem tamamlanamadı, veritabanı değişmedi.\n\nAyrıntı: " + hata!.Message, Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            VeriOlaylari.Bildir(this);
+            string notlar = string.Concat(sonuc.Notlar.Select(n => "\n\n•  " + n));
+            XtraMessageBox.Show(this, bitince(sonuc) + notlar, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        });
+    }
+
+    private bool Onayla(string mesaj) =>
+        XtraMessageBox.Show(this, mesaj, "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    private static string Sayilar(int turnuva, int takim, int oyuncu) => $"{turnuva} turnuva, {takim} takım, {oyuncu} oyuncu";
 
     /// <summary>Seçili temayı düğmelerde ve listelerde gösterir.</summary>
     private void SecimiGoster()

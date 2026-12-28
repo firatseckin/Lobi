@@ -54,6 +54,9 @@ public abstract class Turnuva : BaseEntity
     /// <summary>Kayıtla kurulan turnuvada en fazla kaç takım onaylanabileceği; null ise <see cref="EnFazlaTakim"/>.</summary>
     public int? Kontenjan { get; set; }
 
+    /// <summary>Örnek paketle mi geldi; maçları, oyları ve başvuruları da onunla kaldırılır.</summary>
+    public bool Ornek { get; set; }
+
     public int OyunId { get; set; }
 
     public Oyun Oyun { get; set; } = null!;

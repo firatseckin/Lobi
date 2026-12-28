@@ -54,6 +54,9 @@ public class Basvuru
         set => _rozetRengi = Dogrula.RenkKodu(value, "Rozet rengi");
     }
 
+    /// <summary>Örnek paketle mi geldi; onaylanınca kurulan takım da örnek sayılır.</summary>
+    public bool Ornek { get; set; }
+
     public BasvuruDurumu Durum { get; set; }
 
     public DateTime Tarih { get; set; } = DateTime.Now;

@@ -10,6 +10,9 @@ public class BasvuruOyuncusu
 
     public int BasvuruId { get; set; }
 
+    /// <summary>Örnek paketle mi geldi; örnek başvuruya telefondan katılan oyuncuda false.</summary>
+    public bool Ornek { get; set; }
+
     public string Nick
     {
         get => _nick;
