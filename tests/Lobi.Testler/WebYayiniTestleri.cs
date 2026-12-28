@@ -138,6 +138,53 @@ public sealed class WebYayiniTestleri(SahteCloudflared sahte) : IClassFixture<Sa
     }
 
     [Fact]
+    public async Task Internet_BaglantiKurulamazsaKarekodDururAmaUyarir()
+    {
+        sahte.Kur(_klasor, "bagsiz");
+        var yayin = Yayin(TimeSpan.FromSeconds(1));
+
+        await yayin.InterneteAcAsync();
+
+        Assert.Null(yayin.Hata);
+        Assert.False(yayin.InternetBagli);
+        Assert.Equal($"{SahteAdres}/?k=abc", yayin.TelefonBaglantisi(ErisimTuru.Takip, "abc"));
+        Assert.Contains("engelliyor olabilir", yayin.Uyari);
+        Assert.Contains("mobil veri", yayin.Uyari);
+
+        // Tünel çalışmıyorken yerel ağ açılırsa karekod çalışan adresi gösterir.
+        await yayin.YerelAgAsync(true);
+        Assert.StartsWith("http://127.0.0.2:", yayin.Adres);
+        Assert.Null(yayin.Uyari);
+
+        SahteCloudflared.Yazdir(_klasor, Kuruldu);
+        await Bekle(() => yayin.InternetBagli);
+        Assert.Equal(SahteAdres, yayin.Adres);
+        Assert.Null(yayin.Uyari);
+    }
+
+    [Fact]
+    public async Task Internet_KopuncaUyarirTuneliKapatmaz_DoninceUyariKalkar()
+    {
+        sahte.Kur(_klasor, "adres");
+        var yayin = Yayin();
+        await yayin.InterneteAcAsync();
+        Assert.True(yayin.InternetBagli);
+        Assert.Null(yayin.Uyari);
+        int bildirim = 0;
+        yayin.Degisti += () => Interlocked.Increment(ref bildirim);
+
+        SahteCloudflared.Yazdir(_klasor, "2026-12-28T10:05:00Z INF Retrying connection in up to 1s connIndex=0 event=0 ip=198.41.192.7");
+        await Bekle(() => yayin.Uyari is not null);
+
+        Assert.Contains("koptu", yayin.Uyari);
+        Assert.Equal(SahteAdres, yayin.InternetAdresi);
+        await Bekle(() => bildirim == 1);
+
+        SahteCloudflared.Yazdir(_klasor, Kuruldu);
+        await Bekle(() => yayin.Uyari is null && bildirim == 2);
+    }
+
+    [Fact]
     public async Task KapananYayinYenidenBaslamaz()
     {
         var yayin = Yayin();
@@ -152,7 +199,11 @@ public sealed class WebYayiniTestleri(SahteCloudflared sahte) : IClassFixture<Sa
         Assert.False(yayin.TelefonaAcik);
     }
 
-    private WebYayini Yayin() => _yayin = new WebYayini(new TunelYoneticisi(_klasor), new LobiSunucusu(agAdresi: SahteAg));
+    private const string Kuruldu =
+        "2026-12-28T10:00:01Z INF Registered tunnel connection connIndex=0 connection=5c0f event=0 ip=198.41.192.7 location=ist01 protocol=quic";
+
+    private WebYayini Yayin(TimeSpan? baglantiBekleme = null) => _yayin = new WebYayini(
+        new TunelYoneticisi(_klasor, baglantiBekleme: baglantiBekleme), new LobiSunucusu(agAdresi: SahteAg));
 
     private static List<IPAddress> Dinlenenler(WebYayini yayin) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()

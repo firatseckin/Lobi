@@ -261,18 +261,23 @@ internal sealed class YayinPaneli : Control
     private void DurumuGoster()
     {
         var renk = TasarimRenkleri.Secili;
-        bool internette = _yayin.InternetAdresi is not null;
+        bool internette = _yayin.InternetAdresi is not null; // tünel açık; bağlantısı kopuk olabilir
+        bool bagli = _yayin.InternetBagli;
         bool yerel = _yayin.YerelAgAcik;
         bool aciliyor = _yayin.Aciliyor;
-        string? hata = aciliyor ? null : _yayin.Hata;
+        string? uyari = aciliyor ? null : _yayin.Uyari;
+        string? hata = aciliyor ? null : _yayin.Hata ?? uyari;
 
         _lblDurum.Text = aciliyor ? "İnternete açılıyor"
-            : internette ? "İnternete açık"
+            : uyari is not null ? "Telefonlar bağlanamıyor olabilir"
+            : bagli ? "İnternete açık"
             : yerel ? "Yerel ağa açık"
             : "Telefonlara kapalı";
-        _lblDurum.Appearance.ForeColor = !aciliyor && (internette || yerel) ? renk.Olumlu : renk.Metin;
+        _lblDurum.Appearance.ForeColor = aciliyor ? renk.Metin
+            : uyari is not null ? renk.CanliMetin
+            : bagli || yerel ? renk.Olumlu : renk.Metin;
         _lblAciklama.Text = hata ?? (aciliyor ? _yayin.Asama ?? string.Empty
-            : internette ? "Kodu okutan her yerden açabilir. Lobi kapanınca bağlantı da kapanır."
+            : bagli ? "Kodu okutan her yerden açabilir. Lobi kapanınca bağlantı da kapanır."
             : yerel ? "Bu bilgisayarla aynı Wi-Fi'daki telefonlar açabilir. Lobi kapanınca bağlantı da kapanır."
             : _yayin.SunucuCalisiyor ? "Bağlantılar şu an yalnızca bu bilgisayarda açılır. İnternet açılmazsa Yerel ağdan aç; Windows güvenlik duvarı izin isteyebilir."
             : "Hazırlanıyor...");
@@ -284,7 +289,7 @@ internal sealed class YayinPaneli : Control
         Boya(_btnInternet, null, ana: !aciliyor && !internette);
         _btnYerel.Text = yerel ? "Yerel ağı kapat" : "Yerel ağdan aç";
         _btnYerel.Enabled = !aciliyor && !_yerelSuruyor && _yayin.SunucuCalisiyor;
-        _btnYerel.Visible = yerel || !internette; // internet açıkken yerel ağa gerek yoktur
+        _btnYerel.Visible = yerel || !bagli; // internet çalışırken yerel ağa gerek yoktur
         Boya(_btnYerel, "wifi");
         _ilerleme.Visible = aciliyor;
     }

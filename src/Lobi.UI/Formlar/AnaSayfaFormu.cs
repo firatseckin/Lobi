@@ -281,9 +281,13 @@ public class AnaSayfaFormu : XtraForm, IYenilenebilir, IKendiBasligi
             : null;
         bool acik = baglanti is not null;
         _qr.Goster(baglanti, "Turnuvayı telefonundan takip et");
+        bool uyari = _yayin.Uyari is not null;
         _yayinDurumu.Goster(
-            _yayin.Aciliyor ? "Açılıyor" : !acik ? "Kapalı" : _yayin.InternetAdresi is not null ? "İnternete açık" : "Yerel ağa açık", acik);
-        _lblQr.Text = acik
+            _yayin.Aciliyor ? "Açılıyor" : !acik ? "Kapalı" : uyari ? "Bağlantı yok" : _yayin.InternetBagli ? "İnternete açık" : "Yerel ağa açık",
+            acik && !uyari);
+        _lblQr.Text = acik && uyari
+            ? "Telefonlar şu an bağlanamıyor olabilir; ayrıntı Paylaşım ekranında."
+            : acik
             ? "Okutan herkes maçları izler ve oy verir."
             : "Açınca karekod burada görünür; okutan maçları izler, oy verir.";
         if (_takipBaglantisi != baglanti || _btnQr.Text.Length == 0)

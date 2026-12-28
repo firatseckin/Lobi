@@ -32,6 +32,7 @@ public sealed class WebYayini
                 Hata = "İnternet bağlantısı koptu. Yeniden açınca adres değişir; telefonlar QR'ı yeniden okutmalı.";
             Bildir();
         };
+        _tunel.BaglantiDegisti += Bildir;
     }
 
     /// <summary>Uygulamanın kullandığı tek nesne.</summary>
@@ -47,6 +48,20 @@ public sealed class WebYayini
 
     /// <summary>Telefonların her yerden açabileceği adres; tünel kapalıysa null.</summary>
     public string? InternetAdresi => _tunel.Adres;
+
+    /// <summary>Tünel açık ve telefonlar gerçekten oradan girebiliyor mu.</summary>
+    public bool InternetBagli => InternetAdresi is not null && _tunel.Bagli;
+
+    /// <summary>
+    /// Tünel açık olduğu halde telefonlar giremiyorsa kullanıcıya gösterilecek uyarı; yoksa null. Bağlantı
+    /// gelince kendiliğinden kalkar. Yerel ağ açıksa telefonlar oradan girer, uyarı gerekmez.
+    /// </summary>
+    public string? Uyari => InternetAdresi is null || _tunel.Bagli || YerelAgAcik ? null
+        : _tunel.Baglanmisti
+            ? "İnternet bağlantısı koptu, telefonlar güncellenmiyor. Geri gelince kendiliğinden düzelir, adres değişmez. " +
+              "Beklemek istemezsen Yerel ağdan aç."
+            : "Bu ağ tüneli engelliyor olabilir; kodu okutan telefon sayfayı açamayabilir. " +
+              "Bilgisayarı telefonunun mobil verisine bağla ya da Yerel ağdan aç.";
 
     /// <summary>Sunucu aynı ağdaki telefonlara açık mı.</summary>
     public bool YerelAgAcik => _sunucu.AgAdresi is not null;
@@ -64,10 +79,17 @@ public sealed class WebYayini
     public string? Hata { get; private set; }
 
     /// <summary>
-    /// Bağlantıların başına yazılan adres: önce internet, sonra yerel ağ; ikisi de kapalıysa yalnızca bu
-    /// bilgisayarda açılan adres.
+    /// Bağlantıların başına yazılan adres: önce çalışan internet, sonra yerel ağ, sonra bağlantısı kopuk
+    /// internet; hepsi kapalıysa yalnızca bu bilgisayarda açılan adres.
     /// </summary>
-    public string Adres => InternetAdresi ?? _sunucu.AgAdresi ?? _sunucu.YerelAdres;
+    public string Adres
+    {
+        get
+        {
+            string? internet = InternetAdresi;
+            return (_tunel.Bagli ? internet : null) ?? _sunucu.AgAdresi ?? internet ?? _sunucu.YerelAdres;
+        }
+    }
 
     /// <summary>Verilen anahtarın bugünkü tam bağlantısı; sunucu çalışmıyorsa null.</summary>
     public string? Baglanti(ErisimTuru tur, string anahtar) => !SunucuCalisiyor ? null : $"{Adres}/?k={anahtar}" + tur switch

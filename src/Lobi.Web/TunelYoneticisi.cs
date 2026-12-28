@@ -21,6 +21,7 @@ public sealed partial class TunelYoneticisi : IDisposable
 
     private readonly string _exe;
     private readonly TimeSpan _adresBekleme;
+    private readonly TimeSpan _baglantiBekleme;
     private readonly HttpMessageHandler? _indirme;
     private readonly SemaphoreSlim _sira = new(1, 1);
     private readonly object _kilit = new();
@@ -30,10 +31,13 @@ public sealed partial class TunelYoneticisi : IDisposable
     /// <param name="araclarKlasoru">cloudflared.exe'nin durduğu (yoksa indirileceği) klasör.</param>
     /// <param name="adresBekleme">Adres için beklenecek süre; verilmezse 30 sn (testler için).</param>
     /// <param name="indirme">İndirmenin HTTP işleyicisi; verilmezse gerçek ağ (testler için).</param>
-    public TunelYoneticisi(string araclarKlasoru, TimeSpan? adresBekleme = null, HttpMessageHandler? indirme = null)
+    /// <param name="baglantiBekleme">Adres geldikten sonra bağlantı için beklenecek süre; verilmezse 25 sn.</param>
+    public TunelYoneticisi(
+        string araclarKlasoru, TimeSpan? adresBekleme = null, HttpMessageHandler? indirme = null, TimeSpan? baglantiBekleme = null)
     {
         _exe = Path.GetFullPath(Path.Combine(araclarKlasoru, "cloudflared.exe"));
         _adresBekleme = adresBekleme ?? TimeSpan.FromSeconds(30);
+        _baglantiBekleme = baglantiBekleme ?? TimeSpan.FromSeconds(25);
         _indirme = indirme;
     }
 
@@ -47,9 +51,36 @@ public sealed partial class TunelYoneticisi : IDisposable
     /// <summary><see cref="Adres"/> değişince yeni değeriyle tetiklenir; arka plan iş parçacığından gelebilir.</summary>
     public event Action<string?>? AdresDegisti;
 
+    /// <summary>
+    /// cloudflared şu an Cloudflare'e bağlı mı. Adres tek başına bunu göstermez: ağ tünelin portunu engelliyorsa
+    /// ya da Wi-Fi koptuysa süreç çalışır, adres durur ama hiçbir telefon giremez.
+    /// </summary>
+    public bool Bagli => _tunel?.Bagli ?? false;
+
+    /// <summary>Açık tünel şimdiye kadar en az bir kez bağlandı mı.</summary>
+    public bool Baglanmisti => _tunel?.IlkBaglanti.Task.IsCompleted ?? false;
+
+    /// <summary><see cref="Adres"/> varken <see cref="Bagli"/> değişince tetiklenir; arka plan iş parçacığından gelir.</summary>
+    public event Action? BaglantiDegisti;
+
     /// <summary>cloudflared çıktısının bir satırındaki tünel adresi; yoksa null.</summary>
     public static string? AdresiBul(string satir) =>
         AdresDeseni().Match(satir) is { Success: true } bulunan ? bulunan.Value : null;
+
+    /// <summary>
+    /// cloudflared'in bağlantı satırı: hangi bağlantının (connIndex) kurulduğu ya da koptuğu; başka satırda null.
+    /// Mesajlar 2026.12.2 sürümünün kaynağından alındı. Bir bağlantı kopunca birkaçı art arda yazılabilir,
+    /// "Retrying connection" her kopuşta vardır.
+    /// </summary>
+    public static (int Sira, bool Kuruldu)? BaglantiSatiri(string satir) =>
+        BaglantiDeseni().Match(satir) is { Success: true } bulunan && int.TryParse(bulunan.Groups["sira"].Value, out int sira)
+            ? (sira, bulunan.Groups["kuruldu"].Success)
+            : null;
+
+    // Mesaj zaman ve düzeyden hemen sonra aranır: istek hatası satırlarının sonunda ziyaretçinin yazdığı adres
+    // geçer. connIndex'in satırdaki sonuncusu alınır; hata metni araya girebilir.
+    [GeneratedRegex(@"^\S+ (?:INF|WRN|ERR) (?:(?<kuruldu>Registered tunnel connection)|Unregistered tunnel connection|Lost connection with the edge|Retrying connection in up to|Connection terminated|Serve tunnel error)\b.*\bconnIndex=(?<sira>\d+)")]
+    private static partial Regex BaglantiDeseni();
 
     // api.trycloudflare.com tünelin istendiği sunucudur; bağlantı hatası satırlarında geçer.
     [GeneratedRegex(@"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com")]
@@ -223,6 +254,24 @@ public sealed partial class TunelYoneticisi : IDisposable
                 "İnternet bağlantınızı kontrol edip tekrar deneyin.");
         }
 
+        if (adres is not null)
+        {
+            ilerleme?.Report("Telefonlar için bağlantı kuruluyor...");
+            try
+            {
+                await tunel.IlkBaglanti.Task.WaitAsync(_baglantiBekleme, vazgec).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Adres yine de verilir (Bagli false kalır): cloudflared başka bir yoldan denemeyi sürdürür.
+            }
+            catch (OperationCanceledException)
+            {
+                Birak(tunel);
+                throw;
+            }
+        }
+
         lock (_kilit)
         {
             // Bu arada durdurulmuş ya da süreç kapanmış olabilir.
@@ -257,14 +306,6 @@ public sealed partial class TunelYoneticisi : IDisposable
         foreach (var arguman in new[] { "tunnel", "--url", $"http://127.0.0.1:{port}", "--no-autoupdate" })
             bilgi.ArgumentList.Add(arguman);
 
-        // Çıktı yalnızca adres için okunur, hiçbir yere yazılmaz: cloudflared'in hata satırları erişim
-        // anahtarlı istek adreslerini içerebilir.
-        void Satir(object gonderen, DataReceivedEventArgs olay)
-        {
-            if (olay.Data is { } satir && AdresiBul(satir) is { } adres)
-                bulunan.TrySetResult(adres);
-        }
-
         lock (_kilit)
         {
             vazgec.ThrowIfCancellationRequested();
@@ -272,6 +313,19 @@ public sealed partial class TunelYoneticisi : IDisposable
             var grup = new SurecGrubu();
             var surec = new Process { StartInfo = bilgi, EnableRaisingEvents = true };
             var tunel = new Tunel(surec, grup);
+
+            // Çıktı yalnızca adres ve bağlantı durumu için okunur, hiçbir yere yazılmaz: cloudflared'in hata
+            // satırları erişim anahtarlı istek adreslerini içerebilir.
+            void Satir(object gonderen, DataReceivedEventArgs olay)
+            {
+                if (olay.Data is not { } satir)
+                    return;
+                if (AdresiBul(satir) is { } adres)
+                    bulunan.TrySetResult(adres);
+                if (BaglantiSatiri(satir) is var (sira, kuruldu))
+                    BaglantiyiIsle(tunel, sira, kuruldu);
+            }
+
             surec.OutputDataReceived += Satir;
             surec.ErrorDataReceived += Satir;
             surec.Exited += (_, _) => SurecKapandi(tunel, bulunan);
@@ -292,6 +346,22 @@ public sealed partial class TunelYoneticisi : IDisposable
         }
     }
 
+    private void BaglantiyiIsle(Tunel tunel, int sira, bool kuruldu)
+    {
+        bool degisti;
+        lock (_kilit)
+        {
+            if (_tunel != tunel)
+                return;
+            degisti = tunel.BaglantiyiIsle(sira, kuruldu) && Adres is not null;
+        }
+
+        if (kuruldu)
+            tunel.IlkBaglanti.TrySetResult();
+        if (degisti)
+            BaglantiDegisti?.Invoke();
+    }
+
     private void SurecKapandi(Tunel tunel, TaskCompletionSource<string?> bulunan)
     {
         bulunan.TrySetResult(null);
@@ -301,6 +371,7 @@ public sealed partial class TunelYoneticisi : IDisposable
             if (_tunel != tunel)
                 return;
             _tunel = null;
+            tunel.IlkBaglanti.TrySetResult(); // bağlantı bekleniyorsa süre dolmadan kapandığı anlaşılsın
             adresSilindi = Adres is not null;
             Adres = null;
         }
@@ -324,7 +395,26 @@ public sealed partial class TunelYoneticisi : IDisposable
     /// <summary>Çalışan cloudflared ve onu uygulamaya bağlayan süreç grubu.</summary>
     private sealed class Tunel(Process surec, SurecGrubu grup)
     {
+        private readonly HashSet<int> _baglantilar = new();
+        private volatile bool _bagli;
         private int _kapatildi;
+
+        public bool Bagli => _bagli;
+
+        /// <summary>İlk bağlantı kurulunca (ya da süreç kapanınca) tamamlanır.</summary>
+        public TaskCompletionSource IlkBaglanti { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Bağlantıyı ekler ya da çıkarır; <see cref="Bagli"/> bununla değiştiyse true. Kilit altında çağrılır.</summary>
+        public bool BaglantiyiIsle(int sira, bool kuruldu)
+        {
+            if (kuruldu)
+                _baglantilar.Add(sira);
+            else
+                _baglantilar.Remove(sira);
+            bool onceki = _bagli;
+            _bagli = _baglantilar.Count > 0;
+            return _bagli != onceki;
+        }
 
         public void Kapat()
         {

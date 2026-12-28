@@ -35,6 +35,98 @@ public sealed class TunelTestleri(SahteCloudflared sahte) : IClassFixture<SahteC
     [InlineData("ERR failed to request quick Tunnel: Post \"https://api.trycloudflare.com/tunnel\": context deadline exceeded")]
     public void AdresiBul_IlgisizSatirdaNull(string satir) => Assert.Null(TunelYoneticisi.AdresiBul(satir));
 
+    // ---- Bağlantı ----
+
+    // Satırlar cloudflared 2026.12.2 kaynağındaki mesajlarla aynıdır (connection/observer.go, control.go,
+    // http2.go, supervisor/tunnel.go, supervisor.go).
+    [Theory]
+    [InlineData("2026-12-28T10:00:01Z INF Registered tunnel connection connIndex=0 connection=5c0f event=0 ip=198.41.192.7 key_exchange=X25519MLKEM768 location=ist01 protocol=quic", 0, true)]
+    [InlineData("2026-12-28T10:00:01Z INF Registered tunnel connection connIndex=3 connection=5c0f event=0 ip=198.41.192.7 location=ist01 protocol=http2", 3, true)]
+    [InlineData("2026-12-28T10:05:00Z INF Unregistered tunnel connection connIndex=0 event=0 ip=198.41.192.7", 0, false)]
+    [InlineData("2026-12-28T10:05:00Z INF Lost connection with the edge connIndex=2", 2, false)]
+    [InlineData("2026-12-28T10:05:00Z INF Retrying connection in up to 2s connIndex=1 event=0 ip=198.41.192.7", 1, false)]
+    [InlineData("2026-12-28T10:05:00Z ERR Connection terminated error=\"timeout: no recent network activity\" connIndex=0", 0, false)]
+    [InlineData("2026-12-28T10:05:00Z ERR Serve tunnel error error=\"timeout: no recent network activity\" connIndex=0 event=0 ip=198.41.192.7", 0, false)]
+    public void BaglantiSatiri_KurulanVeKopanBaglantiyiOkur(string satir, int sira, bool kuruldu) =>
+        Assert.Equal((sira, kuruldu), TunelYoneticisi.BaglantiSatiri(satir));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("2026-12-28T10:00:00Z DBG Registering tunnel connection connIndex=0 event=0 ip=198.41.192.7 protocol=quic")]
+    [InlineData("2026-12-28T10:00:00Z INF |  https://a-b.trycloudflare.com  |")]
+    [InlineData("2026-12-28T10:00:00Z ERR Failed to dial a quic connection error=\"timeout\" connIndex=0")]
+    // İstek hatası satırında ziyaretçinin yazdığı adres geçer; bağlantı satırı sanılmaz.
+    [InlineData("2026-12-28T10:00:00Z ERR Request failed error=\"x\" connIndex=0 dest=https://a.trycloudflare.com/?q=INF Lost connection with the edge connIndex=0 type=http")]
+    public void BaglantiSatiri_IlgisizSatirdaNull(string satir) => Assert.Null(TunelYoneticisi.BaglantiSatiri(satir));
+
+    [Fact]
+    public async Task Baslat_BaglantiKurulmadanAdresVermez()
+    {
+        sahte.Kur(_klasor, "bagsiz");
+        using var tunel = Yonetici();
+        var ilerleme = new Ilerleme();
+
+        var acma = tunel.BaslatAsync(5080, ilerleme, default);
+        await Bekle(() => ilerleme.Mesajlar.Contains("Telefonlar için bağlantı kuruluyor..."));
+        await Task.Delay(300);
+        Assert.False(acma.IsCompleted);
+        Assert.Null(tunel.Adres);
+        SahteCloudflared.Yazdir(_klasor, Kuruldu(0));
+        var sonuc = await acma.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(sonuc.Basarili, sonuc.Hata);
+        Assert.Equal(SahteAdres, tunel.Adres);
+        Assert.True(tunel.Bagli);
+    }
+
+    [Fact]
+    public async Task Baslat_BaglantiKurulmazsaAdresiVerirAmaBagliDemez_SonradanKurulurDuzelir()
+    {
+        sahte.Kur(_klasor, "bagsiz");
+        using var tunel = Yonetici(baglantiBekleme: TimeSpan.FromSeconds(1));
+        int haber = 0;
+        tunel.BaglantiDegisti += () => Interlocked.Increment(ref haber);
+
+        var sonuc = await tunel.BaslatAsync(5080, null, default).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(new TunelSonucu(true, SahteAdres, null), sonuc);
+        Assert.False(tunel.Bagli);
+        Assert.True(Calisiyor(Pidler().Surec), "cloudflared denemeyi sürdürmeli");
+
+        SahteCloudflared.Yazdir(_klasor, Kuruldu(0));
+        await Bekle(() => tunel.Bagli && haber == 1);
+    }
+
+    [Fact]
+    public async Task ButunBaglantilarKopuncaBagliDegil_TunelKapanmaz_BiriDoninceDuzelir()
+    {
+        sahte.Kur(_klasor, "adres");
+        using var tunel = Yonetici();
+        await tunel.BaslatAsync(5080, null, default);
+        var durumlar = new List<bool>();
+        tunel.BaglantiDegisti += () => { lock (durumlar) durumlar.Add(tunel.Bagli); };
+
+        // İki bağlantıdan biri kopunca telefonlar ötekinden girmeyi sürdürür.
+        SahteCloudflared.Yazdir(_klasor, Kuruldu(1), "2026-12-28T10:05:00Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.192.7");
+        await Task.Delay(500);
+        Assert.True(tunel.Bagli);
+        SahteCloudflared.Yazdir(_klasor, "2026-12-28T10:05:01Z INF Lost connection with the edge connIndex=1");
+        await Bekle(() => !tunel.Bagli);
+
+        Assert.Equal(SahteAdres, tunel.Adres);
+        Assert.True(Calisiyor(Pidler().Surec));
+        SahteCloudflared.Yazdir(_klasor, Kuruldu(0));
+        await Bekle(() => { lock (durumlar) return durumlar.Count == 2; });
+        lock (durumlar)
+            Assert.Equal([false, true], durumlar);
+
+        tunel.Durdur();
+        Assert.False(tunel.Bagli);
+    }
+
+    private static string Kuruldu(int sira) =>
+        $"2026-12-28T10:00:01Z INF Registered tunnel connection connIndex={sira} connection=5c0f event=0 ip=198.41.192.7 location=ist01 protocol=quic";
+
     // ---- Süreç ----
 
     [Fact]
@@ -227,8 +319,8 @@ public sealed class TunelTestleri(SahteCloudflared sahte) : IClassFixture<SahteC
     }
 
     /// <summary>Verilmezse indirme yapılmaz: bir test yanlışlıkla indirmeye kalkarsa hata alır.</summary>
-    private TunelYoneticisi Yonetici(TimeSpan? adresBekleme = null, SahteIndirme? indirme = null) =>
-        new(_klasor, adresBekleme, indirme ?? new SahteIndirme());
+    private TunelYoneticisi Yonetici(TimeSpan? adresBekleme = null, SahteIndirme? indirme = null, TimeSpan? baglantiBekleme = null) =>
+        new(_klasor, adresBekleme, indirme ?? new SahteIndirme(), baglantiBekleme);
 
     private (int Surec, int Cocuk) Pidler()
     {
@@ -324,7 +416,7 @@ public sealed class SahteCloudflared : IDisposable
                 File.WriteAllText(Path.Combine(klasor, "argumanlar.txt"), string.Join(" ", args));
 
                 int cocuk = 0;
-                if (davranis == "adres")
+                if (davranis == "adres" || davranis == "bagsiz")
                 {
                     ProcessStartInfo bilgi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "cocuk");
                     bilgi.UseShellExecute = false;
@@ -338,13 +430,25 @@ public sealed class SahteCloudflared : IDisposable
                 File.Move(gecici, pidler);
 
                 Console.Error.WriteLine("INF Requesting new quick Tunnel on trycloudflare.com...");
-                if (davranis == "adres")
+                if (davranis == "adres" || davranis == "bagsiz")
                     Console.Error.WriteLine("INF |  https://sahte-test-tuneli.trycloudflare.com  |");
                 else
                     Console.Error.WriteLine("ERR Post \"https://api.trycloudflare.com/tunnel\": no such host");
+                if (davranis == "adres")
+                    Console.Error.WriteLine("2026-12-28T10:00:01Z INF Registered tunnel connection connIndex=0 connection=0 event=0 ip=198.41.192.7 location=ist01 protocol=quic");
 
-                if (davranis != "kapan")
-                    Thread.Sleep(120000);
+                if (davranis == "kapan")
+                    return;
+                // Testin sonradan verdiği günlük satırlarını yazar.
+                string satirlar = Path.Combine(klasor, "satirlar.txt");
+                for (int i = 0; i < 2400; i++)
+                {
+                    Thread.Sleep(50);
+                    if (!File.Exists(satirlar))
+                        continue;
+                    Console.Error.WriteLine(File.ReadAllText(satirlar));
+                    File.Delete(satirlar);
+                }
             }
         }
         """;
@@ -361,6 +465,14 @@ public sealed class SahteCloudflared : IDisposable
     {
         File.Copy(_program.Value, Path.Combine(klasor, "cloudflared.exe"));
         File.WriteAllText(Path.Combine(klasor, "davranis.txt"), davranis);
+    }
+
+    /// <summary>Çalışan sahte programa günlük satırları yazdırır.</summary>
+    public static void Yazdir(string klasor, params string[] satirlar)
+    {
+        string gecici = Path.Combine(klasor, "satirlar.gecici");
+        File.WriteAllLines(gecici, satirlar);
+        File.Move(gecici, Path.Combine(klasor, "satirlar.txt"));
     }
 
     public void Dispose() => Sil(_klasor);
