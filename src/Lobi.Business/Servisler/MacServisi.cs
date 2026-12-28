@@ -232,12 +232,15 @@ public class MacServisi
     }
 
     /// <summary>AI Spiker'ın yazdığı (ya da kullanıcının düzelttiği) özeti maça kaydeder; boş metin özeti siler.</summary>
-    public void AiOzetiKaydet(int macId, string? ozet)
+    /// <param name="yazilanSkor">Özetin anlattığı skor; verilirse ve maçın sonucu artık bu değilse kaydedilmez.</param>
+    public void AiOzetiKaydet(int macId, string? ozet, (int Skor1, int Skor2)? yazilanSkor = null)
     {
         Yazma.Yap(db =>
         {
             var mac = db.Maclar.Find(macId)
                 ?? throw new DogrulamaHatasi("Maç bulunamadı; turnuvası silinmiş olabilir.");
+            if (yazilanSkor is { } skor && (mac.Skor1, mac.Skor2) != (skor.Skor1, skor.Skor2))
+                throw new DogrulamaHatasi("Özet yazılırken maçın sonucu değişti; özet kaydedilmedi. Yeniden üretin.");
             mac.AiOzet = string.IsNullOrWhiteSpace(ozet) ? null : ozet.Trim();
             db.SaveChanges();
         });

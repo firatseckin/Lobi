@@ -63,3 +63,4 @@ Filename: "{app}\{#ProgramDosyasi}"; Description: "{cm:LaunchProgram,{#UygulamaA
 Type: files; Name: "{app}\lobi.db"
 Type: files; Name: "{app}\lobi.db-wal"
 Type: files; Name: "{app}\lobi.db-shm"
+Type: files; Name: "{app}\lobi-yedek-*.db"

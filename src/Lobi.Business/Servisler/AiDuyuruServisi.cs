@@ -77,7 +77,7 @@ public partial class AiDuyuruServisi
         var istem = new StringBuilder();
         Satir(istem, "Aşağıdakiler uygulamanın kayıtlarından alınan verilerdir.");
         Satir(istem, $"Turnuva: {turnuva.Ad}");
-        Satir(istem, $"Oyun: {turnuva.Oyun.Ad}");
+        Satir(istem, $"Oyun: {turnuva.Oyun.Ad} ({turnuva.Oyun.Brans.KucukAd})");
         string seri = turnuva.SeriUzunlugu is int uzunluk ? $", BO{uzunluk}" : string.Empty;
         Satir(istem, $"Format: {turnuva.FormatAdi}{seri}");
 

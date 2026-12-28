@@ -19,6 +19,9 @@ public abstract class Brans
     /// <summary>Arayüzde gösterilen branş adı.</summary>
     public abstract string Ad { get; }
 
+    /// <summary>Cümle içinde geçen adı: "e-spor", "saha sporu".</summary>
+    public string KucukAd => Ad.ToLowerInvariant();
+
     /// <summary>Maç skorunun neyi saydığı ("Harita", "Gol").</summary>
     public abstract string SkorBirimi { get; }
 

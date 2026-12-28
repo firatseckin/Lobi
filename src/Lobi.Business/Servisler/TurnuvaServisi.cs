@@ -221,8 +221,7 @@ public class TurnuvaServisi
 
     private static void AdBenzersizOlmali(LobiContext db, string ad, int haricId)
     {
-        var kucuk = ad.ToLowerInvariant();
-        if (db.Turnuvalar.Any(t => t.Id != haricId && t.Ad.ToLower() == kucuk))
+        if (AdKarsilastirma.Iceriyor(db.Turnuvalar.Where(t => t.Id != haricId).Select(t => t.Ad), ad))
             throw new DogrulamaHatasi($"\"{ad}\" adında bir turnuva zaten var.", nameof(Turnuva.Ad));
     }
 }

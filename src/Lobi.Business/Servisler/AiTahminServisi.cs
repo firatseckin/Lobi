@@ -16,8 +16,8 @@ public record Tahmin(int Skor1, int Skor2, string Gerekce);
 /// </summary>
 public partial class AiTahminServisi
 {
-    public const string SistemTalimati =
-        "Sen Lobi adlı e-spor turnuva uygulamasında maç öncesi analiz yapan bir yorumcusun. " +
+    public static string SistemTalimati(Brans brans) =>
+        $"Sen Lobi adlı turnuva uygulamasında maç öncesi analiz yapan bir {brans.KucukAd} yorumcususun. " +
         "Verilen istatistiklere bakarak maçın sonucunu tahmin eder ve kısa bir gerekçe yazarsın. Kurallar: " +
         "Takımlar ve oyuncular bu uygulamaya özgü kurgusal isimlerdir; gerçek dünyadaki takımlar ya da oyuncular hakkında bilgi kullanma. " +
         "Yalnızca verilen verilere dayan; verilmeyen istatistik uydurma. Lobi endeksi tek başına sonucu belirlemez, formu ve aralarındaki maçları da tart. " +
@@ -49,7 +49,8 @@ public partial class AiTahminServisi
         if (k.Mac!.Durum != MacDurumu.Planlandi)
             throw new DogrulamaHatasi("Bu maç başladı; tahmin yalnızca henüz başlamamış maçlar için yapılır.");
 
-        string yanit = await _yapayZeka.MetinUretAsync(SistemTalimati, IstemOlustur(k), iptal).ConfigureAwait(false);
+        string yanit = await _yapayZeka
+            .MetinUretAsync(SistemTalimati(k.Mac.Turnuva.Oyun.Brans), IstemOlustur(k), iptal).ConfigureAwait(false);
         var tahmin = Ayristir(yanit, k.Takim1.Takim.Kisaltma, k.Takim2.Takim.Kisaltma);
         if (!k.BeraberlikOlabilir && tahmin.Skor1 == tahmin.Skor2)
             throw new YapayZekaHatasi("Yapay zekâ eleme maçı için beraberlik tahmin etti. Lütfen tekrar deneyin.");
@@ -76,7 +77,8 @@ public partial class AiTahminServisi
             : "Kural: eleme maçı, beraberlik olamaz; kazanan bir üst tura çıkar.");
         istem.AppendLine(k.OrnekSkorlar.Count > 0
             ? $"Skor biçimi için örnekler (kazanan önce): {string.Join(", ", k.OrnekSkorlar)}"
-            : "Skor biçimi: seri skoru, örneğin 2-1.");
+            : turnuva.Oyun.Brans.HaritaKullanir ? "Skor biçimi: seri skoru, örneğin 2-1."
+            : "Skor biçimi: atılan gol sayısı, örneğin 2-1.");
         istem.AppendLine();
 
         TakimYaz(istem, k.Takim1);

@@ -14,6 +14,9 @@ static class Program
     /// <summary>Açılış ekranının en az görünme süresi; çok hızlı açılışta ekran göz kırpar gibi kaybolmasın.</summary>
     private const int AcilisEkraniEnAzMs = 1200;
 
+    /// <summary>Şu an açık olan ana pencere (karşılama ekranı ya da kabuk).</summary>
+    private static volatile Form? _pencere;
+
     /// <summary>
     ///  Uygulamanın giriş noktası.
     /// </summary>
@@ -21,6 +24,14 @@ static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
+        YakalanmayanHatalar.Dinle(sahne: () => _pencere is AnaForm { SahneAcik: true });
+
+        // Aynı veritabanıyla ikinci bir Lobi açılmaz; açık olan öne gelir.
+        PencereOneGetirme.HakkiDevret();
+        using var kopya = TekKopya.Al();
+        if (kopya is null)
+            return;
+        kopya.CagrilincaYap(PencereyiOneGetir);
 
         // Koyu tema birincildir; kullanıcı Ayarlar ekranından değiştirebilir.
         Tema.Hazirla();
@@ -56,10 +67,12 @@ static class Program
         {
             AcilisEkraniniKapat();
             using var form = new KarsilamaFormu();
+            _pencere = form;
             form.ShowDialog();
         }
 
         var anaForm = new AnaForm();
+        _pencere = anaForm;
         anaForm.Shown += (_, _) =>
         {
             AcilisEkraniniKapat();
@@ -71,7 +84,24 @@ static class Program
         }
         finally
         {
+            UykuEngeli.Kaldir();
+            // Sunucu birkaç saniye kapanabilir; o sırada yeniden açılan Lobi "zaten açık" sayılmasın.
+            kopya.Dispose();
             WebYayini.Ortak.Kapat();
+        }
+    }
+
+    /// <summary>Lobi ikinci kez açılmak istenince arka plandan çağrılır.</summary>
+    private static void PencereyiOneGetir()
+    {
+        try
+        {
+            if (_pencere is { IsHandleCreated: true } pencere)
+                pencere.BeginInvoke(() => PencereOneGetirme.OneGetir(pencere));
+        }
+        catch (InvalidOperationException)
+        {
+            // Pencere bu arada kapandı.
         }
     }
 

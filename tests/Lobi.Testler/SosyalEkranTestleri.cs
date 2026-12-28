@@ -178,17 +178,19 @@ public sealed class SosyalEkranTestleri : IDisposable
         BasvuruSonucu? sonuc = null;
         var basvuru = Yakala(() => sonuc = _kayit.BasvuruOlustur(kayit, new BasvuruIstegi("<b>Yıldız</b>", "YLD", "#000000")));
         Assert.Equal(
-            new Bildirim("Yeni başvuru", $"<b>Yıldız</b>, {turnuva.Ad}", BildirimHedefi.Basvurular, turnuva.Id),
+            new Bildirim("Yeni başvuru", turnuva.Ad, BildirimHedefi.Basvurular, turnuva.Id), // onaysız ad yazılmaz
             bildirimler.Isle(basvuru));
 
         var oyuncu = Yakala(() => _kayit.OyuncuKatil(sonuc!.TakimDavetAnahtari, "Kartal", null));
         Assert.Equal(
-            new Bildirim("Kartal kadroya katıldı", $"<b>Yıldız</b>, {turnuva.Ad}", BildirimHedefi.Basvurular, turnuva.Id),
+            new Bildirim("Kadroya yeni oyuncu katıldı", turnuva.Ad, BildirimHedefi.Basvurular, turnuva.Id),
             bildirimler.Isle(oyuncu));
 
         string davet = _kayit.TakimDavetEt(turnuva.Id, _ornek.LolTakimIdleri[0]);
         var kabul = Yakala(() => _kayit.DaveteKatil(davet));
-        Assert.Equal("Davet kabul edildi", bildirimler.Isle(kabul)!.Baslik);
+        Assert.Equal(
+            new Bildirim("Davet kabul edildi", $"Çınar, {turnuva.Ad}", BildirimHedefi.Basvurular, turnuva.Id),
+            bildirimler.Isle(kabul));
 
         // Bildirim işlenene kadar sonuçlandırılmış başvuru "yeni" değildir.
         _kayit.Onayla(sonuc!.BasvuruId);

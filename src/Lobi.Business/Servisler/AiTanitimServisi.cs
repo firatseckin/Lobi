@@ -12,8 +12,8 @@ namespace Lobi.Business.Servisler;
 /// </summary>
 public class AiTanitimServisi
 {
-    public const string SistemTalimati =
-        "Sen Lobi adlı e-spor turnuva uygulamasında oyuncu tanıtım yazıları yazan bir editörsün. " +
+    public static string SistemTalimati(Brans brans) =>
+        $"Sen Lobi adlı turnuva uygulamasında {brans.KucukAd} oyuncularının tanıtım yazılarını yazan bir editörsün. " +
         "Sana verilen oyuncu bilgilerinden 45-75 kelimelik, Türkçe, akıcı bir tanıtım yazısı yazarsın. Kurallar: " +
         "Oyuncular, takımlar ve turnuvalar bu uygulamaya özgü kurgusal isimlerdir; gerçek dünyadaki kişiler, takımlar ya da başarılar hakkında bilgi ekleme. " +
         "Yalnızca verilen bilgileri kullan; yaş, memleket, gerçek ad, verilmeyen istatistik ya da kupa uydurma. " +
@@ -35,15 +35,17 @@ public class AiTanitimServisi
     /// <summary>Tanıtım önerisini üretir; biyografi sınırını aşarsa son tam cümlede keser.</summary>
     public async Task<string> TanitimYazAsync(int oyuncuId, CancellationToken iptal = default)
     {
-        string istem = IstemOlustur(oyuncuId);
-        string metin = await _yapayZeka.MetinUretAsync(SistemTalimati, istem, iptal).ConfigureAwait(false);
+        var profil = _profilServisi.OyuncuProfili(oyuncuId);
+        string metin = await _yapayZeka
+            .MetinUretAsync(SistemTalimati(profil.Oyuncu.Takim.Oyun.Brans), IstemOlustur(profil), iptal).ConfigureAwait(false);
         return SinirdaKes(metin.Trim(), Oyuncu.BiyografiSiniri);
     }
 
     /// <summary>Yapay zekâya gönderilecek istem (testlerde ve raporda da kullanılır).</summary>
-    public string IstemOlustur(int oyuncuId)
+    public string IstemOlustur(int oyuncuId) => IstemOlustur(_profilServisi.OyuncuProfili(oyuncuId));
+
+    private static string IstemOlustur(OyuncuProfili profil)
     {
-        var profil = _profilServisi.OyuncuProfili(oyuncuId);
         var o = profil.Oyuncu;
         var istem = new StringBuilder();
 

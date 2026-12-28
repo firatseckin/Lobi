@@ -10,6 +10,7 @@ using Lobi.Business;
 using Lobi.Business.Servisler;
 using Lobi.UI.Formlar;
 using Lobi.UI.Yardimcilar;
+using Lobi.Web;
 
 namespace Lobi.UI;
 
@@ -90,9 +91,13 @@ public partial class AnaForm : FluentDesignForm
         UserLookAndFeel.Default.StyleChanged += temaDegisti;
         VeriOlaylari.Degisti += VeriDegisti;
         DegisiklikYayini.Degisti += WebdenDegisti;
+        WebYayini.Ortak.Degisti += YayinDegisti;
         _webZamanlayici.Tick += (_, _) => WebDegisikliginiYansit();
+        Activated += (_, _) => BeginInvoke(ArkadaKalaniYansit); // sahne başka ekrana taşınmış olabilir
         FormClosed += (_, _) =>
         {
+            WebYayini.Ortak.Degisti -= YayinDegisti;
+            UykuEngeli.Kaldir();
             UserLookAndFeel.Default.StyleChanged -= temaDegisti;
             VeriOlaylari.Degisti -= VeriDegisti;
             DegisiklikYayini.Degisti -= WebdenDegisti;
@@ -157,18 +162,76 @@ public partial class AnaForm : FluentDesignForm
         }
 
         var sahne = new SahneModuFormu(istek) { Bounds = Screen.FromControl(this).Bounds };
-        sahne.FormClosed += (_, _) =>
-        {
-            _sahne = null;
-            if (_bildirimler is not null)
-                _bildirimler.Sessiz = false;
-            if (!_kapaniyor)
-                Activate();
-        };
+        sahne.FormClosed += (_, _) => SahneKapandi();
         _sahne = sahne;
         if (_bildirimler is not null)
             _bildirimler.Sessiz = true;
-        sahne.Show(this);
+        try
+        {
+            sahne.Show(this);
+        }
+        catch
+        {
+            // Sahne açılamadıysa kabuk "sahne açık" sanmasın: F11 yeniden denenebilir, bildirimler susmaz.
+            SahneKapandi();
+            sahne.Dispose();
+            throw;
+        }
+
+        // Windows iletisi içinde oluşan hata buraya fırlatılmaz, sahne görünmeden kalır.
+        if (_sahne == sahne && !sahne.Visible)
+        {
+            SahneKapandi();
+            sahne.Dispose();
+        }
+
+        UykuyuAyarla();
+    }
+
+    /// <summary>Sahne modu açık mı.</summary>
+    internal bool SahneAcik => _sahne is not null;
+
+    private void SahneKapandi()
+    {
+        _sahne = null;
+        if (_bildirimler is not null)
+            _bildirimler.Sessiz = false;
+        UykuyuAyarla();
+        if (_kapaniyor)
+            return;
+        Activate();
+        BeginInvoke(ArkadaKalaniYansit); // önce sahne kaybolsun, sonra ekran bir kez yenilensin
+    }
+
+    /// <summary>
+    /// Sahne bu pencerenin üstünü kaplıyor mu. Öyleyse arkadaki ekranlar telefondan gelen her değişiklikte boşuna
+    /// yenilenmez; ana pencere başka bir ekrana taşındıysa yenilenmeyi sürdürür.
+    /// </summary>
+    private bool SahneArkasinda => _sahne is { IsDisposed: false } sahne
+        && Screen.FromControl(sahne).DeviceName == Screen.FromControl(this).DeviceName;
+
+    /// <summary>Sahne açıkken biriken değişiklikleri görünen ekrana bir kez yansıtır.</summary>
+    private void ArkadaKalaniYansit()
+    {
+        // Zamanlayıcı çalışıyorsa sıradaki yenilemeyi zaten o yapacaktır.
+        if (!_kapaniyor && !SahneArkasinda && !_webZamanlayici.Enabled && (_webdenDegisti || _oyDegisti))
+            WebDegisikliginiYansit();
+    }
+
+    /// <summary>Sahne açıkken ekran kararmaz, telefonlar bağlanabiliyorken bilgisayar uyumaz.</summary>
+    private void UykuyuAyarla() =>
+        UykuEngeli.Ayarla(ekran: SahneAcik && !_kapaniyor, sistem: WebYayini.Ortak.TelefonaAcik && !_kapaniyor);
+
+    private void YayinDegisti()
+    {
+        try
+        {
+            BeginInvoke(UykuyuAyarla);
+        }
+        catch (InvalidOperationException)
+        {
+            // Pencere henüz açılmadı ya da kapandı.
+        }
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -301,6 +364,12 @@ public partial class AnaForm : FluentDesignForm
     /// </summary>
     private void VeriDegisti(object? gonderen, EventArgs e)
     {
+        if (SahneArkasinda)
+        {
+            _webdenDegisti = true; // sahne kapanınca hepsi birlikte yenilenir
+            return;
+        }
+
         foreach (var kayit in _ekranlar.Where(k => k.Form != gonderen).ToList())
         {
             if (kayit == _etkin)
@@ -370,7 +439,7 @@ public partial class AnaForm : FluentDesignForm
             _webdenDegisti = true;
         }
 
-        if (_webZamanlayici.Enabled)
+        if (_webZamanlayici.Enabled || SahneArkasinda)
             return;
         _webZamanlayici.Interval = oy || _etkin?.Form is CanliMacFormu or BasvurularFormu ? PanelBeklemeMs : EkranBeklemeMs;
         _webZamanlayici.Start();
@@ -408,6 +477,8 @@ public partial class AnaForm : FluentDesignForm
     private void WebDegisikliginiYansit()
     {
         _webZamanlayici.Stop();
+        if (SahneArkasinda)
+            return; // işaretler durur; sahne kapanınca ArkadaKalaniYansit bir kez yeniler
         if (_oyDegisti)
             OylariYansit();
         if (!_webdenDegisti)

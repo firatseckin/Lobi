@@ -67,13 +67,18 @@ public class BildirimServisi
             .FirstOrDefault(b => b.Oyuncular.Any(o => o.Id == basvuruOyuncusuId));
         return basvuru is null
             ? null
-            : BasvuruBildirimi(db, basvuru, $"{basvuru.Oyuncular.First(o => o.Id == basvuruOyuncusuId).Nick} kadroya katıldı");
+            : BasvuruBildirimi(db, basvuru, "Kadroya yeni oyuncu katıldı");
     }
 
+    /// <summary>
+    /// Bildirim projeksiyondayken de çıkar: telefondan yazılan, henüz onaylanmamış takım adı ve nick yazılmaz.
+    /// Davet edilen takımın adını organizatör girmiştir.
+    /// </summary>
     private static Bildirim BasvuruBildirimi(LobiContext db, Basvuru basvuru, string baslik)
     {
         string turnuva = db.Turnuvalar.Where(t => t.Id == basvuru.TurnuvaId).Select(t => t.Ad).First();
-        return new Bildirim(baslik, $"{basvuru.TakimAdi}, {turnuva}", BildirimHedefi.Basvurular, basvuru.TurnuvaId);
+        return new Bildirim(baslik, basvuru.Davetli ? $"{basvuru.TakimAdi}, {turnuva}" : turnuva,
+            BildirimHedefi.Basvurular, basvuru.TurnuvaId);
     }
 
     /// <summary>

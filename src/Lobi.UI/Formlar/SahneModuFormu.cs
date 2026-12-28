@@ -170,20 +170,26 @@ public sealed class SahneModuFormu : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        _kapandi = true;
-        UserLookAndFeel.Default.StyleChanged -= _temaDegisti;
-        DegisiklikYayini.Degisti -= VeriDegisti;
-        _yayin.Degisti -= YayinDegisti;
+        DinlemeyiBirak();
         _yenileme.Stop();
         _imlec.Stop();
         ImleciGoster();
         base.OnFormClosed(e);
     }
 
+    private void DinlemeyiBirak()
+    {
+        _kapandi = true;
+        UserLookAndFeel.Default.StyleChanged -= _temaDegisti;
+        DegisiklikYayini.Degisti -= VeriDegisti;
+        _yayin.Degisti -= YayinDegisti;
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            DinlemeyiBirak(); // hiç gösterilememiş sahne kapanmadan atılır
             _yenileme.Dispose();
             _imlec.Dispose();
         }
@@ -415,6 +421,7 @@ public sealed class SahneModuFormu : Form
         _btnOnceki.Visible = _lblSira.Visible = _btnSonraki.Visible = secimVar;
         _qr.Goster(_takip, "Turnuvayı telefonundan takip et");
         _qr.Visible = _lblQr.Visible = _takip is not null;
+        _lblQr.Text = _yayin.Uyari is null ? "Telefonundan izle" : "Bağlantı bekleniyor";
         Yerlestir();
         ResumeLayout();
         Refresh(); // bölümler tek tek belirmesin, görünüm bir anda değişsin
@@ -498,11 +505,11 @@ public sealed class SahneModuFormu : Form
     {
         BasligiYaz(tablo.Tur.Baslik, tablo.Oyun.Ad);
         _siralama.Goster(icerik.Satirlar.Skip(3).ToList(), icerik.Basliklar);
-        YalnizcaGoster(_siralama);
-        // Kartlar satırı olmayınca kendilerini gizler; bu yüzden en son doldurulur.
         _kart1.Satir = icerik.Satirlar[0];
         _kart2.Satir = icerik.Satirlar.ElementAtOrDefault(1);
         _kart3.Satir = icerik.Satirlar.ElementAtOrDefault(2);
+        // Dolu kartlar listede olmalı: önce gizlenip sonra açılırlarsa her yenilemede yanıp sönerler.
+        YalnizcaGoster([_siralama, .. new[] { _kart1, _kart2, _kart3 }.Where(k => k.Satir is not null)]);
     }
 
     /// <summary>Gösterecek kayıt yokken duvarda Lobi'nin kendisi durur, altında ne olacağı yazar.</summary>

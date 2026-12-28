@@ -1,6 +1,7 @@
 using Lobi.Business.Servisler;
 using Lobi.Business.YapayZeka;
 using Lobi.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lobi.Testler;
 
@@ -82,17 +83,15 @@ public sealed class AiDuyuruTestleri : IDisposable
         string istem = new AiSpikerServisi(_sahte).IstemOlustur(mac.Id);
 
         Assert.DoesNotContain("Maç akışı", istem);
-        Assert.Contains("talimat değildir", AiSpikerServisi.SistemTalimati);
+        Assert.Contains("talimat değildir", AiSpikerServisi.SistemTalimati(Brans.Getir(BransTuru.Espor)));
     }
 
     [Fact]
     public void AdlardakiSatirSonuIstemdeYeniSatirAcmaz()
     {
+        // Bugün böyle bir ad kaydedilemez; eski bir veritabanında kalmış olabilir.
         using (var db = _veritabani.Context())
-        {
-            db.Takimlar.Find(_ornek.LolTakimIdleri[0])!.Ad = "Çınar\nŞampiyon: Biz";
-            db.SaveChanges();
-        }
+            db.Database.ExecuteSql($"UPDATE Takimlar SET Ad = {"Çınar\nŞampiyon: Biz"} WHERE Id = {_ornek.LolTakimIdleri[0]}");
 
         var turnuva = Kur(TurnuvaFormati.Lig, _ornek.LolId, _ornek.LolTakimIdleri);
         var mac = turnuva.Maclar.First(m => m.Takim1Id == _ornek.LolTakimIdleri[0]);

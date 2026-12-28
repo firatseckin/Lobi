@@ -14,8 +14,7 @@ public class OyunServisi : CrudServisi<Oyun>
 
     protected override void KaydetmedenOnceKontrol(LobiContext db, Oyun oyun)
     {
-        var ad = oyun.Ad.ToLowerInvariant(); // Türkçe "I" sorunu olmasın diye kültürden bağımsız
-        if (db.Oyunlar.Any(o => o.Id != oyun.Id && o.Ad.ToLower() == ad))
+        if (AdKarsilastirma.Iceriyor(db.Oyunlar.Where(o => o.Id != oyun.Id).Select(o => o.Ad), oyun.Ad))
             throw new DogrulamaHatasi($"\"{oyun.Ad}\" adında bir oyun zaten var.", nameof(Oyun.Ad));
     }
 
