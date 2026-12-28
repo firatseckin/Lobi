@@ -25,7 +25,7 @@ internal class TakimYapilandirma : IEntityTypeConfiguration<Takim>
         b.Property(t => t.Kisaltma).IsRequired().HasMaxLength(5);
         b.Property(t => t.RozetRengi).IsRequired().HasMaxLength(7);
 
-        // Aynı oyunda iki takım aynı adı taşıyamaz; farklı oyunlarda aynı ad olabilir (örn. Team Solid).
+        // Aynı oyunda iki takım aynı adı taşıyamaz; farklı oyunlarda aynı ad olabilir (örn. Team Vitamin).
         b.HasIndex(t => new { t.OyunId, t.Ad }).IsUnique();
 
         // Takımı olan bir oyun silinemez.

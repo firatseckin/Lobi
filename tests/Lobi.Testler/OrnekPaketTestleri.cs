@@ -435,12 +435,7 @@ public sealed class OrnekPaketTestleri : IDisposable
     [Fact]
     public void EskiVeritabani_BayraksizOrneklerleYuklenirVeBozulmaz()
     {
-        using var eski = new TestVeritabani(migrate: false);
-        using (var db = eski.Context())
-        {
-            db.Database.Migrate("KayitKontenjani");
-            db.Database.ExecuteSqlRaw(EskiOrnekSql());
-        }
+        using var eski = EskiVeritabani();
 
         Assert.False(VeritabaniServisi.Hazirla().Bos);
         Assert.False(_servis.KarsilamaGerekliMi());
@@ -453,7 +448,8 @@ public sealed class OrnekPaketTestleri : IDisposable
         Assert.NotEmpty(sonuc.Notlar);
         var takimlar = new TakimServisi().Listele();
         Assert.Equal(takimlar.Count, takimlar.DistinctBy(t => (t.OyunId, t.Ad)).Count());
-        Assert.Equal((4, 32), (VeritabaniServisi.Ozet().OyunSayisi, takimlar.Count));
+        // 24 eski, 8 halı saha ve adı sonradan değişen takımın iki oyundaki yenisi.
+        Assert.Equal((4, 34), (VeritabaniServisi.Ozet().OyunSayisi, takimlar.Count));
         Assert.Equal(5, _servis.Ozet().TurnuvaSayisi); // turnuvalar kayıtlı takımlarla kurulur
         Assert.NotNull(new PanoServisi().Getir().SonSampiyonlar.FirstOrDefault());
 
@@ -461,7 +457,44 @@ public sealed class OrnekPaketTestleri : IDisposable
         Assert.Equal(once, Dokum(eski));
     }
 
+    /// <summary>
+    /// Pakette adı değişen takım eski kısaltmasını taşısaydı eski veritabanına eklenemez, kupası da kurulamazdı.
+    /// </summary>
+    [Fact]
+    public void EskiVeritabani_AdiDegisenTakiminKupasiKaybolmaz()
+    {
+        using var eski = EskiVeritabani();
+        VeritabaniServisi.Hazirla();
+
+        var sonuc = _servis.Yukle(OrnekPaket.Espor);
+
+        Assert.DoesNotContain(sonuc.Notlar, n => n.Contains("eklenmedi:"));
+        Assert.Equal(3, sonuc.TurnuvaSayisi);
+        var kupa = Assert.Single(Turnuvalar(), t => t.Ad == "Sihirdar Kupası");
+        Assert.NotNull(MacServisi.Sampiyon(kupa));
+    }
+
+    [Fact]
+    public void Espor_BilinenGercekAdlariIcermez()
+    {
+        string[] gercekler = ["Team Solid", "Yay", "Emperor", "Neon", "Hades", "Soft", "PROFIT"];
+        var takimlar = EsporPaketi.Olustur().Oyunlar.SelectMany(o => o.Takimlar).ToList();
+        var adlar = takimlar.Select(t => t.Ad).Concat(takimlar.SelectMany(t => t.Kadro).Select(o => o.Nick));
+
+        Assert.Empty(adlar.Intersect(gercekler, StringComparer.OrdinalIgnoreCase));
+    }
+
     // ---- Yardımcılar ----
+
+    /// <summary>Bayraktan önceki şemada, eski sürümün örnekleriyle dolu veritabanı; henüz yükseltilmemiştir.</summary>
+    private static TestVeritabani EskiVeritabani()
+    {
+        var eski = new TestVeritabani(migrate: false);
+        using var db = eski.Context();
+        db.Database.Migrate("KayitKontenjani");
+        db.Database.ExecuteSqlRaw(EskiOrnekSql());
+        return eski;
+    }
 
     private static void LigYarida(LigTurnuvasi lig)
     {
@@ -561,7 +594,9 @@ public sealed class OrnekPaketTestleri : IDisposable
             foreach (var takim in oyun.Takimlar)
             {
                 takimId++;
-                sql.Add($"INSERT INTO Takimlar (Id, Ad, Kisaltma, RozetRengi, OyunId, OlusturmaTarihi) VALUES ({takimId}, {Yazi(takim.Ad)}, {Yazi(takim.Kisaltma)}, {Yazi(takim.Renk)}, {oyunId}, {tarih});");
+                // Eski sürümde bu takımın adı da kısaltması da başkaydı.
+                var (ad, kisaltma) = takim.Ad == "Team Limonata" ? ("Team Solid", "SLD") : (takim.Ad, takim.Kisaltma);
+                sql.Add($"INSERT INTO Takimlar (Id, Ad, Kisaltma, RozetRengi, OyunId, OlusturmaTarihi) VALUES ({takimId}, {Yazi(ad)}, {Yazi(kisaltma)}, {Yazi(takim.Renk)}, {oyunId}, {tarih});");
                 foreach (var oyuncu in takim.Kadro)
                     sql.Add($"INSERT INTO Oyuncular (Nick, TakimId, OlusturmaTarihi) VALUES ({Yazi(oyuncu.Nick)}, {takimId}, {tarih});");
             }

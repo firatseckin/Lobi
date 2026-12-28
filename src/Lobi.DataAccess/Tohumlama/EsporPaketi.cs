@@ -10,19 +10,20 @@ public static class EsporPaketi
 {
     public static OrnekPaketVerisi Olustur() => new("E-Spor Ligi", [Cs2(), Lol(), Valorant()]);
 
-    // Gönderme yapılan gerçek takım her satırın sonunda yazıyor.
+    // Gönderme yapılan gerçek takım her satırın sonunda yazıyor. Adı değiştirilen takımın kısaltması da değişmelidir:
+    // eski veritabanında eski ad ve kısaltma durur, aynı kısaltmayla yeni takım (ve turnuvası) eklenemez.
     private static OrnekOyun Lol() => new("League of Legends", "LoL", BransTuru.Espor, 5)
     {
         Takimlar =
         [
             LolTakimi("T2", "T2", "#E4002B", 8, "D0ran", "Twoner", "Realer", "Payz", "Kerria"), // T1
-            LolTakimi("Gen.H", "GNH", "#B8975A", 7, "Kiiin", "Valley", "Chewy", "Emperor", "Soft"), // Gen.G
-            LolTakimi("Hanwha Half-Life", "HHL", "#F47920", 6, "Hades", "Canvas", "Zeta", "Gumayummy", "Delete"), // Hanwha Life Esports
-            LolTakimi("SilliBilli Gaming", "SBG", "#00A1D6", 6, "Trash", "SUN", "Night", "Cobra", "OFF"), // Bilibili Gaming
+            LolTakimi("Gen.H", "GNH", "#B8975A", 7, "Kiiin", "Valley", "Chewy", "Cetvel", "Softcuk"), // Gen.G
+            LolTakimi("Hanwha Half-Life", "HHL", "#F47920", 6, "Hadesene", "Canvas", "Zekai", "Gumayummy", "Delete"), // Hanwha Life Esports
+            LolTakimi("SilliBilli Gaming", "SBG", "#00A1D6", 6, "Trash", "Xunami", "Knightmare", "Engerek", "OFF"), // Bilibili Gaming
             LolTakimi("G3 Esports", "G3", "#374151", 5, "FixedBlade", "SkewMonday", "NoCap", "hans solo", "Labrador"), // G2 Esports
-            LolTakimi("Karma Corp", "KRM", "#1B3A8C", 4, "Kanna", "Yikes", "Kyeahaa", "Callisto", "Trainio"), // Karmine Corp
-            LolTakimi("Team Solid", "SLD", "#0A2240", 3, "Organ", "Josedeodorant", "Squid", "Neon", "CoreKK"), // Team Liquid
-            LolTakimi("Cloud10", "C10", "#2FA4E7", 3, "Thanos", "Blabla", "Thor", "Practical", "Volcano") // Cloud9
+            LolTakimi("Karma Corp", "KRM", "#1B3A8C", 4, "Cannakkale", "Yikes", "Kyeahaa", "Callisto", "Trainio"), // Karmine Corp
+            LolTakimi("Team Limonata", "LMN", "#0A2240", 3, "Organ", "Josedeodorant", "Squid", "Yeoman", "CoreKK"), // Team Liquid
+            LolTakimi("Cloud10", "C10", "#2FA4E7", 3, "Thanatoz", "Blabla", "Lokum", "Practical", "Volcano") // Cloud9
         ],
         Kariyerler =
         [
@@ -39,7 +40,7 @@ public static class EsporPaketi
         Turnuvalar =
         [
             new("Sihirdar Kupası", Lig: false, SeriUzunlugu: 3, Odul: 15000, BaslangicGunu: -12, TurAraligi: 2, OynananTur: 3,
-                ["T2", "Gen.H", "Hanwha Half-Life", "SilliBilli Gaming", "G3 Esports", "Karma Corp", "Team Solid", "Cloud10"])
+                ["T2", "Gen.H", "Hanwha Half-Life", "SilliBilli Gaming", "G3 Esports", "Karma Corp", "Team Limonata", "Cloud10"])
         ]
     };
 
@@ -55,13 +56,13 @@ public static class EsporPaketi
             Takim("Pigeons Esports", "PGN", "#607D8B", 7,
                 ("karrigone", "Kaptan"), ("kyouske", "Destek"), ("m0NEY", "AWP"), ("NiKe", "Giriş"), ("TeXeS", "Lurker")), // Falcons
             Takim("Team Sprite", "SPR", "#4DB6AC", 7,
-                ("dank", "Giriş"), ("magic", "Kaptan"), ("kur0", "AWP"), ("tN2R", "Destek"), ("zont2x", "Lurker")), // Team Spirit
+                ("dank", "Giriş"), ("magikarpuz", "Kaptan"), ("kur0", "AWP"), ("tN2R", "Destek"), ("zont2x", "Lurker")), // Team Spirit
             Takim("CALMA Esports", "CLM", "#90CAF9", 6,
                 ("RiseN", "Kaptan"), ("KSCERATOPS", "Lurker"), ("staryy", "Destek"), ("NOKINDAR", "AWP"), ("yuurah", "Giriş")), // FURIA
             Takim("KATZ", "KTZ", "#D32F2F", 5,
                 ("RP", "Kaptan"), ("Spinz", "Lurker"), ("Torchi", "AWP"), ("xelax", "Destek"), ("xertioFF", "Giriş")), // MOUZ
             Takim("Dusk Esports", "DSK", "#5E35B1", 4,
-                ("Jimpphit", "Giriş"), ("kyxsun", "Kaptan"), ("Wikipedia", "Destek"), ("toxic", "AWP"), ("ZANTARES", "Lurker")), // Aurora
+                ("Jimpphit", "Giriş"), ("kyxsun", "Kaptan"), ("Wikipedia", "Destek"), ("toksik", "AWP"), ("ZANTARES", "Lurker")), // Aurora
             Takim("FIT Esports", "FIT", "#E63946", 3,
                 ("xfl0od", "Giriş"), ("ang3l", "Kaptan"), ("Lobsteni", "Destek"), ("cmtrz", "AWP"), ("dziugs", "Lurker")) // FUT Esports
         ],
@@ -95,17 +96,17 @@ public static class EsporPaketi
             Takim("FIT Esports", "FIT", "#E63946", 6,
                 ("MrFlyiN", "Kaptan"), ("yetijey", "Düellocu"), ("CRYSTALY", "Öncü"), ("xeuz", "Gözcü"), ("bahaha", "Kontrol Uzmanı")), // FUT Esports
             Takim("ATLNTIC Esports", "ATL", "#00897B", 4,
-                ("SAMURAI", "Öncü"), ("qpertz", "Düellocu"), ("eight", "Kaptan"), ("al0mante", "Kontrol Uzmanı"), ("cTed", "Gözcü")), // PCIFIC Esports
+                ("SAMURAYCI", "Öncü"), ("qpertz", "Düellocu"), ("eight", "Kaptan"), ("al0mante", "Kontrol Uzmanı"), ("cTed", "Gözcü")), // PCIFIC Esports
             Takim("Frantic", "FRN", "#FF5900", 8,
-                ("Toaster", "Kaptan"), ("Alfajor", "Gözcü"), ("kayak", "Düellocu"), ("crashed", "Öncü"), ("Vega", "Kontrol Uzmanı")), // Fnatic
-            Takim("Team Solid", "SLD", "#0A2240", 6,
+                ("Toaster", "Kaptan"), ("Alfajor", "Gözcü"), ("kayak", "Düellocu"), ("crashed", "Öncü"), ("Vegabond", "Kontrol Uzmanı")), // Fnatic
+            Takim("Team Limonata", "LMN", "#0A2240", 6,
                 ("nOts", "Gözcü"), ("camo", "Kaptan"), ("MaxiBoo", "Düellocu"), ("purp1", "Kontrol Uzmanı"), ("bruce", "Öncü")), // Team Liquid
             Takim("Natus Perdere", "NAPE", "#FFD100", 5,
-                ("Shaolin", "Öncü"), ("hero", "Düellocu"), ("Rubik", "Kontrol Uzmanı"), ("Filet", "Gözcü"), ("antisociablEE", "Kaptan")), // Natus Vincere
+                ("Shaolin", "Öncü"), ("hiyeroglif", "Düellocu"), ("Rubik", "Kontrol Uzmanı"), ("Filet", "Gözcü"), ("antisociablEE", "Kaptan")), // Natus Vincere
             Takim("Team Vitamin", "VTM", "#8BC34A", 7,
-                ("Jammy", "Kaptan"), ("Dorke", "Düellocu"), ("Konnichiwa", "Öncü"), ("Diary", "Kontrol Uzmanı"), ("PROFIT", "Gözcü")), // Team Vitality
+                ("Jammy", "Kaptan"), ("Dorke", "Düellocu"), ("Konnichiwa", "Öncü"), ("Diary", "Kontrol Uzmanı"), ("PROFiterol", "Gözcü")), // Team Vitality
             Takim("Team Hermetics", "HRM", "#6A1B9A", 7,
-                ("Yay", "Kaptan"), ("benjybirdy", "Gözcü"), ("RieNz", "Kontrol Uzmanı"), ("Wo1t", "Düellocu"), ("GoBack", "Öncü")) // Team Heretics
+                ("Booyah", "Kaptan"), ("benjybirdy", "Gözcü"), ("RieNz", "Kontrol Uzmanı"), ("Wo1t", "Düellocu"), ("GoBack", "Öncü")) // Team Heretics
         ],
         Kariyerler =
         [
