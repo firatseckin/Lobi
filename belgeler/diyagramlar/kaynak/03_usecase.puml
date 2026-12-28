@@ -24,6 +24,7 @@ rectangle "Lobi – Turnuva Yönetim Sistemi" {
   usecase "Profil görüntüle,\ntakım karşılaştır" as UC6
   usecase "Rapor al\n(PDF, yazdır)" as UC11
   usecase "Sahne modunu aç" as UC16
+  usecase "Örnek verileri yükle / kaldır,\ndemo hazırla" as UC17
   usecase "AI ile metin yazdır\n(özet, tahmin, tanıtım, duyuru)" as UC8
   usecase "Takım başvurusu yap ya da\ndaveti kabul et" as UC20
   usecase "Takımın davet\nbağlantısını paylaş" as UC21
@@ -45,6 +46,7 @@ K --> UC4
 K --> UC6
 K --> UC11
 K --> UC16
+K --> UC17
 K --> UC8
 UC8 ---> G
 

@@ -3,7 +3,7 @@
 
 #define UygulamaAdi "Lobi"
 #define UygulamaTamAdi "Lobi - Turnuva Yönetim Sistemi"
-#define Surum "1.0.0"
+#define Surum "2.0.0"
 #define Yayinci "Fırat SEÇKİN"
 #define ProgramDosyasi "Lobi.exe"
 

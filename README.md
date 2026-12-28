@@ -86,7 +86,7 @@ Telefon kısmı isteğe bağlıdır. 3, 4, 6 ve 8. adımlar olmadan da bütün t
 | DevExpress kullanımı | WinForms 26.1.7: `FluentDesignForm`, `AccordionControl`, `GridControl`, `TileView`, `LayoutControl`, `ChartControl`, `XtraReport`, `DocumentViewer`, `AlertControl` |
 | Veritabanı | SQLite + Entity Framework Core, 14 ilişkili tablo, migration ile şema yönetimi |
 | İlişkili tablolar | Oyun → Takım → Oyuncu, Turnuva ↔ Takım (çoka çok), Turnuva → Maç → Olay / İstatistik / Oy; bkz. [ER diyagramı](belgeler/diyagramlar/08_er.png) |
-| CRUD | Oyunlar, Takımlar, Oyuncular ve Turnuvalar ekranları; ortak akış `CrudServisi<T>` |
+| CRUD | Oyunlar, Takımlar, Oyuncular ve Turnuvalar ekranları. İlk üçünün ortak akışı `CrudServisi<T>` sınıfındadır; turnuvalarınki ayrı yazılmıştır (`TurnuvaServisi`) |
 | Doğrulama | Kurallar varlık sınıflarında ve servislerde; hata ilgili alanın yanında gösterilir |
 | Yapay zekâ entegrasyonu | `GeminiServisi`, `HttpClient` ile Gemini REST API'sine istek atar; dört yerde kullanılır |
 | OOP ilkeleri | Aşağıdaki [OOP tablosu](#oop-ilkeleri) |
@@ -146,7 +146,7 @@ Bağımlılık yönü: `UI → Web → Business → DataAccess → Entities` (UI
 
 ### Kurulum dosyasıyla (önerilen)
 
-1. Proje teslimiyle verilen `Lobi_Kurulum_1.0.0.exe` dosyasını (yaklaşık 107 MB) alın ya da aşağıdaki betikle kendiniz üretin.
+1. Proje teslimiyle verilen `Lobi_Kurulum_2.0.0.exe` dosyasını (yaklaşık 107 MB) alın ya da aşağıdaki betikle kendiniz üretin.
 2. Dosyayı çalıştırın. Yönetici izni istemez; uygulama yalnızca o Windows kullanıcısı için `%LOCALAPPDATA%\Programs\Lobi` klasörüne kurulur.
 3. Sihirbazı **Sonraki** ile ilerletin. İsterseniz klasörü değiştirebilir, masaüstü simgesini kapatabilirsiniz. **Kur**'a basın.
 4. Son sayfada "Lobi uygulamasını çalıştır" işaretliyken **Bitti**'ye basın. İlk açılışta boş `lobi.db` oluşturulur ve karşılama ekranı gelir.
@@ -162,15 +162,13 @@ Gereksinim: Windows 10 veya 11 (64 bit). .NET ve telefon sayfasının ihtiyaç d
 </tr>
 <tr>
 <td align="center"><img src="belgeler/kurulum/05_kurulmaya_hazir.png" width="200"><br>5. Kurulmaya hazır</td>
-<td align="center"><img src="belgeler/kurulum/06_kuruluyor.png" width="200"><br>6. Kuruluyor *</td>
-<td align="center"><img src="belgeler/kurulum/07_tamamlandi.png" width="200"><br>7. Tamamlandı *</td>
+<td align="center"><img src="belgeler/kurulum/06_kuruluyor.png" width="200"><br>6. Kuruluyor</td>
+<td align="center"><img src="belgeler/kurulum/07_tamamlandi.png" width="200"><br>7. Tamamlandı</td>
 <td align="center"><img src="belgeler/kurulum/08_uygulama_acildi.png" width="200"><br>8. İlk açılış</td>
 </tr>
 </table>
 
-\* 6. ve 7. görüntüler kurulumun önceki derlemesindendir; pencerede uygulamanın eski alt başlığı ("E-Spor Turnuva Yönetim Sistemi") yazar. Adımlar aynıdır.
-
-**Güncelleme:** Eski sürümün üstüne kurulabilir. Uygulama eski veritabanını açarken önce yanına `lobi-yedek-<tarih>.db` adıyla yedek alır, sonra şemayı yükseltir.
+**Güncelleme:** Açık olan Lobi'yi kapatıp yeni kurulum dosyasını eski sürümün üstüne çalıştırın. Kurulum `lobi.db` dosyasını değiştirmez. Uygulama eski bir veritabanını ilk açtığında önce yanına `lobi-yedek-<tarih>.db` adıyla yedek alır, sonra şemayı yükseltir.
 
 **Kaldırma:** Ayarlar → Uygulamalar → Lobi. Veritabanı ve yedekleri de silinir. `%APPDATA%\Lobi` (ayarlar, API anahtarı, hata günlüğü) ve `%LOCALAPPDATA%\Lobi` (indirilmişse `cloudflared`) klasörleri kalır; istenirse elle silinir.
 
@@ -180,7 +178,7 @@ Gereksinim: Windows 10 veya 11 (64 bit). .NET ve telefon sayfasının ihtiyaç d
 powershell -ExecutionPolicy Bypass -File kurulum\derle.ps1
 ```
 
-Betik uygulamayı yayınlar (`dotnet publish`, self-contained, win-x64) ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile `kurulum\cikti\Lobi_Kurulum_1.0.0.exe` dosyasını derler. Yayın ve çıktı klasörleri repoya eklenmez. Kurulum dosyası DevExpress deneme sürümü kütüphanelerini içerdiği için herkese açık paylaşılmaz.
+Betik uygulamayı yayınlar (`dotnet publish`, self-contained, win-x64) ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile `kurulum\cikti\Lobi_Kurulum_2.0.0.exe` dosyasını derler. Yayın ve çıktı klasörleri repoya eklenmez. Kurulum dosyası DevExpress deneme sürümü kütüphanelerini içerdiği için herkese açık paylaşılmaz.
 
 ### Kaynak koddan çalıştırma
 

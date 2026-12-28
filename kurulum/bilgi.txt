@@ -1,5 +1,5 @@
 ﻿Lobi - Turnuva Yönetim Sistemi
-Sürüm 1.0.0
+Sürüm 2.0.0
 
 YMH219 Nesne Tabanlı Programlama dönem projesi
 Geliştiren: Fırat SEÇKİN (250541042)
@@ -12,7 +12,7 @@ Kurulum hakkında:
 - .NET çalışma ortamı kurulumun içindedir; ayrıca bir şey kurmanız gerekmez.
 - İlk açılışta boş bir veritabanı oluşturulur ve nasıl başlayacağınız sorulur: boş başlayabilir ya da e-spor ve halı saha örneklerinden birini yükleyebilirsiniz. Örnekler sonradan Ayarlar'dan kaldırılabilir.
 - Yapay zekâ özelliklerini kullanmak için uygulamada menünün altındaki Ayarlar'dan kendi Gemini API anahtarınızı girin.
-- İnternet yalnızca yapay zekâ özellikleri ve "İnternete aç" için gerekir. "İnternete aç" ilk kullanımda Cloudflare'in cloudflared aracını indirir.
+- İnternet yalnızca yapay zekâ özellikleri, "İnternete aç" ve WhatsApp'ta paylaşma için gerekir. "İnternete aç" ilk kullanımda Cloudflare'in cloudflared aracını indirir.
 
 Takım ve oyuncu isimleri gerçek takımlara gönderme yapan kurgusal isimlerdir; hiçbir kurumla bağlantısı yoktur.
 

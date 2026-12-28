@@ -1,59 +1,59 @@
-skinparam dpi 170
-skinparam defaultFontName "DejaVu Sans"
-skinparam defaultFontSize 12
-skinparam shadowing false
-skinparam roundCorner 10
-skinparam ArrowColor #4B4B5C
-skinparam ArrowThickness 1.1
-skinparam NoteBackgroundColor #FFF8E1
-skinparam NoteBorderColor #E0B33A
-skinparam class {
-  BackgroundColor #FBFAFF
-  BorderColor #7C5CFF
-  HeaderBackgroundColor #ECE7FF
-  AttributeFontSize 11
-  StereotypeFontColor #6B6B80
-}
-skinparam package {
-  BackgroundColor #FFFFFF
-  BorderColor #B9B4D6
-  FontColor #3B3A55
-  FontSize 13
-}
-skinparam interface {
-  BackgroundColor #E6F8FD
-  BorderColor #00A7DA
-}
-skinparam enum {
-  BackgroundColor #F0FBF3
-  BorderColor #22A35A
-}
-skinparam usecase {
-  BackgroundColor #F4F1FF
-  BorderColor #7C5CFF
-}
-skinparam actor {
-  BorderColor #3B3A55
-  BackgroundColor #ECE7FF
-}
-skinparam activity {
-  BackgroundColor #F4F1FF
-  BorderColor #7C5CFF
-  DiamondBackgroundColor #FFF6DC
-  DiamondBorderColor #E0A21B
-}
-skinparam sequence {
-  ParticipantBackgroundColor #F4F1FF
-  ParticipantBorderColor #7C5CFF
-  LifeLineBorderColor #9C98B8
-  LifeLineBackgroundColor #ECE7FF
-  ArrowColor #4B4B5C
-  GroupBackgroundColor #F7F7FA
-  GroupBorderColor #B9B4D6
-  ActorBackgroundColor #ECE7FF
-  ActorBorderColor #3B3A55
-}
-skinparam object {
-  BackgroundColor #FBFAFF
-  BorderColor #7C5CFF
-}
+skinparam dpi 170
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundCorner 10
+skinparam ArrowColor #4B4B5C
+skinparam ArrowThickness 1.1
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #E0B33A
+skinparam class {
+  BackgroundColor #FBFAFF
+  BorderColor #7C5CFF
+  HeaderBackgroundColor #ECE7FF
+  AttributeFontSize 11
+  StereotypeFontColor #6B6B80
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #B9B4D6
+  FontColor #3B3A55
+  FontSize 13
+}
+skinparam interface {
+  BackgroundColor #E6F8FD
+  BorderColor #00A7DA
+}
+skinparam enum {
+  BackgroundColor #F0FBF3
+  BorderColor #22A35A
+}
+skinparam usecase {
+  BackgroundColor #F4F1FF
+  BorderColor #7C5CFF
+}
+skinparam actor {
+  BorderColor #3B3A55
+  BackgroundColor #ECE7FF
+}
+skinparam activity {
+  BackgroundColor #F4F1FF
+  BorderColor #7C5CFF
+  DiamondBackgroundColor #FFF6DC
+  DiamondBorderColor #E0A21B
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F4F1FF
+  ParticipantBorderColor #7C5CFF
+  LifeLineBorderColor #9C98B8
+  LifeLineBackgroundColor #ECE7FF
+  ArrowColor #4B4B5C
+  GroupBackgroundColor #F7F7FA
+  GroupBorderColor #B9B4D6
+  ActorBackgroundColor #ECE7FF
+  ActorBorderColor #3B3A55
+}
+skinparam object {
+  BackgroundColor #FBFAFF
+  BorderColor #7C5CFF
+}

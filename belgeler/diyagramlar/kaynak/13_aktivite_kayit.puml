@@ -9,11 +9,15 @@ start
 if (Takım nasıl katılacak?) then (yeni takım)
   |Kaptan (telefon)|
   :Kayıt bağlantısını aç;
-  repeat
-    :Takım adı, kısaltma ve renk gir;
-    |Lobi|
-  repeat while (Kurallara uygun mu?\n(ad ve kısaltma, bekleyen sınırı)) is (hayır)
-  ->evet;
+  :Takım adı, kısaltma ve renk gir;
+  |Lobi|
+  if (Kurallara uygun mu?\n(ad ve kısaltma, bekleyen sınırı)) then (hayır)
+    :Türkçe uyarı göster;
+    |Kaptan (telefon)|
+    :Bilgileri düzeltip yeniden gönder\n(kurallara uyana kadar);
+  else (evet)
+  endif
+  |Lobi|
   :Başvuruyu "Bekliyor" olarak kaydet,\ntakım davet bağlantısı üret;
 else (kayıtlı takım)
   |Organizatör (masaüstü)|

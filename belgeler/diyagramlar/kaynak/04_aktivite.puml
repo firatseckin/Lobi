@@ -11,43 +11,31 @@ start
 if (Bilgiler geçerli mi?\n(ad, aynı oyun, takım sayısı)) then (hayır)
   :Uyarıyı ilgili alanın yanında göster;
   |Organizatör|
-  :Bilgileri düzelt;
-  detach
+  :Bilgileri düzeltip yeniden kaydet\n(geçerli olana kadar);
 else (evet)
-  |Lobi|
-  if (Format?) then (lig)
-    :Her takım herkesle oynayacak şekilde\nhaftalık fikstür üret (çember yöntemi);
-  else (eleme)
-    :Tohum sırasına göre\nilk tur eşleşmelerini üret;
-  endif
-  :Turnuvayı, katılımcıları ve maçları\ntek işlemde kaydet;
 endif
+|Lobi|
+if (Format?) then (lig)
+  :Her takım herkesle oynayacak şekilde\nhaftalık fikstür üret (çember yöntemi);
+else (eleme)
+  :Tohum sırasına göre\nilk tur eşleşmelerini üret;
+endif
+:Turnuvayı, katılımcıları ve maçları\ntek işlemde kaydet;
 
-repeat
+while (Oynanmamış maç var mı?) is (evet)
   |Organizatör|
   :Fikstürden bir maç seç; skoru gir ya da maçı\ncanlı başlatıp bitir (isteğe bağlı MVP seç);
   |Lobi|
-  if (Skor kurala uygun mu?\n(eleme maçında beraberlik yok)) then (hayır)
-    :Uyarı göster;
-  else (evet)
-    :Sonucu kaydet;
-    if (Eleme turnuvası ve tur bitti mi?) then (evet)
-      if (Final mi?) then (evet)
-        :Şampiyonu belirle;\nturnuvayı "Tamamlandı" yap;
-      else (hayır)
-        :Kazananlardan sonraki turu üret;
-      endif
-    else (hayır)
-      if (Lig ve tüm maçlar oynandı mı?) then (evet)
-        :Puan tablosunun liderini şampiyon yap;
-      else (hayır)
-        :Puan tablosunu yeniden hesapla;
-      endif
-    endif
-    :Açık ekranları (fikstür, puan tablosu,\nana sayfa) ve telefonları yenile;
+  :Skoru turnuvanın kuralına göre denetle\n(elemede beraberlik yok); uymuyorsa uyar,\norganizatör skoru düzeltsin;
+  :Sonucu kaydet;
+  if (Format?) then (lig)
+    :Puan tablosunu\nyeniden hesapla;
+  else (eleme)
+    :Tur bittiyse kazananlardan\nsonraki turu üret;
   endif
-repeat while (Turnuva tamamlandı mı?) is (hayır)
-->evet;
+  :Açık ekranları (fikstür, puan tablosu,\nana sayfa) ve telefonları yenile;
+endwhile (hayır)
+:Şampiyonu belirle (ligde lider, elemede final galibi),\nturnuvayı "Tamamlandı" yap;
 |Organizatör|
 :Turnuva raporunu PDF olarak al;
 stop
