@@ -13,9 +13,10 @@ namespace Lobi.UI.Formlar;
 /// <summary>
 /// Maç önü ve takım karşılaştırma ekranı. Bir maç seçilirse iki takımı o maç için karşılaştırır ve
 /// AI tahmini yapılabilir; yalnızca iki takım seçilirse serbest karşılaştırma yapar.
-/// Lobi endeksi (Elo) olasılığı, ölçüt ölçüt karşılaştırma, aralarındaki maçlar ve AI'ın isabeti gösterilir.
+/// Lobi endeksi (Elo) favorisi ve oranı, taraftar tahmini, ölçüt ölçüt karşılaştırma, aralarındaki maçlar ve
+/// AI'ın isabeti gösterilir; maçtan sonra endeks, AI ve taraftardan kimin bildiği görünür.
 /// </summary>
-public class MacOnuFormu : XtraForm, IYenilenebilir
+public class MacOnuFormu : XtraForm, IOylariGosteren
 {
     private const int Kenar = 18;
     private const int Aralik = 14;
@@ -25,6 +26,7 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
     private readonly KarsilastirmaServisi _servis = new();
     private readonly MacServisi _macServisi = new();
     private readonly TakimServisi _takimServisi = new();
+    private readonly TaraftarServisi _taraftarServisi = new();
 
     private readonly PanelControl _secimPaneli = new() { Dock = DockStyle.Top, Height = 62, BorderStyle = BorderStyles.NoBorder };
     private readonly LookUpEdit _lkpMac = new();
@@ -42,8 +44,14 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
     private readonly FormSeridi _form2 = new();
     private readonly LabelControl _lblVs = Etiket(26f, true);
     private readonly LabelControl _lblMacBilgi = Etiket(10.5f);
-    private readonly LabelControl _lblOlasilik = Etiket(9.5f);
+    private readonly LabelControl _lblFavori = EkranOgeleri.Baslik(string.Empty, 12f);
+    private readonly LabelControl _lblOlasilik = EkranOgeleri.Etiket();
     private readonly OlasilikCubugu _olasilik = new();
+    private readonly LabelControl _lblTaraftar = EkranOgeleri.Baslik(string.Empty, 12f);
+    private readonly LabelControl _lblTaraftarAlt = EkranOgeleri.Etiket();
+    private readonly OlasilikCubugu _taraftar = new();
+    private readonly KimBildiSeridi _kimBildi = new();
+    private readonly LabelControl _lblBos = EkranOgeleri.Paragraf("Karşılaştırmak için yukarıdan bir maç ya da aynı oyundan iki takım seç.");
     private readonly KarsilastirmaCubuklari _cubuklar = new() { Dock = DockStyle.Fill };
     private readonly GroupControl _grpKarsilastirma;
     private readonly GroupControl _grpTahmin;
@@ -62,6 +70,9 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
     private int? _macId;
     private bool _secimGuncelleniyor;
     private CancellationTokenSource? _iptal;
+    private int? _istekMacId; // süren AI isteğinin maçı; ekran bu arada başka maça geçebilir
+    private bool _oyVar; // yerleşim kontrollerin Visible değerine bakamaz: ekran gizliyken hepsi false döner
+    private bool _kimBildiVar;
 
     public MacOnuFormu()
     {
@@ -71,7 +82,8 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         SecimPaneliniKur();
 
         _lblVs.Text = $"<color={Gri}>VS</color>";
-        _lblOlasilik.Text = Soluk("Lobi endeksine (Elo) göre kazanma olasılığı");
+        foreach (var etiket in new[] { _lblFavori, _lblOlasilik, _lblTaraftar, _lblTaraftarAlt })
+            etiket.AllowHtmlString = true;
 
         // Birden çok satırlı ve ortalı: genişlik sabit, yükseklik metne göre.
         _lblMacBilgi.AutoSizeMode = LabelAutoSizeMode.Vertical;
@@ -86,10 +98,16 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         _icerik.Controls.AddRange(new Control[]
         {
             _avatar1, _avatar2, _lblAd1, _lblAd2, _lblAlt1, _lblAlt2, _form1, _form2, _lblVs, _lblMacBilgi,
-            _lblOlasilik, _olasilik, _grpKarsilastirma, _grpTahmin, _grpAralarinda
+            _lblFavori, _lblOlasilik, _olasilik, _lblTaraftar, _lblTaraftarAlt, _taraftar, _kimBildi,
+            _grpKarsilastirma, _grpTahmin, _grpAralarinda
         });
+        _lblBos.Appearance.ForeColor = Color.Gray;
+        _lblBos.Location = new Point(Kenar, _secimPaneli.Height + Kenar);
+        _lblBos.Size = LogicalToDeviceUnits(new Size(560, 48));
+        _icerik.Visible = false; // karşılaştırma yüklenince görünür
         Controls.Add(_icerik);
         Controls.Add(_secimPaneli);
+        Controls.Add(_lblBos);
 
         _icerik.Resize += (_, _) => Yerlestir();
         Load += (_, _) => Islem.Guvenli(this, VerileriYenile);
@@ -125,6 +143,8 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
             // İlk açılış: sıradaki planlı maç, yoksa son maç.
             if (_lkpMac.Properties.DataSource is List<MacSecenegi> { Count: > 0 } maclar)
                 MacSec(maclar[0].Id);
+            else
+                _icerik.Visible = false;
             return;
         }
 
@@ -139,6 +159,23 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
             _macId = null;
             VerileriYenile();
         }
+    }
+
+    /// <summary>Telefondan oy gelince yalnızca taraftar bölümünü yeniler; maç bu arada başladıysa ekranın tamamını.</summary>
+    public void OylariYenile()
+    {
+        if (_k?.Mac is not { } mac)
+            return;
+
+        var ozet = _taraftarServisi.MacOzeti(mac.Id);
+        if (ozet.Durum != mac.Durum)
+        {
+            VerileriYenile();
+            return;
+        }
+
+        TaraftariGoster(ozet);
+        Yerlestir();
     }
 
     private void SecimPaneliniKur()
@@ -320,7 +357,7 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
             string tarih = mac.Tarih?.ToString("d MMMM, HH:mm", Turkce) ?? string.Empty;
             string sonuc = mac.Durum == MacDurumu.Oynandi
                 ? $"<br><size=+4><b>{mac.Skor1}  -  {mac.Skor2}</b></size>"
-                : string.Empty;
+                : mac.Durum == MacDurumu.Canli ? $"<br><color={KirmiziRenk}><b>CANLI</b></color>" : string.Empty;
             _lblMacBilgi.Text = $"<b>{Html(k.TurAdi)}</b>  •  {Html(mac.Turnuva.Ad)}<br>{Soluk(tarih)}{sonuc}";
         }
         else
@@ -328,11 +365,16 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
             _lblMacBilgi.Text = $"<b>Serbest karşılaştırma</b><br>{Soluk(Html(o1.Takim.Oyun.Ad))}";
         }
 
-        _olasilik.Renk1 = renk1;
-        _olasilik.Renk2 = renk2;
-        _olasilik.Etiket1 = o1.Takim.Kisaltma;
-        _olasilik.Etiket2 = o2.Takim.Kisaltma;
-        _olasilik.Oran1 = k.Takim1Olasiligi;
+        foreach (var cubuk in new[] { _olasilik, _taraftar })
+        {
+            cubuk.Renk1 = renk1;
+            cubuk.Renk2 = renk2;
+            cubuk.Etiket1 = o1.Takim.Kisaltma;
+            cubuk.Etiket2 = o2.Takim.Kisaltma;
+        }
+
+        FavoriyiGoster(k);
+        TaraftariGoster(k.Mac is null ? null : _taraftarServisi.MacOzeti(k.Mac.Id));
 
         _cubuklar.Renk1 = renk1;
         _cubuklar.Renk2 = renk2;
@@ -346,7 +388,61 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
             .ToList();
 
         TahminiGoster();
+        _icerik.Visible = true;
         Yerlestir();
+    }
+
+    /// <summary>"Favori: X · %77 · 1.30". Oran takip sayfasındakiyle aynı yerden gelir ve yalnızca gücü anlatır.</summary>
+    private void FavoriyiGoster(Karsilastirma k)
+    {
+        var sans = k.Sans;
+        _olasilik.Oran1 = sans.Yuzde1 / 100.0;
+        var (takim, yuzde, oran) = sans.Favori >= 0 ? (k.Takim1.Takim, sans.Yuzde1, sans.Oran1) : (k.Takim2.Takim, sans.Yuzde2, sans.Oran2);
+        _lblFavori.Text = sans.Favori == 0
+            ? "Favori yok: iki takımın endeksi eşit"
+            : $"Favori: {Html(takim.Ad)}  ·  %{yuzde}  ·  {Metinler.Oran(oran)}";
+        _lblOlasilik.Text = Soluk(k.Mac?.Durum == MacDurumu.Oynandi
+            ? "Maç öncesindeki Lobi endeksine (Elo) göre kazanma olasılığı"
+            : "Lobi endeksine (Elo) göre kazanma olasılığı");
+    }
+
+    /// <summary>Taraftar oylarını, maç bittiyse "kim bildi?"yi gösterir; maçsız karşılaştırmada ikisi de yoktur.</summary>
+    private void TaraftariGoster(MacTaraftarOzeti? ozet)
+    {
+        _lblTaraftar.Visible = _lblTaraftarAlt.Visible = ozet is not null;
+        _taraftar.Visible = _oyVar = ozet?.Tahmin.Yuzde1 is not null;
+        _kimBildi.Visible = _kimBildiVar = ozet?.Durum == MacDurumu.Oynandi;
+        if (ozet is null || _k is not { } k)
+            return;
+
+        var (takim1, takim2) = (k.Takim1.Takim, k.Takim2.Takim);
+        bool acik = ozet.Durum == MacDurumu.Planlandi;
+        if (ozet.Tahmin.Yuzde1 is int yuzde1)
+        {
+            _taraftar.Oran1 = yuzde1 / 100.0;
+            _lblTaraftar.Text = $"Taraftar tahmini: {ozet.Tahmin.Toplam} oy";
+            _lblTaraftarAlt.Text = Soluk(
+                $"{Html(takim1.Kisaltma)} {ozet.Tahmin.Oy1} oy, {Html(takim2.Kisaltma)} {ozet.Tahmin.Oy2} oy. " +
+                (acik ? "Oylama maç başlayınca kapanır." : "Oylama maç başlayınca kapandı."));
+        }
+        else
+        {
+            _lblTaraftar.Text = "Taraftar tahmini: oy yok";
+            _lblTaraftarAlt.Text = Soluk(acik
+                ? "Taraftarlar takip sayfasından, maç başlayana kadar oy verir."
+                : "Maç başlamadan önce takip sayfasından oy veren olmadı.");
+        }
+
+        if (ozet.Durum != MacDurumu.Oynandi)
+            return;
+
+        Takim? Secilen(int secim) => secim > 0 ? takim1 : secim < 0 ? takim2 : null;
+        _kimBildi.Goster(new BilenSatiri[]
+        {
+            new("Lobi endeksi", Secilen(ozet.Secimler.Endeks), "favori yoktu", ozet.KimBildi.Endeks),
+            new("AI", Secilen(ozet.Secimler.Ai), ozet.KimBildi.Ai is null ? "tahmin yapılmadı" : "berabere dedi", ozet.KimBildi.Ai),
+            new("Taraftar", Secilen(ozet.Secimler.Taraftar), ozet.Tahmin.Toplam == 0 ? "oy yoktu" : "oylar eşitti", ozet.KimBildi.Taraftar)
+        });
     }
 
     private static List<Olcut> Olcutler(Karsilastirma k)
@@ -414,6 +510,10 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
             _memoGerekce.EditValue = mac.AiTahmin;
         }
 
+        // Yenileme, süren isteğin göstergesini silmesin; istek bitince sonucu yazılır.
+        if (_iptal is not null && mac?.Id == _istekMacId)
+            _lblTahminSkor.Text = Soluk("AI düşünüyor...");
+
         var basari = _macServisi.TahminBasarisi();
         _lblIsabet.Text = basari.Toplam == 0
             ? Soluk("AI'ın isabeti, tahmin edilen maçlar oynandıkça burada görünür.")
@@ -440,16 +540,27 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
 
             var servis = new AiTahminServisi(ayarlar.ServisOlustur());
             _iptal = new CancellationTokenSource();
+            _istekMacId = mac.Id;
             Mesgul(true);
-            await servis.TahminYapAsync(mac.Id, _iptal.Token);
+            try
+            {
+                await servis.TahminYapAsync(mac.Id, _iptal.Token);
+            }
+            finally
+            {
+                // Hata penceresi açılmadan önce ekran "düşünüyor" halinden çıkar.
+                _iptal.Dispose();
+                _iptal = null;
+                _istekMacId = null;
+                if (!IsDisposed)
+                    Mesgul(false);
+            }
+
             if (IsDisposed)
                 return;
 
-            Goster(_servis.MacIcin(mac.Id));
-            SecenekleriYukle();
-            _secimGuncelleniyor = true;
-            _lkpMac.EditValue = mac.Id;
-            _secimGuncelleniyor = false;
+            // İstek sürerken ekran yenilenmiş ya da başka bir maça geçmiş olabilir; seçili ne ise onun son hali gelir.
+            VerileriYenile();
             VeriOlaylari.Bildir(this);
         }
         catch (OperationCanceledException)
@@ -464,20 +575,22 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         catch (DogrulamaHatasi ex)
         {
             if (!IsDisposed)
-                XtraMessageBox.Show(this, ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MacDegisti(ex);
         }
         catch (Exception ex)
         {
             if (!IsDisposed)
                 XtraMessageBox.Show(this, "Tahmin yapılamadı:\n\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-        finally
-        {
-            _iptal?.Dispose();
-            _iptal = null;
-            if (!IsDisposed)
-                Mesgul(false);
-        }
+    }
+
+    /// <summary>
+    /// Servis, maç bu arada başladığı ya da silindiği için reddetti: önce maçın son hali yüklenir, sonra neden yazılır.
+    /// </summary>
+    private void MacDegisti(DogrulamaHatasi neden)
+    {
+        Islem.Guvenli(this, VerileriYenile);
+        XtraMessageBox.Show(this, neden.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private void TahminiSil()
@@ -487,8 +600,17 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         if (XtraMessageBox.Show(this, "Bu maçın AI tahmini silinsin mi?", "AI tahmini", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
-        _macServisi.TahminiSil(mac.Id);
-        Goster(_servis.MacIcin(mac.Id));
+        try
+        {
+            _macServisi.TahminiSil(mac.Id);
+        }
+        catch (DogrulamaHatasi ex)
+        {
+            MacDegisti(ex);
+            return;
+        }
+
+        VerileriYenile();
         VeriOlaylari.Bildir(this);
     }
 
@@ -531,10 +653,25 @@ public class MacOnuFormu : XtraForm, IYenilenebilir
         _lblMacBilgi.Location = new Point(orta - _lblMacBilgi.Width / 2, _lblVs.Bottom + 2);
 
         y = Math.Max(Math.Max(_avatar1.Bottom, _form1.Bottom), _lblMacBilgi.Bottom) + 18;
-        _lblOlasilik.Location = new Point(orta - _lblOlasilik.Width / 2, y);
-        y = _lblOlasilik.Bottom + 6;
-        _olasilik.Bounds = new Rectangle(x0, y, w, _olasilik.Height);
-        y = _olasilik.Bottom + Aralik + 4;
+        // Solda endeksin favorisi, sağda taraftarın tahmini; maçsız karşılaştırmada favori bütün genişliği alır.
+        int O(int piksel) => LogicalToDeviceUnits(piksel);
+        bool taraftarVar = _k?.Mac is not null;
+        int yarim = taraftarVar ? (w - O(24)) / 2 : w;
+        int cubukY = y + O(30), altY = cubukY + O(36) + O(6);
+        _lblFavori.Bounds = new Rectangle(x0, y, yarim, O(26));
+        _olasilik.Bounds = new Rectangle(x0, cubukY, yarim, O(36));
+        _lblOlasilik.Bounds = new Rectangle(x0, altY, yarim, O(20));
+        int taraftarX = sag - yarim;
+        _lblTaraftar.Bounds = new Rectangle(taraftarX, y, yarim, O(26));
+        _taraftar.Bounds = new Rectangle(taraftarX, cubukY, yarim, O(36));
+        _lblTaraftarAlt.Bounds = new Rectangle(taraftarX, _oyVar ? altY : cubukY, yarim, O(20));
+
+        y = altY + O(20) + Aralik;
+        if (_kimBildiVar)
+        {
+            _kimBildi.Bounds = new Rectangle(x0, y, w, O(46));
+            y = _kimBildi.Bottom + Aralik;
+        }
 
         int ustYukseklik = Math.Max(380, _cubuklar.GerekenYukseklik + 44);
         int solGenislik = (w - Aralik) / 2;

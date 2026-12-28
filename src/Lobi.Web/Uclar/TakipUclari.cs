@@ -237,19 +237,15 @@ internal static class TakipUclari
 
     private static EndeksBilgisi Endeks(Mac mac, double puan1, double puan2)
     {
-        double olasilik1 = LobiEndeksi.KazanmaOlasiligi(puan1, puan2);
-        int yuzde1 = (int)Math.Round(100 * olasilik1);
-        // Oran yalnızca güç göstergesidir: 1 / olasılık, olasılık en az 0.01.
-        static decimal Oran(double olasilik) => Math.Round(1m / (decimal)Math.Max(olasilik, 0.01), 2);
-
+        var sans = LobiEndeksi.Sans(puan1, puan2);
         return new EndeksBilgisi(
             (int)Math.Round(puan1),
             (int)Math.Round(puan2),
-            yuzde1,
-            100 - yuzde1,
-            SecilenTakim(mac, Math.Sign(puan1 - puan2)),
-            Oran(olasilik1),
-            Oran(1 - olasilik1));
+            sans.Yuzde1,
+            sans.Yuzde2,
+            SecilenTakim(mac, sans.Favori),
+            sans.Oran1,
+            sans.Oran2);
     }
 
     private static MvpBilgisi? ResmiMvp(MacBaglami baglam)

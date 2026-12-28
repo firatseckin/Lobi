@@ -21,6 +21,15 @@ public sealed class EsporBransi : Brans
     public override IReadOnlyList<IstatistikAlani> KrallikAlanlari =>
         [.. IstatistikAlanlari, new("KD", "K/D", YuksekIyi: true)];
 
+    public override IReadOnlyList<KrallikTuru> Kralliklar { get; } =
+    [
+        new("K", "Kill krallığı"),
+        new("A", "Asist krallığı"),
+        new("KD", "K/D sıralaması"),
+        KrallikTuru.Mvp,
+        KrallikTuru.Harita
+    ];
+
     /// <summary>Girilen satırları toplar; "KD" kill/death oranıdır (death 0 ise kill sayısı).</summary>
     public override Dictionary<int, Dictionary<string, decimal>> Toplamlar(
         IReadOnlyList<Mac> maclar, IReadOnlyList<OyuncuMacIstatistigi> satirlar)

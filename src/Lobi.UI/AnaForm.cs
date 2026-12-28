@@ -36,6 +36,8 @@ public partial class AnaForm : FluentDesignForm
     private AccordionControlElement? _tiklananOge;
     private Bildirimler? _bildirimler;
     private int _bekleyenBasvuru; // menüdeki Başvurular öğesinin rozeti
+    private bool _webdenDegisti; // telefondan gelen, henüz ekrana yansımamış değişiklik var
+    private bool _oyDegisti; // aynısı, yalnızca taraftar oyları için
     private bool _kapaniyor;
 
     public AnaForm()
@@ -52,6 +54,7 @@ public partial class AnaForm : FluentDesignForm
             [ogeTurnuvalar] = ("trophy", EkranAc<TurnuvalarFormu>),
             [ogeMaclar] = ("calendar-days", EkranAc<MaclarFormu>),
             [ogePuanTablosu] = ("list-ordered", EkranAc<PuanTablosuFormu>),
+            [ogeKralliklar] = ("crown", EkranAc<KrallikFormu>),
             [ogeKarsilastir] = ("scale", () => MacOnuFormu.Ac(this)),
             [ogeBasvurular] = ("inbox", EkranAc<BasvurularFormu>),
             [ogePaylasim] = ("qr-code", EkranAc<PaylasimFormu>),
@@ -69,7 +72,10 @@ public partial class AnaForm : FluentDesignForm
         solPanel.Width = LogicalToDeviceUnits(216);
         altMenu.Height = LogicalToDeviceUnits(42); // 1366x768 ekranda üstteki menü kaydırmadan sığsın
         foreach (var oge in _menu.Keys)
-            oge.ImageOptions.SvgImageSize = new Size(18, 18); // satır yüksekliği simgeden hesaplanır
+            oge.ImageOptions.SvgImageSize = new Size(16, 16); // yalnızca satır yüksekliğini belirler; MenuCizici 18 piksel çizer
+        // Bu aralık ve yazı da yükseklik içindir: varsayılanla menü 768 piksellik ekrana sığmaz. Grup adını MenuCizici çizer.
+        menu.DistanceBetweenRootGroups = 0;
+        menu.Appearance.Group.Normal.Font = menu.Appearance.Group.Hovered.Font = menu.Appearance.Group.Pressed.Font = new Font("Segoe UI", 6f);
 
         _lblBaslik.Height = LogicalToDeviceUnits(48);
         _lblBaslik.Padding = new Padding(8, 0, 0, 0); // ekranların ilk düğmesi de 8 pikselden başlar
@@ -138,6 +144,7 @@ public partial class AnaForm : FluentDesignForm
         TurnuvalarFormu => ogeTurnuvalar,
         MaclarFormu => ogeMaclar,
         PuanTablosuFormu => ogePuanTablosu,
+        KrallikFormu => ogeKralliklar,
         MacOnuFormu => ogeKarsilastir,
         BasvurularFormu => ogeBasvurular,
         PaylasimFormu => ogePaylasim,
@@ -281,9 +288,7 @@ public partial class AnaForm : FluentDesignForm
     /// </summary>
     private void WebdenDegisti(Degisiklik degisiklik)
     {
-        // Taraftar oyları ve tepkiler sık gelir ve açık ekranların hiçbirinde sürekli gösterilmez.
-        bool yansit = degisiklik.Webden && degisiklik.Tur != DegisiklikTuru.Oy;
-        if (!yansit && degisiklik.Tur != DegisiklikTuru.MacOlayi)
+        if (!degisiklik.Webden && degisiklik.Tur != DegisiklikTuru.MacOlayi)
             return;
 
         try
@@ -293,16 +298,60 @@ public partial class AnaForm : FluentDesignForm
                 if (_kapaniyor)
                     return;
                 _bildirimler?.Isle(degisiklik);
-                if (yansit && !_webZamanlayici.Enabled)
-                {
-                    _webZamanlayici.Interval = _etkin?.Form is CanliMacFormu or BasvurularFormu ? PanelBeklemeMs : EkranBeklemeMs;
-                    _webZamanlayici.Start();
-                }
+                if (degisiklik.Webden)
+                    YansitmayiPlanla(oy: degisiklik.Tur == DegisiklikTuru.Oy);
             });
         }
         catch (InvalidOperationException)
         {
             // Pencere bu arada kapandı; gösterilecek ekran yok.
+        }
+    }
+
+    /// <summary>
+    /// Yenilemeyi zamanlayıcıya bırakır. Taraftar oyları ve tepkiler sık gelir; yalnızca oyları gösteren ekranı ilgilendirir.
+    /// </summary>
+    private void YansitmayiPlanla(bool oy)
+    {
+        if (oy)
+        {
+            GizliOyEkranlariniIsaretle();
+            if (_etkin?.Form is not IOylariGosteren)
+                return;
+            _oyDegisti = true;
+        }
+        else
+        {
+            _webdenDegisti = true;
+        }
+
+        if (_webZamanlayici.Enabled)
+            return;
+        _webZamanlayici.Interval = oy || _etkin?.Form is CanliMacFormu or BasvurularFormu ? PanelBeklemeMs : EkranBeklemeMs;
+        _webZamanlayici.Start();
+    }
+
+    private void GizliOyEkranlariniIsaretle()
+    {
+        foreach (var kayit in _ekranlar.Where(k => k != _etkin && k.Form is IOylariGosteren))
+            kayit.Bayat = true;
+    }
+
+    /// <summary>Yalnızca oylar değiştiyse ekranın tamamı değil oy bölümü yenilenir; açık listelere ve odağa dokunmaz.</summary>
+    private void OylariYansit()
+    {
+        _oyDegisti = false;
+        GizliOyEkranlariniIsaretle(); // oy gelirken görünen ekran bu arada gizlenmiş olabilir
+        if (_etkin?.Form is not IOylariGosteren ekran)
+            return;
+        try
+        {
+            ekran.OylariYenile();
+        }
+        catch (Exception hata)
+        {
+            _etkin.Bayat = true;
+            System.Diagnostics.Trace.TraceError($"Taraftar oyları yenilenemedi: {hata}");
         }
     }
 
@@ -314,6 +363,12 @@ public partial class AnaForm : FluentDesignForm
     private void WebDegisikliginiYansit()
     {
         _webZamanlayici.Stop();
+        if (_oyDegisti)
+            OylariYansit();
+        if (!_webdenDegisti)
+            return;
+
+        _webdenDegisti = false;
         BekleyenBasvurulariSay();
         foreach (var kayit in _ekranlar)
             kayit.Bayat = true;
@@ -326,6 +381,7 @@ public partial class AnaForm : FluentDesignForm
             && (etkin.Form is IYarimIs { YarimIsVar: true } || AcikListeVar(etkin.Form));
         if (bekle || !Yenile(etkin, sessiz: true))
         {
+            _webdenDegisti = true;
             _webZamanlayici.Interval = EkranBeklemeMs;
             _webZamanlayici.Start();
         }

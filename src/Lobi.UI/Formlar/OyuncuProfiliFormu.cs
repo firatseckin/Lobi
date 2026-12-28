@@ -17,7 +17,12 @@ public class OyuncuProfiliFormu : ProfilFormu, IYarimIs
 {
     private const int RozetBoyutu = 28;
 
+    /// <summary>"Son 5 maçta 1.24 K/D" karosunun baktığı maç sayısı.</summary>
+    private const int SonMacSayisi = 5;
+
     private readonly ProfilServisi _servis = new();
+    private readonly IstatistikServisi _istatistikServisi = new();
+    private readonly IstatistikSeridi _istatistikler = new();
     private readonly OyuncuServisi _oyuncuServisi = new();
     private readonly OzetKarti _kartMac;
     private readonly OzetKarti _kartOran;
@@ -66,6 +71,7 @@ public class OyuncuProfiliFormu : ProfilFormu, IYarimIs
         }, 110);
         _listeMaclar = Liste("Henüz maçı yok", 54, RozetCizici.Genislik(RozetBoyutu), s => FiksturFormu.Ac(ParentForm, s.Anahtar), 150);
 
+        SatirEkle(LogicalToDeviceUnits(IstatistikSeridi.GrupYuksekligi), (Grup("İstatistikler", _istatistikler), 1f));
         SatirEkle(330, (Grup("Kariyer", _listeKariyer), 1f), (BiyografiGrubu(), 1.25f));
         SatirEkle(280, (Grup("Son maçlar", _listeMaclar), 1f));
 
@@ -155,6 +161,8 @@ public class OyuncuProfiliFormu : ProfilFormu, IYarimIs
         _kartKupa.Deger = p.Kupalar.Count.ToString();
         _kartKupa.AltYazi = p.Kupalar.Count == 0 ? "Henüz kupa yok" : p.Kupalar[^1];
 
+        IstatistikleriGoster(takim.Oyun.Brans, p.IstatistikOzeti);
+
         _listeKariyer.DataSource = p.Kariyer.Select(d => new ProfilSatiri(
             d.Takim?.Id ?? 0,
             d.Takim is not null ? RozetCizici.TakimLogosu(d.Takim, RozetBoyutu) : RozetCizici.Plaka(BasHarfler(d.TakimAdi), "#6B7280", RozetBoyutu),
@@ -181,6 +189,32 @@ public class OyuncuProfiliFormu : ProfilFormu, IYarimIs
 
         SayaciGoster();
         Yerlestir();
+    }
+
+    private void IstatistikleriGoster(Brans brans, OyuncuIstatistikOzeti ozet)
+    {
+        var karolar = new List<IstatistikKarosu>();
+        if (ozet.MacSayisi > 0)
+        {
+            foreach (var alan in brans.IstatistikAlanlari)
+                karolar.Add(new(Metinler.Deger(alan.Kod, ozet.Toplamlar[alan.Kod]), alan.Ad, $"maç başına {Metinler.Deger(alan.Kod, ozet.MacBasina[alan.Kod])}"));
+            foreach (var oran in brans.KrallikAlanlari.Except(brans.IstatistikAlanlari))
+                karolar.Add(new(Metinler.Deger(oran.Kod, ozet.Toplamlar[oran.Kod]), oran.Ad, "bütün maçlarında"));
+
+            // Az maçı olanda "son 5 maç" toplamın aynısıdır; ayrıca yazılmaz.
+            if (ozet.MacSayisi > SonMacSayisi)
+            {
+                var alan = brans.KrallikAlanlari.Except(brans.IstatistikAlanlari).FirstOrDefault() ?? brans.IstatistikAlanlari[0];
+                var son = _istatistikServisi.OyuncuOzeti(OyuncuId, SonMacSayisi);
+                karolar.Add(new(Metinler.Deger(alan.Kod, son.Toplamlar[alan.Kod]), alan.Ad, $"son {SonMacSayisi} maçta"));
+            }
+
+            karolar.Add(new(ozet.MacSayisi.ToString(), "Maç", brans.TakimMaclariSayilir ? "takımının oynadığı" : "istatistiği girilen"));
+        }
+
+        _istatistikler.Goster(karolar, brans.GolOlayiKullanir
+            ? "Takımının oynanmış maçı yok. Gol ve asistler, maçta girilen gollerden kendiliğinden sayılır."
+            : "Bu oyuncu için henüz kill, death ve asist girilmedi. Maçın sonuç penceresindeki oyuncu tablosuna yazılınca burada görünür.");
     }
 
     private void SayaciGoster()

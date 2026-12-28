@@ -34,6 +34,9 @@ public abstract class Brans
     /// <summary>Krallık tablosu tutulan alanlar: istatistik alanları ve varsa onlardan türetilen oranlar.</summary>
     public virtual IReadOnlyList<IstatistikAlani> KrallikAlanlari => IstatistikAlanlari;
 
+    /// <summary>Krallıklar ekranında gösterilen tablolar, sekme sırasıyla. Düşüğü iyi olan alanın (death) krallığı olmaz.</summary>
+    public abstract IReadOnlyList<KrallikTuru> Kralliklar { get; }
+
     /// <summary>
     /// true ise oyuncunun maç sayısına takımının oynadığı her maç girer (kadro tutulmayan branşlar);
     /// false ise yalnızca oyuncunun verisi olan maçlar sayılır.

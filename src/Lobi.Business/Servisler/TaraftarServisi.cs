@@ -23,6 +23,15 @@ public record TaraftarMvp(int OyuncuId, string Nick, int Oy, int Toplam);
 public record KimBildi(bool? Endeks, bool? Ai, bool? Taraftar);
 
 /// <summary>
+/// Her kaynağın maç öncesi seçimi: 1 birinci takım, -1 ikinci takım, 0 hiçbiri (endeks ya da oylar eşit,
+/// AI berabere dedi ya da tahmin yok).
+/// </summary>
+public record TahminSecimleri(int Endeks, int Ai, int Taraftar);
+
+/// <summary>Maç önü ekranının taraftar bölümü: oylar, kaynakların seçimleri ve maç bittiyse kimin bildiği.</summary>
+public record MacTaraftarOzeti(MacDurumu Durum, TaraftarTahmini Tahmin, TahminSecimleri Secimler, KimBildi KimBildi);
+
+/// <summary>
 /// Telefondan takip eden taraftarın katılımı: kazanan ve MVP oyları, emoji tepkileri ve bunların özetleri.
 /// Bir cihaz bir maçta her oy türünden tek oy kullanır; yeni oyu öncekinin yerine geçer.
 /// </summary>
@@ -140,22 +149,29 @@ public class TaraftarServisi
     /// Kazananı kimlerin bildiği. Endeks favorisi yalnızca bu maçtan önceki maçlardan hesaplanır; berabere
     /// biten maçta bir takımı seçen bilememiş sayılır.
     /// </summary>
-    public KimBildi KimBildi(int macId)
+    public KimBildi KimBildi(int macId) => MacOzeti(macId).KimBildi;
+
+    /// <summary>
+    /// Maç önü ekranı için oylar, seçimler ve <see cref="KimBildi(int)"/> tek seferde; maç yoksa
+    /// <see cref="DogrulamaHatasi"/>.
+    /// </summary>
+    public MacTaraftarOzeti MacOzeti(int macId)
     {
         using var db = new LobiContext();
         var mac = MaciBul(db, macId);
+        var tahmin = KazananOylariniSay(db, mac);
+        var secimler = new TahminSecimleri(
+            EndeksFavorisi(db, mac),
+            mac.TahminVar ? Math.Sign(mac.TahminSkor1!.Value - mac.TahminSkor2!.Value) : 0,
+            Math.Sign(tahmin.Oy1 - tahmin.Oy2));
         if (mac.Durum != MacDurumu.Oynandi)
-            return new KimBildi(null, null, null);
+            return new MacTaraftarOzeti(mac.Durum, tahmin, secimler, new KimBildi(null, null, null));
 
-        // Seçimler ve sonuç işaretle anlatılır: 1 birinci takım, -1 ikinci takım, 0 seçim yok.
         int sonuc = Math.Sign(mac.Skor1!.Value - mac.Skor2!.Value);
         bool? Bildi(int secim) => secim == 0 ? null : secim == sonuc;
 
-        var taraftar = KazananOylariniSay(db, mac);
-        return new KimBildi(
-            Bildi(EndeksFavorisi(db, mac)),
-            mac.TahminKazananiBildi,
-            Bildi(Math.Sign(taraftar.Oy1 - taraftar.Oy2)));
+        return new MacTaraftarOzeti(mac.Durum, tahmin, secimler,
+            new KimBildi(Bildi(secimler.Endeks), mac.TahminKazananiBildi, Bildi(secimler.Taraftar)));
     }
 
     /// <summary>Cihazın bu maçtaki oyunu bulur ya da açar, <paramref name="sec"/> ile doldurup kaydeder.</summary>
@@ -202,17 +218,12 @@ public class TaraftarServisi
     /// <summary>Kuralı <see cref="MacOncesiEndeks"/> anlatır; maçın turnuvası yüklü olmalıdır.</summary>
     private static (double Puan1, double Puan2) EndeksPuanlari(LobiContext db, Mac mac)
     {
-        IEnumerable<Mac> sayilanlar = db.Maclar
+        var oynananlar = db.Maclar
             .Where(m => m.Turnuva.OyunId == mac.Turnuva.OyunId && m.Durum == MacDurumu.Oynandi)
             .AsNoTracking()
             .AsEnumerable();
-        if (mac.Durum == MacDurumu.Oynandi)
-        {
-            var sira = (mac.Tarih ?? DateTime.MinValue, mac.Id);
-            sayilanlar = sayilanlar.Where(m => (m.Tarih ?? DateTime.MinValue, m.Id).CompareTo(sira) < 0);
-        }
 
-        var puanlar = LobiEndeksi.Hesapla(sayilanlar);
+        var puanlar = LobiEndeksi.Hesapla(LobiEndeksi.MacOncekiler(oynananlar, mac));
         return (
             puanlar.GetValueOrDefault(mac.Takim1Id, LobiEndeksi.BaslangicPuani),
             puanlar.GetValueOrDefault(mac.Takim2Id, LobiEndeksi.BaslangicPuani));

@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using Lobi.Entities;
 
 namespace Lobi.UI.Yardimcilar;
 
@@ -54,13 +55,10 @@ internal abstract class CizimKontrolu : Control
     }
 }
 
-/// <summary>İki takımın kazanma olasılığını takım renklerinde iki parçalı bir çubukla gösterir.</summary>
+/// <summary>İki takımın payını (kazanma olasılığı ya da taraftar oyu) takım renklerinde iki parçalı bir çubukla gösterir.</summary>
 internal sealed class OlasilikCubugu : CizimKontrolu
 {
-    private static readonly Font Yazi = new("Segoe UI Semibold", 10f);
     private double _oran1 = 0.5;
-
-    public OlasilikCubugu() => Height = O(34);
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Color Renk1 { get; set; } = MarkaRenkleri.Mor;
@@ -90,26 +88,115 @@ internal sealed class OlasilikCubugu : CizimKontrolu
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var alan = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        float bolme = alan.X + (float)(alan.Width * _oran1);
+        var alan = new RectangleF(0, 0, Width - 0.5f, Height - 0.5f);
+        float bolme = (float)(alan.Width * _oran1);
 
-        using var yol = Yuvarlak(alan, alan.Height / 2);
-        var eski = g.Clip;
+        using var yol = Yuvarlak(alan, O(8));
+        var eski = g.Save();
         g.SetClip(yol);
         using (var f1 = new SolidBrush(Renk1))
-            g.FillRectangle(f1, alan.X, alan.Y, bolme - alan.X, alan.Height);
+            g.FillRectangle(f1, 0, 0, bolme, Height);
         using (var f2 = new SolidBrush(Renk2))
-            g.FillRectangle(f2, bolme, alan.Y, alan.Right - bolme, alan.Height);
-        using (var golge = new LinearGradientBrush(alan, Color.FromArgb(50, Color.White), Color.FromArgb(0, Color.White), LinearGradientMode.Vertical))
-            g.FillRectangle(golge, alan);
-        g.Clip = eski;
+            g.FillRectangle(f2, bolme, 0, Width - bolme, Height);
+        // Renkleri yakın iki takımda da sınır görünsün.
+        if (_oran1 is > 0 and < 1)
+        {
+            using var ara = new SolidBrush(TasarimRenkleri.Secili.Zemin);
+            g.FillRectangle(ara, bolme - O(1), 0, O(2), Height);
+        }
 
-        var ic = Rectangle.Round(alan);
-        ic.Inflate(-O(14), 0);
-        string sol = $"{Etiket1}  %{Math.Round(_oran1 * 100)}";
-        string sag = $"%{Math.Round((1 - _oran1) * 100)}  {Etiket2}";
-        TextRenderer.DrawText(g, sol, Yazi, ic, TakimRengi.UstundekiYazi(Renk1), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(g, sag, Yazi, ic, TakimRengi.UstundekiYazi(Renk2), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        g.Restore(eski);
+
+        int yuzde1 = (int)Math.Round(_oran1 * 100);
+        EtiketCiz(g, $"{Etiket1}  %{yuzde1}", new RectangleF(0, 0, bolme, Height), Renk1, StringAlignment.Near);
+        EtiketCiz(g, $"%{100 - yuzde1}  {Etiket2}", new RectangleF(bolme, 0, Width - bolme, Height), Renk2, StringAlignment.Far);
+    }
+
+    /// <summary>Kendi yarısına sığmayan etiket yazılmaz: öteki yarının üstüne taşarsa rengi okunmaz.</summary>
+    private void EtiketCiz(Graphics g, string metin, RectangleF yari, Color zemin, StringAlignment yatay)
+    {
+        float boy = Math.Min(O(22), Height * 0.62f);
+        yari.Inflate(-O(12), 0);
+        if (SkorYazisi.Genislik(metin, boy) <= yari.Width)
+            SkorYazisi.Ciz(g, metin, yari, boy, TakimRengi.UstundekiYazi(zemin), yatay);
+    }
+}
+
+/// <summary>"Kim bildi?" şeridinde bir kaynak: seçtiği takım ve tutturup tutturmadığı.</summary>
+/// <param name="Takim">Seçtiği takım; seçim yoksa ya da berabere dediyse null.</param>
+/// <param name="Secim">Takım yoksa yerine yazılan metin ("Oylar eşitti").</param>
+/// <param name="Bildi">Seçim yoksa null.</param>
+internal sealed record BilenSatiri(string Kaynak, Takim? Takim, string Secim, bool? Bildi);
+
+/// <summary>Maçtan sonra Lobi endeksi, AI ve taraftarın seçimini yan yana gösterir: "kim bildi?".</summary>
+internal sealed class KimBildiSeridi : CizimKontrolu
+{
+    private IReadOnlyList<BilenSatiri> _satirlar = [];
+
+    public void Goster(IReadOnlyList<BilenSatiri> satirlar)
+    {
+        _satirlar = satirlar;
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = "Kim bildi? " + string.Join("; ", satirlar.Select(s => $"{s.Kaynak}: {s.Takim?.Ad ?? s.Secim} {SonucMetni(s)}".TrimEnd()));
+        Invalidate();
+    }
+
+    private static string SonucMetni(BilenSatiri satir) => satir.Bildi switch
+    {
+        true => "Bildi",
+        false => "Bilemedi",
+        null => string.Empty
+    };
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (_satirlar.Count == 0)
+            return;
+
+        var g = e.Graphics;
+        var renk = TasarimRenkleri.Secili;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        const TextFormatFlags bicim = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix
+            | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        using var kalin = new Font(Font.FontFamily, O(14), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var yazi = new Font(Font.FontFamily, O(14), GraphicsUnit.Pixel);
+        float ara = O(12), w = (Width - ara * (_satirlar.Count - 1)) / _satirlar.Count;
+        for (int i = 0; i < _satirlar.Count; i++)
+        {
+            var satir = _satirlar[i];
+            var alan = new RectangleF(i * (w + ara), 0, w - 0.5f, Height - 0.5f);
+            using (var yol = Yuvarlak(alan, O(8)))
+            using (var firca = new SolidBrush(renk.Yuzey))
+                g.FillPath(firca, yol);
+
+            int x = (int)alan.X + O(14), sag = (int)alan.Right - O(12);
+            string sonuc = SonucMetni(satir);
+            if (sonuc.Length > 0)
+            {
+                bool bildi = satir.Bildi == true;
+                int genislik = TextRenderer.MeasureText(g, sonuc, kalin, Sinirsiz, bicim).Width + O(18);
+                var etiket = new Rectangle(sag - genislik, (Height - O(26)) / 2, genislik, O(26));
+                using var yol = Yuvarlak(etiket, O(4));
+                using var firca = new SolidBrush(bildi ? renk.OlumluZemin : renk.Yuzey2);
+                g.FillPath(firca, yol);
+                TextRenderer.DrawText(g, sonuc, kalin, etiket, bildi ? renk.Olumlu : renk.Metin2,
+                    bicim | TextFormatFlags.HorizontalCenter);
+                sag = etiket.X - O(8);
+            }
+
+            int kaynak = Math.Min(TextRenderer.MeasureText(g, satir.Kaynak, kalin, Sinirsiz, bicim).Width + O(2), Math.Max(0, sag - x));
+            TextRenderer.DrawText(g, satir.Kaynak, kalin, new Rectangle(x, 0, kaynak, Height), renk.Metin, bicim);
+            x += kaynak + O(10);
+            if (satir.Takim is not null)
+            {
+                int plaka = O(26);
+                RozetCizici.TakimCiz(g, satir.Takim, new RectangleF(x, (Height - plaka) / 2f, RozetCizici.Genislik(plaka), plaka));
+            }
+            else
+            {
+                TextRenderer.DrawText(g, satir.Secim, yazi, new Rectangle(x, 0, Math.Max(0, sag - x), Height), renk.Metin2, bicim);
+            }
+        }
     }
 }
 

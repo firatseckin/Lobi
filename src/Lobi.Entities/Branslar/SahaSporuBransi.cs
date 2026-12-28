@@ -17,6 +17,13 @@ public sealed class SahaSporuBransi : Brans
         new("A", "Asist", YuksekIyi: true)
     ];
 
+    public override IReadOnlyList<KrallikTuru> Kralliklar { get; } =
+    [
+        new("G", "Gol krallığı"),
+        new("A", "Asist krallığı"),
+        KrallikTuru.Mvp
+    ];
+
     public override bool TakimMaclariSayilir => true;
 
     /// <summary>Gol ve asistler gol olaylarından sayılır; elle girilen satırlar kullanılmaz.</summary>

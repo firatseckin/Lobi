@@ -1,3 +1,4 @@
+using System.Globalization;
 using Lobi.Entities;
 
 namespace Lobi.UI.Yardimcilar;
@@ -17,6 +18,14 @@ internal static class VeriOlaylari
 public interface IYenilenebilir
 {
     void VerileriYenile();
+}
+
+/// <summary>
+/// Taraftar oylarını gösteren ekran. Oylar sık geldiği için ekranın tamamı değil yalnızca oy bölümü yenilenir.
+/// </summary>
+public interface IOylariGosteren : IYenilenebilir
+{
+    void OylariYenile();
 }
 
 /// <summary>Başlığını kendisi çizen ekran; kabuk üstüne ayrıca ekran adını yazmaz.</summary>
@@ -59,6 +68,22 @@ internal static class Metinler
         MacDurumu.Canli => $"{mac.CanliSkor.Skor1} - {mac.CanliSkor.Skor2}",
         _ => "vs"
     };
+
+    /// <summary>İstatistik değeri: tam sayı olduğu gibi, ortalama en çok iki ondalıkla, K/D hep iki ondalıkla ("1.20").</summary>
+    public static string Deger(string alanKodu, decimal deger) =>
+        deger.ToString(alanKodu == "KD" ? "0.00" : "0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>Lobi endeksinin oranı, takip sayfasındaki gibi: "1.30".</summary>
+    public static string Oran(decimal oran) => oran.ToString("0.00", CultureInfo.InvariantCulture);
+
+    /// <summary>"10 gol, 4 asist" gibi, alanları verilen sırayla sayan metin.</summary>
+    public static string Degerler(IEnumerable<IstatistikAlani> alanlar, IReadOnlyDictionary<string, decimal> degerler) =>
+        string.Join(", ", alanlar
+            .Where(a => degerler.ContainsKey(a.Kod))
+            .Select(a => $"{Deger(a.Kod, degerler[a.Kod])} {KucukAd(a)}"));
+
+    /// <summary>Cümle içinde kullanılan alan adı: "gol", "kill", "K/D".</summary>
+    public static string KucukAd(IstatistikAlani alan) => alan.Kod == "KD" ? alan.Ad : alan.Ad.ToLowerInvariant();
 
     public const string ParaBicimi = "#,##0 ₺";
 }

@@ -41,6 +41,7 @@ partial class AnaForm
         ogeTurnuvalar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogeMaclar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogePuanTablosu = new DevExpress.XtraBars.Navigation.AccordionControlElement();
+        ogeKralliklar = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogeKarsilastir = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         grpSosyal = new DevExpress.XtraBars.Navigation.AccordionControlElement();
         ogeBasvurular = new DevExpress.XtraBars.Navigation.AccordionControlElement();
@@ -148,7 +149,7 @@ partial class AnaForm
         // 
         // grpTurnuva
         // 
-        grpTurnuva.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeTurnuvalar, ogeMaclar, ogePuanTablosu, ogeKarsilastir });
+        grpTurnuva.Elements.AddRange(new DevExpress.XtraBars.Navigation.AccordionControlElement[] { ogeTurnuvalar, ogeMaclar, ogePuanTablosu, ogeKralliklar, ogeKarsilastir });
         grpTurnuva.Expanded = true;
         grpTurnuva.Name = "grpTurnuva";
         grpTurnuva.Text = "Turnuva";
@@ -170,6 +171,12 @@ partial class AnaForm
         ogePuanTablosu.Name = "ogePuanTablosu";
         ogePuanTablosu.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
         ogePuanTablosu.Text = "Puan Tablosu";
+        // 
+        // ogeKralliklar
+        // 
+        ogeKralliklar.Name = "ogeKralliklar";
+        ogeKralliklar.Style = DevExpress.XtraBars.Navigation.ElementStyle.Item;
+        ogeKralliklar.Text = "Krallıklar";
         // 
         // ogeKarsilastir
         // 
@@ -310,6 +317,7 @@ partial class AnaForm
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeTurnuvalar;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeMaclar;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogePuanTablosu;
+    private DevExpress.XtraBars.Navigation.AccordionControlElement ogeKralliklar;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeKarsilastir;
     private DevExpress.XtraBars.Navigation.AccordionControlElement grpSosyal;
     private DevExpress.XtraBars.Navigation.AccordionControlElement ogeBasvurular;

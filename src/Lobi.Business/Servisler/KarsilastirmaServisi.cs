@@ -20,12 +20,14 @@ public record TakimOzeti(
 public record Karsilastirma(
     TakimOzeti Takim1,
     TakimOzeti Takim2,
-    double Takim1Olasiligi,
+    KazanmaSansi Sans,
     IReadOnlyList<TakimMaci> AralarindakiMaclar,
     Mac? Mac,
     string? TurAdi,
     IReadOnlyList<string> OrnekSkorlar)
 {
+    public double Takim1Olasiligi => Sans.Olasilik1;
+
     public double Takim2Olasiligi => 1 - Takim1Olasiligi;
 
     /// <summary>Maç lig maçıysa beraberlik olabilir; eleme maçında ya da maçsız karşılaştırmada olamaz.</summary>
@@ -80,13 +82,13 @@ public class KarsilastirmaServisi
         var profil2 = _profilServisi.TakimProfili(takim2Id);
         int oyunId = profil1.Takim.OyunId;
 
-        // Endeks: oyundaki oynanmış maçlar (karşılaştırılan maç hariç).
+        // Endeks: oyundaki oynanmış maçlar; bir maç için yapıldıysa o maça girerkenki hali ("kim bildi" ile aynı kural).
         int? haricMacId = mac?.Id;
         var oynananlar = db.Maclar
             .Where(m => m.Turnuva.OyunId == oyunId && m.Durum == MacDurumu.Oynandi && m.Id != haricMacId)
             .AsNoTracking()
             .ToList();
-        var endeksler = LobiEndeksi.Hesapla(oynananlar);
+        var endeksler = LobiEndeksi.Hesapla(mac is null ? oynananlar : LobiEndeksi.MacOncekiler(oynananlar, mac));
         var oyunTakimlari = db.Takimlar.Where(t => t.OyunId == oyunId).Select(t => t.Id).ToList();
         var siralama = oyunTakimlari
             .OrderByDescending(id => endeksler.GetValueOrDefault(id, LobiEndeksi.BaslangicPuani))
@@ -138,7 +140,7 @@ public class KarsilastirmaServisi
         return new Karsilastirma(
             Ozet(profil1, e1),
             Ozet(profil2, e2),
-            LobiEndeksi.KazanmaOlasiligi(e1, e2),
+            LobiEndeksi.Sans(e1, e2),
             aralarinda,
             mac,
             mac is null ? null : mac.Turnuva.TurAdi(mac.Tur),
