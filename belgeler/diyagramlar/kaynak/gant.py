@@ -33,7 +33,7 @@ isler = [
     ("Proje raporu ve GitHub'a yüklenmesi", d(29), d(30), TES),
     ("Telefonlarla prova ve sunum hazırlığı", d(29), d(30), TES),
 ]
-bugun = d(28)
+bugun = d(29)
 fig, ax = plt.subplots(figsize=(14, 9.6), dpi=170)
 for i, (ad, bas, bit, tur) in enumerate(isler):
     y = len(isler) - i
@@ -47,7 +47,7 @@ y0 = 0
 ax.scatter([mdates.date2num(d(31)) + 0.5], [y0], marker="D", s=140, color="#E63946", zorder=5)
 ax.text(-0.01, y0, "Sunum (YM Lab 2)", transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=10.5, color="#E63946", fontweight="bold")
 ax.axvline(mdates.date2num(bugun) + 0.5, color="#E63946", linestyle="--", linewidth=1.2)
-ax.text(mdates.date2num(bugun) + 0.55, len(isler) + 0.75, "bugün (28 Ara)", color="#E63946", fontsize=9.5)
+ax.text(mdates.date2num(bugun) + 0.55, len(isler) + 0.75, "bugün (29 Ara)", color="#E63946", fontsize=9.5)
 
 ax.set_yticks([])
 ax.set_ylim(-0.8, len(isler) + 1.1)
