@@ -26,7 +26,7 @@ public class TakimDuzenleFormu : DuzenlemeFormu
     {
         _takim = takim;
         Text = takim is null ? "Yeni takım" : $"Takımı düzenle: {takim.Ad}";
-        ClientSize = new Size(520, 400);
+        ClientSize = LogicalToDeviceUnits(new Size(520, 400));
 
         _lkpOyun.Properties.DataSource = new OyunServisi().Listele();
         _lkpOyun.Properties.DisplayMember = nameof(Oyun.Ad);

@@ -269,7 +269,7 @@ Metinler kaydedilmeden ya da paylaşılmadan önce düzeltilebilir. Yapay zekâ 
 
 ## Testler
 
-`tests/Lobi.Testler` projesinde 412 otomatik test vardır:
+`tests/Lobi.Testler` projesinde 425 otomatik test vardır:
 
 ```
 dotnet test tests/Lobi.Testler

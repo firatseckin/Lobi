@@ -22,7 +22,7 @@ public class DuzenlemeFormu : XtraForm
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(480, 240);
+        ClientSize = LogicalToDeviceUnits(new Size(480, 240));
 
         Yerlesim = new LayoutControl { Dock = DockStyle.Fill };
         Yerlesim.Root.GroupBordersVisible = false;

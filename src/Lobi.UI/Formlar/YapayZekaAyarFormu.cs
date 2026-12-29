@@ -20,7 +20,7 @@ public class YapayZekaAyarFormu : DuzenlemeFormu
     public YapayZekaAyarFormu()
     {
         Text = "AI Spiker ayarları";
-        ClientSize = new Size(540, 330);
+        ClientSize = LogicalToDeviceUnits(new Size(540, 330));
 
         _txtAnahtar.Properties.UseSystemPasswordChar = true;
         _txtAnahtar.Properties.NullValuePrompt = "Google AI Studio'dan aldığınız anahtar";

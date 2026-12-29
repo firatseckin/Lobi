@@ -19,7 +19,7 @@ public class TurnuvaBilgiFormu : DuzenlemeFormu
     {
         _turnuvaId = turnuva.Id;
         Text = $"Turnuva bilgileri: {turnuva.Ad}";
-        ClientSize = new Size(500, 290);
+        ClientSize = LogicalToDeviceUnits(new Size(500, 290));
 
         _txtAd.Properties.MaxLength = 80;
         _spnOdul.Properties.IsFloatValue = false;
